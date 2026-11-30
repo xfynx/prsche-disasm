@@ -1,6 +1,6 @@
 # Original C/C++ recovery handoff
 
-[Run898](runs/898-session-tick-and-render-noop-integration/README.md) is the accepted build: 521 TUs, **36 unresolved / 37 refs**, registry `1,636`; audit PASS (1,292 pins, 14 cases, 8 mutations), no EXE. It integrates Run896 and aliases Run897 to Run707's canonical `00514990` provider. Run892 REA audit passes for 31 flare-effect/child dossiers; no source yet. Coordinator owns registry, shared builds and publication.
+[Run898](runs/898-session-tick-and-render-noop-integration/README.md) is the accepted build: 521 TUs, **36 unresolved / 37 refs**, registry `1,636`; audit PASS (1,292 pins, 14 cases, 8 mutations), no EXE. It integrates Run896 and aliases Run897 to Run707's canonical `00514990` provider. Run892 REA audit passes for 31 flare-effect/child dossiers; Run899 proves child `00460c60` standalone. Run901 confirms Run887 owns the 1 KiB `006bda20`, but splash targets still need the `006b3020` owner/extent. Coordinator owns registry, shared builds and publication.
 
 ## Next dependencies
 
