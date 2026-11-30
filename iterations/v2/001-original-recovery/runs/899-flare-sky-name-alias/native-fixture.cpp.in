@@ -1,0 +1,163 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "flare_sky_name_alias_899.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+using Fn = I(__fastcall*)(void*, void*, const char*);
+
+namespace {
+B* slot = nullptr;
+U cases = 0;
+U calls = 0;
+void* expected_self = nullptr;
+void* expected_edx = nullptr;
+const char* expected_name = nullptr;
+I expected_return = 0;
+void* seen_self = nullptr;
+void* seen_edx = nullptr;
+const char* seen_name = nullptr;
+U failures = 0;
+
+static void require(bool ok, const char* what) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", what, cases);
+        std::fflush(stdout);
+        ExitProcess(10u);
+    }
+}
+
+static U address(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+static U load32(const void* p) {
+    U value = 0;
+    std::memcpy(&value, p, sizeof(value));
+    return value;
+}
+
+static void store32(void* p, U value) {
+    std::memcpy(p, &value, sizeof(value));
+}
+
+static void relocate_call(B* body, U body_va, U offset, U target_va, const void* replacement) {
+    require(body[offset] == 0xe8u, "call opcode");
+    const I old_disp = static_cast<I>(load32(body + offset + 1u));
+    const U actual = body_va + offset + 5u + static_cast<U>(old_disp);
+    require(actual == target_va, "call target VA");
+    store32(body + offset + 1u, address(replacement) - address(body + offset + 5u));
+}
+
+struct Result {
+    I eax;
+    U esp_before;
+    U esp_after;
+    U ebx_before;
+    U ebx_after;
+    U esi_before;
+    U esi_after;
+    U edi_before;
+    U edi_after;
+    U ebp_before;
+    U ebp_after;
+};
+
+static Result invoke(Fn fn, void* self, void* edx, const char* name) {
+    Result r{};
+    __asm {
+        mov eax, esp
+        mov r.esp_before, eax
+        mov eax, ebx
+        mov r.ebx_before, eax
+        mov eax, esi
+        mov r.esi_before, eax
+        mov eax, edi
+        mov r.edi_before, eax
+        mov eax, ebp
+        mov r.ebp_before, eax
+    }
+    r.eax = fn(self, edx, name);
+    __asm {
+        mov eax, esp
+        mov r.esp_after, eax
+        mov eax, ebx
+        mov r.ebx_after, eax
+        mov eax, esi
+        mov r.esi_after, eax
+        mov eax, edi
+        mov r.edi_after, eax
+        mov eax, ebp
+        mov r.ebp_after, eax
+    }
+    return r;
+}
+
+static void check_result(const Result& r, const char* side) {
+    require(r.eax == expected_return, side);
+    require(calls == 1u, "single child call");
+    require(seen_self == expected_self, "forwarded ECX");
+    require(seen_edx == expected_edx, "forwarded EDX");
+    require(seen_name == expected_name, "forwarded stack argument");
+    require(r.esp_before == r.esp_after, "stack balance");
+    require(r.ebx_before == r.ebx_after && r.esi_before == r.esi_after &&
+            r.edi_before == r.edi_after && r.ebp_before == r.ebp_after,
+            "callee-saved registers");
+}
+
+static void run_case(void* self, void* edx, const char* name, I result) {
+    ++cases;
+    expected_self = self;
+    expected_edx = edx;
+    expected_name = name;
+    expected_return = result;
+
+    calls = 0; seen_self = nullptr; seen_edx = nullptr; seen_name = nullptr;
+    Result original = invoke(reinterpret_cast<Fn>(slot), self, edx, name);
+    check_result(original, "original EAX");
+
+    calls = 0; seen_self = nullptr; seen_edx = nullptr; seen_name = nullptr;
+    Result candidate = invoke(&porsche::scene_sky_find_name_alias_00460c60, self, edx, name);
+    check_result(candidate, "candidate EAX");
+}
+} // namespace
+
+namespace porsche {
+std::int32_t __fastcall scene_sky_find_name_00460b50(
+    void* self, void* unused_edx, const char* name) {
+    ++calls;
+    seen_self = self;
+    seen_edx = unused_edx;
+    seen_name = name;
+    return expected_return;
+}
+} // namespace porsche
+
+int main() {
+    static const B original[] = {@BODY_00460C60@};
+    require(sizeof(original) == 13u, "body size");
+    B* page = static_cast<B*>(VirtualAlloc(nullptr, 4096u, MEM_COMMIT | MEM_RESERVE,
+                                           PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "VirtualAlloc");
+    std::memset(page, 0xcc, 4096u);
+    slot = page;
+    std::memcpy(slot, original, sizeof(original));
+    relocate_call(slot, 0x00460c60u, 0x05u, 0x00460b50u,
+                  reinterpret_cast<const void*>(&porsche::scene_sky_find_name_00460b50));
+
+    char name_a[] = "sky-a";
+    char name_b[] = "sky-b";
+    run_case(nullptr, nullptr, nullptr, -1);
+    run_case(reinterpret_cast<void*>(0x12345000u), reinterpret_cast<void*>(0x87654000u), name_a, 0);
+    run_case(reinterpret_cast<void*>(0x01020304u), reinterpret_cast<void*>(0xa0b0c0d0u), name_b, 0x12345678);
+    run_case(reinterpret_cast<void*>(0xffffff00u), reinterpret_cast<void*>(0x0badf00du), name_a, static_cast<I>(0x80000007u));
+
+    VirtualFree(page, 0u, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
