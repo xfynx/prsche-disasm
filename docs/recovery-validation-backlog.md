@@ -2,9 +2,9 @@
 
 Текущее: Run898 PASS (521 TUs, 36/37 names/refs, 1,292 pins, registry 1,636,
 no EXE); closes `00405690` + `00514990` alias. Run892 REA PASS covers 31 flare
-effect/child dossiers; four effect ctors remain unimplemented. Run901 proves
-Run887 owns `006bda20` (1 KiB); `006b3020` remains extent-gated for two splash
-draws. Runs899/900 have standalone flare dependency proofs only. See active PLAN.
+effect/child dossiers; four effect ctors remain unimplemented. Runs899/900/902
+prove three flare helpers standalone. Run901 proves Run887 owns `006bda20` (1 KiB);
+`006b3020` remains extent-gated for two splash draws. See active PLAN.
 
 Historical: Run894 PASS (`889/005` on `Run891`: 16 bodies, 248 cases, 8 mutations,
 16 mutations, 5,444B `.bss`, 482 TUs, 52/59 names/refs, 1,194 pins, registry

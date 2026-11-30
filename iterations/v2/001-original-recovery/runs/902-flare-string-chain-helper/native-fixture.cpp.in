@@ -1,0 +1,142 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "flare_string_chain_902.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using Fn = char*(__fastcall*)(void*, void*);
+
+namespace {
+B* original_slot = nullptr;
+U cases = 0;
+
+static void require(bool ok, const char* message) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", message, cases);
+        std::fflush(stdout);
+        ExitProcess(10u);
+    }
+}
+
+struct CallResult {
+    char* eax;
+    U esp_before, esp_after;
+    U ebx_before, ebx_after;
+    U esi_before, esi_after;
+    U edi_before, edi_after;
+    U ebp_before, ebp_after;
+};
+
+static CallResult invoke(Fn fn, void* self, void* edx) {
+    CallResult r{};
+    __asm {
+        mov eax, esp
+        mov r.esp_before, eax
+        mov eax, ebx
+        mov r.ebx_before, eax
+        mov eax, esi
+        mov r.esi_before, eax
+        mov eax, edi
+        mov r.edi_before, eax
+        mov eax, ebp
+        mov r.ebp_before, eax
+    }
+    r.eax = fn(self, edx);
+    __asm {
+        mov eax, esp
+        mov r.esp_after, eax
+        mov eax, ebx
+        mov r.ebx_after, eax
+        mov eax, esi
+        mov r.esi_after, eax
+        mov eax, edi
+        mov r.edi_after, eax
+        mov eax, ebp
+        mov r.ebp_after, eax
+    }
+    return r;
+}
+
+static char* object_string(B* object) {
+    char* result = nullptr;
+    std::memcpy(&result, object + 8u, sizeof(result));
+    return result;
+}
+
+static void set_object_string(B* object, char* value) {
+    std::memcpy(object + 8u, &value, sizeof(value));
+}
+
+static void run_case(const B* input, U input_size, U expected_offset) {
+    ++cases;
+    alignas(4) B original_text[64] = {};
+    alignas(4) B candidate_text[64] = {};
+    alignas(4) B original_object[32];
+    alignas(4) B candidate_object[32];
+    require(input_size <= sizeof(original_text), "fixture text bounds");
+    std::memcpy(original_text, input, input_size);
+    std::memcpy(candidate_text, input, input_size);
+    for (U i = 0; i < sizeof(original_object); ++i) {
+        original_object[i] = candidate_object[i] = static_cast<B>(0x31u + i * 7u);
+    }
+    set_object_string(original_object, reinterpret_cast<char*>(original_text));
+    set_object_string(candidate_object, reinterpret_cast<char*>(candidate_text));
+
+    CallResult original = invoke(reinterpret_cast<Fn>(original_slot), original_object,
+                                 reinterpret_cast<void*>(0x1234u));
+    CallResult candidate = invoke(&porsche::flare_string_chain_0045fae0, candidate_object,
+                                  reinterpret_cast<void*>(0x5678u));
+    require(original.eax == reinterpret_cast<char*>(original_text) + expected_offset,
+            "original return pointer");
+    require(candidate.eax == reinterpret_cast<char*>(candidate_text) + expected_offset,
+            "candidate return pointer");
+    require(object_string(original_object) == original.eax, "original field pointer");
+    require(object_string(candidate_object) == candidate.eax, "candidate field pointer");
+    require(std::memcmp(original_object, candidate_object, 8u) == 0 &&
+            std::memcmp(original_object + 12u, candidate_object + 12u,
+                        sizeof(original_object) - 12u) == 0,
+            "non-pointer object bytes");
+    require(std::memcmp(original_text, candidate_text, sizeof(original_text)) == 0,
+            "input bytes preserved");
+    require(original.esp_before == original.esp_after && candidate.esp_before == candidate.esp_after,
+            "stack balance");
+    require(original.ebx_before == original.ebx_after && candidate.ebx_before == candidate.ebx_after &&
+            original.esi_before == original.esi_after && candidate.esi_before == candidate.esi_after &&
+            original.edi_before == original.edi_after && candidate.edi_before == candidate.edi_after &&
+            original.ebp_before == original.ebp_after && candidate.ebp_before == candidate.ebp_after,
+            "callee-saved registers");
+}
+} // namespace
+
+int main() {
+    static const B original[] = {@BODY_0045FAE0@};
+    require(sizeof(original) == 32u, "body size");
+    B* page = static_cast<B*>(VirtualAlloc(nullptr, 4096u, MEM_COMMIT | MEM_RESERVE,
+                                           PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "VirtualAlloc");
+    std::memset(page, 0xcc, 4096u);
+    original_slot = page;
+    std::memcpy(original_slot, original, sizeof(original));
+
+    static const B one[] = {'a','b','c',0,'!','x',0};
+    static const B two[] = {'a',0,'#','b',0,'x',0};
+    static const B three[] = {'a',0,'#','b',0,'#','c',0,'!'};
+    static const B four[] = {'#','x',0,'!'};
+    static const B five[] = {'a',0,'#',0,'#','b',0,'?'};
+    static const B six[] = {'a','#','b',0,'!'};
+    run_case(one, sizeof(one), 4u);
+    run_case(two, sizeof(two), 5u);
+    run_case(three, sizeof(three), 8u);
+    run_case(four, sizeof(four), 3u);
+    run_case(five, sizeof(five), 7u);
+    run_case(six, sizeof(six), 4u);
+
+    VirtualFree(page, 0u, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
