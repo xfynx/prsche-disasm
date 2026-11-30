@@ -2,10 +2,10 @@
 
 Текущее: Run898 PASS (521 TUs, 36/37 names/refs, 1,292 pins, registry 1,636,
 no EXE); closes `00405690` + `00514990` alias. Run892 REA PASS covers 31 flare
-effect/child dossiers; four effect ctors remain unimplemented. Runs899/900/902/903/904
-prove five flare helpers standalone; Run905 RTTI decode fixes the vtable extents
-(`SkyLevel_Base`, `SkyMapSource_Texture`, `SkyMapSource`) and names the unowned
-slot bodies. Run901 proves Run887 owns `006bda20` (1 KiB);
+effect/child dossiers; four effect ctors remain unimplemented. Runs899/900/902/903/904/906
+prove six flare/sky helpers standalone; Run905 RTTI decode fixes the vtable extents
+(`SkyLevel_Base`, `SkyMapSource_Texture`, `SkyMapSource`) and names the remaining
+unowned slot bodies (`005258a0`, BasicSky/MultiSky members). Run901 proves Run887 owns `006bda20` (1 KiB);
 `006b3020` remains extent-gated for two splash draws. See active PLAN.
 
 Historical: Run894 PASS (`889/005` on `Run891`: 16 bodies, 248 cases, 8 mutations,

@@ -1,0 +1,196 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "sky_deleting_destructors_906.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using Dtor = void*(__fastcall*)(void*, void*, U);
+
+namespace {
+B* base_slot = nullptr;
+B* texture_slot = nullptr;
+U cases = 0;
+U releases = 0;
+void* released_ptr = nullptr;
+
+static void require(bool ok, const char* message) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", message, cases);
+        std::fflush(stdout);
+        ExitProcess(10u);
+    }
+}
+
+static U address(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+static U load32(const void* p) {
+    U value = 0;
+    std::memcpy(&value, p, sizeof(value));
+    return value;
+}
+
+static void store32(void* p, U value) {
+    std::memcpy(p, &value, sizeof(value));
+}
+
+static void relocate_imm32(B* body, U offset, U expected, const void* replacement) {
+    const U actual = load32(body + offset);
+    require(actual == expected, "original vtable VA");
+    store32(body + offset, address(replacement));
+}
+
+static void relocate_call(B* body, U body_va, U offset, U expected_target,
+                          const void* replacement) {
+    require(body[offset] == 0xe8u, "call opcode");
+    const auto old_disp = static_cast<std::int32_t>(load32(body + offset + 1u));
+    const U actual = body_va + offset + 5u + static_cast<U>(old_disp);
+    require(actual == expected_target, "call target VA");
+    store32(body + offset + 1u, address(replacement) - address(body + offset + 5u));
+}
+
+struct Result {
+    void* eax;
+    U esp_before, esp_after;
+    U ebx_before, ebx_after;
+    U esi_before, esi_after;
+    U edi_before, edi_after;
+    U ebp_before, ebp_after;
+};
+
+static Result invoke(Dtor fn, void* self, void* edx, U flags) {
+    Result r{};
+    __asm {
+        mov eax, esp
+        mov r.esp_before, eax
+        mov eax, ebx
+        mov r.ebx_before, eax
+        mov eax, esi
+        mov r.esi_before, eax
+        mov eax, edi
+        mov r.edi_before, eax
+        mov eax, ebp
+        mov r.ebp_before, eax
+    }
+    r.eax = fn(self, edx, flags);
+    __asm {
+        mov eax, esp
+        mov r.esp_after, eax
+        mov eax, ebx
+        mov r.ebx_after, eax
+        mov eax, esi
+        mov r.esi_after, eax
+        mov eax, edi
+        mov r.edi_after, eax
+        mov eax, ebp
+        mov r.ebp_after, eax
+    }
+    return r;
+}
+
+static void run_case(B* slot, U body_va, Dtor candidate, const void* vtable,
+                     U seed, U flags) {
+    ++cases;
+    alignas(4) B original[24];
+    alignas(4) B mirror[24];
+    for (U i = 0; i < sizeof(original); ++i) {
+        original[i] = mirror[i] = static_cast<B>(seed + i * 17u);
+    }
+
+    releases = 0; released_ptr = nullptr;
+    Result a = invoke(reinterpret_cast<Dtor>(slot), original,
+                      reinterpret_cast<void*>(0x13572468u), flags);
+    const U original_releases = releases;
+    void* const original_released = released_ptr;
+
+    releases = 0; released_ptr = nullptr;
+    Result b = invoke(candidate, mirror,
+                      reinterpret_cast<void*>(0x24681357u), flags);
+
+    require(a.eax == original && b.eax == mirror, "returned this");
+    require(a.esp_before == a.esp_after && b.esp_before == b.esp_after,
+            "stack balance");
+    require(a.ebx_before == a.ebx_after && b.ebx_before == b.ebx_after &&
+            a.esi_before == a.esi_after && b.esi_before == b.esi_after &&
+            a.edi_before == a.edi_after && b.edi_before == b.edi_after &&
+            a.ebp_before == a.ebp_after && b.ebp_before == b.ebp_after,
+            "callee-saved registers");
+    require(load32(original) == address(vtable) && load32(mirror) == address(vtable),
+            "vtable pointer");
+    require(original_releases == ((flags & 1u) != 0u ? 1u : 0u) &&
+            releases == original_releases, "conditional release count");
+    require(original_released == (((flags & 1u) != 0u) ? original : nullptr) &&
+            released_ptr == (((flags & 1u) != 0u) ? mirror : nullptr),
+            "released object pointer");
+    require(std::memcmp(original + 4u, mirror + 4u, sizeof(original) - 4u) == 0,
+            "non-vtable object bytes");
+}
+} // namespace
+
+namespace porsche {
+
+const void* sky_level_base_vtable_005b3e70[] = {
+    reinterpret_cast<const void*>(0x11111111u)
+};
+const void* sky_map_source_vtable_005b3ee8[] = {
+    reinterpret_cast<const void*>(0x22222222u)
+};
+
+void __cdecl application_release_0059f050(void* object) {
+    ++releases;
+    released_ptr = object;
+}
+
+} // namespace porsche
+
+int main() {
+    static const B base_body[] = {@BODY_0045AAC0@};
+    static const B texture_body[] = {@BODY_0045E660@};
+    require(sizeof(base_body) == 32u, "0045aac0 size");
+    require(sizeof(texture_body) == 32u, "0045e660 size");
+
+    B* page = static_cast<B*>(VirtualAlloc(nullptr, 4096u, MEM_COMMIT | MEM_RESERVE,
+                                           PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "VirtualAlloc");
+    std::memset(page, 0xcc, 4096u);
+    base_slot = page;
+    texture_slot = page + 0x100u;
+    std::memcpy(base_slot, base_body, sizeof(base_body));
+    std::memcpy(texture_slot, texture_body, sizeof(texture_body));
+
+    // MOV dword ptr [ESI], imm32 at body+0x0b; CALL rel32 at body+0x12.
+    relocate_imm32(base_slot, 0x0bu, 0x005b3e70u,
+                   porsche::sky_level_base_vtable_005b3e70);
+    relocate_call(base_slot, 0x0045aac0u, 0x12u, 0x0059f050u,
+                  reinterpret_cast<const void*>(&porsche::application_release_0059f050));
+    relocate_imm32(texture_slot, 0x0bu, 0x005b3ee8u,
+                   porsche::sky_map_source_vtable_005b3ee8);
+    relocate_call(texture_slot, 0x0045e660u, 0x12u, 0x0059f050u,
+                  reinterpret_cast<const void*>(&porsche::application_release_0059f050));
+
+    run_case(base_slot, 0x0045aac0u, &porsche::sky_level_base_destroy_0045aac0,
+             porsche::sky_level_base_vtable_005b3e70, 0x11u, 0u);
+    run_case(base_slot, 0x0045aac0u, &porsche::sky_level_base_destroy_0045aac0,
+             porsche::sky_level_base_vtable_005b3e70, 0x5du, 1u);
+    run_case(base_slot, 0x0045aac0u, &porsche::sky_level_base_destroy_0045aac0,
+             porsche::sky_level_base_vtable_005b3e70, 0xa3u, 0x100u);
+    run_case(base_slot, 0x0045aac0u, &porsche::sky_level_base_destroy_0045aac0,
+             porsche::sky_level_base_vtable_005b3e70, 0xf1u, 0xffffffffu);
+    run_case(texture_slot, 0x0045e660u, &porsche::sky_map_source_destroy_0045e660,
+             porsche::sky_map_source_vtable_005b3ee8, 0x19u, 0u);
+    run_case(texture_slot, 0x0045e660u, &porsche::sky_map_source_destroy_0045e660,
+             porsche::sky_map_source_vtable_005b3ee8, 0x6fu, 3u);
+    run_case(texture_slot, 0x0045e660u, &porsche::sky_map_source_destroy_0045e660,
+             porsche::sky_map_source_vtable_005b3ee8, 0xc5u, 0x80000001u);
+    run_case(texture_slot, 0x0045e660u, &porsche::sky_map_source_destroy_0045e660,
+             porsche::sky_map_source_vtable_005b3ee8, 0xe9u, 1u);
+
+    VirtualFree(page, 0u, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
