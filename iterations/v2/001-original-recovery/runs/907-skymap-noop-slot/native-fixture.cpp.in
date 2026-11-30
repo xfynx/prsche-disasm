@@ -1,0 +1,115 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "sky_map_noop_907.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using Fn = void(__fastcall*)(void*, void*, U);
+
+namespace {
+B* slot = nullptr;
+U cases = 0;
+
+static void require(bool ok, const char* message) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", message, cases);
+        std::fflush(stdout);
+        ExitProcess(10u);
+    }
+}
+
+static U fnv1a(const void* data, std::size_t n) {
+    const auto* p = static_cast<const B*>(data);
+    U h = 2166136261u;
+    for (std::size_t i = 0; i < n; ++i) {
+        h ^= p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+struct Result {
+    U esp_before, esp_after;
+    U ebx_before, ebx_after;
+    U esi_before, esi_after;
+    U edi_before, edi_after;
+    U ebp_before, ebp_after;
+};
+
+static Result invoke(Fn fn, void* self, void* edx, U arg) {
+    Result r{};
+    __asm {
+        mov eax, esp
+        mov r.esp_before, eax
+        mov eax, ebx
+        mov r.ebx_before, eax
+        mov eax, esi
+        mov r.esi_before, eax
+        mov eax, edi
+        mov r.edi_before, eax
+        mov eax, ebp
+        mov r.ebp_before, eax
+    }
+    fn(self, edx, arg);
+    __asm {
+        mov eax, esp
+        mov r.esp_after, eax
+        mov eax, ebx
+        mov r.ebx_after, eax
+        mov eax, esi
+        mov r.esi_after, eax
+        mov eax, edi
+        mov r.edi_after, eax
+        mov eax, ebp
+        mov r.ebp_after, eax
+    }
+    return r;
+}
+
+static void run_case(void* self, U arg, B fill) {
+    ++cases;
+    alignas(4) B object[32];
+    std::memset(object, fill, sizeof(object));
+    const U object_hash = fnv1a(object, sizeof(object));
+
+    Result a = invoke(reinterpret_cast<Fn>(slot), object,
+                      reinterpret_cast<void*>(0x13572468u), arg);
+    const U after_original = fnv1a(object, sizeof(object));
+    std::memset(object, fill, sizeof(object));
+
+    Result b = invoke(&porsche::sky_map_source_noop_005258a0, object,
+                      reinterpret_cast<void*>(0x24681357u), arg);
+    require(a.esp_before == a.esp_after && b.esp_before == b.esp_after,
+            "stack balance");
+    require(a.ebx_before == a.ebx_after && b.ebx_before == b.ebx_after &&
+            a.esi_before == a.esi_after && b.esi_before == b.esi_after &&
+            a.edi_before == a.edi_after && b.edi_before == b.edi_after &&
+            a.ebp_before == a.ebp_after && b.ebp_before == b.ebp_after,
+            "callee-saved registers");
+    require(after_original == object_hash && fnv1a(object, sizeof(object)) == object_hash,
+            "object bytes untouched");
+}
+} // namespace
+
+int main() {
+    static const B original[] = {@BODY_005258A0@};
+    require(sizeof(original) == 3u, "body size");
+    B* page = static_cast<B*>(VirtualAlloc(nullptr, 4096u, MEM_COMMIT | MEM_RESERVE,
+                                           PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "VirtualAlloc");
+    std::memset(page, 0xcc, 4096u);
+    slot = page;
+    std::memcpy(slot, original, sizeof(original));
+
+    run_case(nullptr, 0u, 0xa5u);
+    run_case(reinterpret_cast<void*>(0x12345000u), 0x12345678u, 0x5au);
+    run_case(reinterpret_cast<void*>(0x87654000u), 0xffffffffu, 0x3cu);
+
+    VirtualFree(page, 0u, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
