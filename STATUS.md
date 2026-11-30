@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-11-28. The latest audited build is [Run895](iterations/v2/001-original-recovery/runs/895-render-depthconv-and-codecs-integration/README.md).
+Updated 2026-12-01. The latest audited build is [Run898](iterations/v2/001-original-recovery/runs/898-session-tick-and-render-noop-integration/README.md).
 
 ## Original binary analysis
 
@@ -9,6 +9,6 @@ Updated 2026-11-28. The latest audited build is [Run895](iterations/v2/001-origi
 
 ## Recovered game
 
-Run895 compiled 520 translation units across eight projects, folding [Run893](iterations/v2/001-original-recovery/runs/893-render-depthconv-and-codecs/README.md) (`00534d40`, `005350e0`, and 12 BPE/Huffman/DXT1/RefPack codec leaves; `1,004B` `.rdata`, `0` new unresolved). The Win32 link has **38 unresolved names / 39 references**. The audit passed 18 native comparisons, 16 mutation controls, and 1,289 source pins. Startup and gameplay await a linked executable. [Shared audit](iterations/v2/001-original-recovery/runs/895-render-depthconv-and-codecs-integration/validation.json)
+Run898 compiles 521 translation units across eight projects. It integrates Run896's seven session tick bodies and reuses Run707's `00514990` provider via linker alias. The Win32 link has **36 unresolved names / 37 references**; audit PASS: 14 native cases, 8 mutations, 1,292 pins. No executable; startup/gameplay remain unaccepted. [Shared audit](iterations/v2/001-original-recovery/runs/898-session-tick-and-render-noop-integration/validation.json)
 
 The [active plan](iterations/v2/001-original-recovery/PLAN.md) records the network and camera-transform blockers. The [validation backlog](docs/recovery-validation-backlog.md) covers cross-subsystem and gameplay checks. The [previous status log](https://github.com/xfynx/prsche-disasm/blob/9bc538dcdaaa3915ac5d1e7e77dfd071d2056465/STATUS.md) preserves subsystem caveats, standalone proofs, external-port smoke results and earlier checkpoints.

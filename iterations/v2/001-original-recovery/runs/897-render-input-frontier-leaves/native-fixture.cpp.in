@@ -1,0 +1,87 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "render_registry_noop_897.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+
+namespace {
+
+static B* code = nullptr;
+static B* slot_514990 = nullptr;
+static B item_buf[64] = {};
+static U cases = 0u;
+static U side = 0u;
+static U abi_fail = 0u;
+
+static void require(bool ok, const char* msg) {
+    if (!ok) {
+        std::printf("divergence %s case=%u side=%u\n", msg, cases, side);
+        std::fflush(stdout);
+        ExitProcess(10u);
+    }
+}
+
+static U fnv1a(const void* data, std::size_t n) {
+    const auto* p = static_cast<const B*>(data);
+    U h = 2166136261u;
+    for (std::size_t i = 0; i < n; ++i) {
+        h ^= p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static void call_noop(void(__cdecl* fn)(void*), void* arg) {
+    DWORD esp_before = 0u, esp_after = 0u;
+    __asm {
+        mov esp_before, esp
+    }
+    fn(arg);
+    __asm {
+        mov esp_after, esp
+    }
+    if (esp_before != esp_after) {
+        abi_fail = 1u;
+    }
+}
+
+} // namespace
+
+int main() {
+    static const B b_514990[] = {@BODY_00514990@};
+    code = static_cast<B*>(VirtualAlloc(nullptr, 4096u, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    require(code != nullptr, "virtual-alloc");
+    std::memset(code, 0xcc, 4096u);
+    slot_514990 = code;
+    std::memcpy(slot_514990, b_514990, sizeof(b_514990));
+
+    auto run_case = [&](void* arg, B fill) {
+        ++cases;
+        side = 0u;
+        abi_fail = 0u;
+        std::memset(item_buf, fill, sizeof(item_buf));
+        call_noop(reinterpret_cast<void(__cdecl*)(void*)>(slot_514990), arg);
+        require(abi_fail == 0u, "pe-abi");
+        const U expected_hash = fnv1a(item_buf, sizeof(item_buf));
+
+        side = 1u;
+        abi_fail = 0u;
+        std::memset(item_buf, fill, sizeof(item_buf));
+        call_noop(&porsche::render_registry_item_noop_00514990, arg);
+        require(abi_fail == 0u, "cpp-abi");
+        require(fnv1a(item_buf, sizeof(item_buf)) == expected_hash, "item-hash");
+    };
+
+    run_case(nullptr, 0xa5u);
+    run_case(item_buf, 0x5au);
+    run_case(item_buf + 16, 0x3cu);
+
+    VirtualFree(code, 0u, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}

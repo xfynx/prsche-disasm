@@ -1,8 +1,8 @@
 # Отложенные проверки восстановления v2
 
-Текущее: Run895 PASS (`893/012` on `Run894`: 14 bodies, 18 cases, 16 mutations,
-1,004B `.rdata`, 520 TUs, 38/39 names/refs, 1,289 pins, registry 1,629, no
-EXE). Closes `00534d40`/`005350e0`, `0` new; live renderer & startup open.
+Текущее: Run898 PASS (521 TUs, 36/37 names/refs, 1,292 pins, registry 1,636,
+no EXE); closes `00405690` + `00514990` alias. Run892 REA PASS covers 31 flare
+effect/child dossiers; four effect ctors remain unimplemented. See active PLAN.
 
 Historical: Run894 PASS (`889/005` on `Run891`: 16 bodies, 248 cases, 8 mutations,
 16 mutations, 5,444B `.bss`, 482 TUs, 52/59 names/refs, 1,194 pins, registry

@@ -1,0 +1,356 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "session_extension_tick_896.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+
+namespace {
+
+static B* code = nullptr;
+static B* slot_405690 = nullptr;
+static B* slot_405d70 = nullptr;
+static B* slot_405ad0 = nullptr;
+static B* slot_4059c0 = nullptr;
+static B* slot_405a90 = nullptr;
+static B* slot_40b4d0 = nullptr;
+static B* slot_40ab80 = nullptr;
+
+static const float kF0_5 = 0.5f;
+static const float kF0_0 = 0.0f;
+static const float kF1_2 = 1.2f;
+static const float kF1_0 = 1.0f;
+static const float kF0_66 = 0.66f;
+
+alignas(16) static B self_buf[512] = {};
+alignas(16) static B sub_buf[256] = {};
+alignas(16) static B obj_buf[4096] = {};
+alignas(16) static B car0_buf[4096] = {};
+alignas(16) static B car1_buf[4096] = {};
+alignas(16) static B car2_buf[4096] = {};
+alignas(16) static B desc0_buf[256] = {};
+alignas(16) static B desc1_buf[256] = {};
+static I quotas0[8] = {};
+static I quotas1[8] = {};
+static B node_buf[64] = {};
+static B seg_buf[64] = {};
+static B tuning_buf[32] = {};
+static B anim_frames[64] = {};
+
+static void* self_vt[4] = {};
+static void* sub_vt[2] = {};
+
+static U cases = 0u;
+static U side = 0u;
+static U abi_fail = 0u;
+static U vt_calls = 0u;
+static U expected_vt_calls = 0u;
+
+static U ptr(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+static U rd(const void* p, U off) {
+    U v = 0u;
+    std::memcpy(&v, static_cast<const B*>(p) + off, 4u);
+    return v;
+}
+
+static void wr(void* p, U off, U val) {
+    std::memcpy(static_cast<B*>(p) + off, &val, 4u);
+}
+
+static void wrf(void* p, U off, float val) {
+    std::memcpy(static_cast<B*>(p) + off, &val, 4u);
+}
+
+static U fnv1a(const void* p, std::size_t n) {
+    const auto* b = static_cast<const B*>(p);
+    U h = 2166136261u;
+    for (std::size_t i = 0; i < n; ++i) {
+        h ^= b[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static void require(bool ok, const char* msg) {
+    if (!ok) {
+        std::printf("divergence %s case=%u side=%u\n", msg, cases, side);
+        std::fflush(stdout);
+        ExitProcess(10u);
+    }
+}
+
+static void __fastcall stub_vt_sub0(void* sub, void* edx) {
+    (void)edx;
+    ++vt_calls;
+    wr(sub, 0x10u, rd(sub, 0x10u) + 1u);
+}
+
+static void __fastcall stub_vt_self2(void* self, void* edx) {
+    (void)edx;
+    ++vt_calls;
+    wr(self, 0x94u, rd(self, 0x94u) ^ 1u);
+}
+
+static void patch_call(B* slot, U call_off, U target) {
+    wr(slot, call_off, target - (ptr(slot) + call_off + 4u));
+}
+
+static void setup_pe() {
+    static const B b_405690[] = {@BODY_00405690@};
+    static const B b_405d70[] = {@BODY_00405D70@};
+    static const B b_405ad0[] = {@BODY_00405AD0@};
+    static const B b_4059c0[] = {@BODY_004059C0@};
+    static const B b_405a90[] = {@BODY_00405A90@};
+    static const B b_40b4d0[] = {@BODY_0040B4D0@};
+    static const B b_40ab80[] = {@BODY_0040AB80@};
+
+    code = static_cast<B*>(VirtualAlloc(nullptr, 4096u, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    require(code != nullptr, "virtual-alloc");
+    std::memset(code, 0xcc, 4096u);
+
+    auto place = [&](U& cur, const B* bytes, U len) -> B* {
+        B* out = code + cur;
+        std::memcpy(out, bytes, len);
+        cur += (len + 15u) & ~15u;
+        return out;
+    };
+
+    U cur = 0u;
+    slot_405690 = place(cur, b_405690, sizeof(b_405690));
+    slot_405d70 = place(cur, b_405d70, sizeof(b_405d70));
+    slot_405ad0 = place(cur, b_405ad0, sizeof(b_405ad0));
+    slot_4059c0 = place(cur, b_4059c0, sizeof(b_4059c0));
+    slot_405a90 = place(cur, b_405a90, sizeof(b_405a90));
+    slot_40b4d0 = place(cur, b_40b4d0, sizeof(b_40b4d0));
+    slot_40ab80 = place(cur, b_40ab80, sizeof(b_40ab80));
+
+    patch_call(slot_405690, 0x004u, ptr(slot_405d70));
+    patch_call(slot_405690, 0x00cu, ptr(slot_40b4d0));
+
+    wr(slot_405d70, 0x007u, ptr(&porsche::session_ext_active_count_005e8abc));
+    patch_call(slot_405d70, 0x017u, ptr(slot_405ad0));
+    wr(slot_405d70, 0x02cu, ptr(&kF0_0));
+    wr(slot_405d70, 0x044u, ptr(&porsche::session_ext_delta_ms_005e6654));
+    wr(slot_405d70, 0x089u, ptr(&kF0_5));
+    wr(slot_405d70, 0x0b8u, ptr(&porsche::session_ext_scale_005e7540));
+    patch_call(slot_405d70, 0x0f8u, ptr(slot_4059c0));
+    patch_call(slot_405d70, 0x10cu, ptr(slot_4059c0));
+
+    wr(slot_405ad0, 0x009u, ptr(&porsche::session_ext_primary_count_005e8ae8));
+    wr(slot_405ad0, 0x02fu, ptr(&porsche::session_ext_limit_mode_00657404));
+    wr(slot_405ad0, 0x043u, ptr(porsche::session_ext_primary_list_005e8e2c));
+    wr(slot_405ad0, 0x055u, ptr(porsche::session_ext_type_table_005e6774));
+    wr(slot_405ad0, 0x07eu, ptr(&porsche::session_ext_active_count_005e8abc));
+    wr(slot_405ad0, 0x089u, ptr(porsche::session_ext_active_list_005e8ac4));
+    wr(slot_405ad0, 0x098u, ptr(porsche::session_ext_type_table_005e6774));
+    wr(slot_405ad0, 0x0deu, ptr(&porsche::session_ext_active_count_005e8abc));
+    wr(slot_405ad0, 0x0f7u, ptr(porsche::session_ext_active_list_005e8ac4));
+    wr(slot_405ad0, 0x101u, ptr(&porsche::session_ext_active_count_005e8abc));
+    wr(slot_405ad0, 0x11eu, ptr(porsche::session_ext_type_table_005e6774));
+
+    wr(slot_4059c0, 0x043u, ptr(&porsche::session_ext_scale_005e7540));
+    patch_call(slot_4059c0, 0x05du, ptr(slot_405a90));
+    wr(slot_4059c0, 0x0a5u, ptr(&porsche::session_ext_tuning_ptr_005e752c));
+
+    wr(slot_405a90, 0x008u, ptr(&kF1_0));
+    wr(slot_405a90, 0x010u, ptr(&porsche::session_ext_speed_mode_006573f0));
+    wr(slot_405a90, 0x01bu, ptr(&kF1_2));
+    wr(slot_405a90, 0x02cu, ptr(&kF0_66));
+
+    wr(slot_40b4d0, 0x022u, ptr(&porsche::session_ext_delta_ms_005e6654));
+    patch_call(slot_40b4d0, 0x02eu, ptr(slot_40ab80));
+}
+
+static void reset_state() {
+    abi_fail = 0u;
+    vt_calls = 0u;
+    std::memset(self_buf, 0, sizeof(self_buf));
+    std::memset(sub_buf, 0, sizeof(sub_buf));
+    std::memset(obj_buf, 0, sizeof(obj_buf));
+    std::memset(car0_buf, 0, sizeof(car0_buf));
+    std::memset(car1_buf, 0, sizeof(car1_buf));
+    std::memset(car2_buf, 0, sizeof(car2_buf));
+    std::memset(desc0_buf, 0, sizeof(desc0_buf));
+    std::memset(desc1_buf, 0, sizeof(desc1_buf));
+    std::memset(quotas0, 0, sizeof(quotas0));
+    std::memset(quotas1, 0, sizeof(quotas1));
+    std::memset(node_buf, 0, sizeof(node_buf));
+    std::memset(seg_buf, 0, sizeof(seg_buf));
+    std::memset(tuning_buf, 0, sizeof(tuning_buf));
+    std::memset(anim_frames, 0, sizeof(anim_frames));
+
+    self_vt[2] = reinterpret_cast<void*>(&stub_vt_self2);
+    sub_vt[0] = reinterpret_cast<void*>(&stub_vt_sub0);
+
+    wr(self_buf, 0x00u, ptr(self_vt));
+    wr(self_buf, 0x04u, ptr(obj_buf));
+    wr(self_buf, 0x08u, ptr(sub_buf));
+    wr(self_buf, 0x90u, ptr(node_buf));
+    wr(self_buf, 0x9cu, ptr(seg_buf));
+    wr(node_buf, 0x04u, ptr(seg_buf));
+
+    wr(sub_buf, 0x00u, ptr(sub_vt));
+    wr(sub_buf, 0x04u, ptr(obj_buf));
+
+    wrf(seg_buf, 0x20u, 3.5f);
+    wrf(seg_buf, 0x24u, 2.0f);
+    wrf(tuning_buf, 0x04u, 1.5f);
+    porsche::session_ext_tuning_ptr_005e752c = tuning_buf;
+    porsche::session_ext_scale_005e7540 = 8;
+    porsche::session_ext_delta_ms_005e6654 = 16;
+
+    wr(desc0_buf, 0x18u, 0u);
+    wr(desc0_buf, 0x20u, 1u);
+    wr(desc0_buf, 0x9cu, ptr(quotas0));
+    quotas0[0] = 1;
+    quotas0[3] = 2;
+    quotas0[1] = 1;
+    quotas0[4] = 0;
+
+    wr(desc1_buf, 0x18u, 1u);
+    wr(desc1_buf, 0x20u, 0u);
+    wr(desc1_buf, 0x9cu, ptr(quotas1));
+    quotas1[1] = 1;
+
+    porsche::session_ext_type_table_005e6774[0] = desc0_buf;
+    porsche::session_ext_type_table_005e6774[1] = desc1_buf;
+    wr(car0_buf, 0x520u, 0u);
+    wr(car1_buf, 0x520u, 0u);
+    wr(car2_buf, 0x520u, 1u);
+
+    wr(car0_buf, 0xeccu, 4u);
+    wr(car1_buf, 0xeccu, 0x0cu); // bit 2 and bit 3 set
+    wr(car2_buf, 0xeccu, 4u);
+
+    porsche::session_ext_primary_count_005e8ae8 = 1;
+    porsche::session_ext_primary_list_005e8e2c[0] = car0_buf;
+    porsche::session_ext_active_count_005e8abc = 3;
+    porsche::session_ext_active_list_005e8ac4[0] = car0_buf;
+    porsche::session_ext_active_list_005e8ac4[1] = car1_buf;
+    porsche::session_ext_active_list_005e8ac4[2] = car2_buf;
+    porsche::session_ext_speed_mode_006573f0 = 0;
+    porsche::session_ext_limit_mode_00657404 = 0;
+
+    wr(obj_buf, 0xe3cu + 0u * 4u, 2u);
+    wr(obj_buf, 0xe3cu + 2u * 4u, 7u);
+    wr(obj_buf, 0xe3cu + 7u * 4u, ptr(anim_frames));
+    anim_frames[2 * 8 + 0] = 1u;
+    anim_frames[2 * 8 + 1] = 2u;
+    anim_frames[2 * 8 + 4] = 3u;
+    anim_frames[2 * 8 + 5] = 4u;
+}
+
+static U snapshot_hash() {
+    U h = fnv1a(self_buf, sizeof(self_buf));
+    h ^= fnv1a(sub_buf, sizeof(sub_buf)) * 3u;
+    h ^= fnv1a(obj_buf, sizeof(obj_buf)) * 5u;
+    h ^= fnv1a(car0_buf, sizeof(car0_buf)) * 7u;
+    h ^= fnv1a(car1_buf, sizeof(car1_buf)) * 11u;
+    h ^= fnv1a(car2_buf, sizeof(car2_buf)) * 13u;
+    h ^= vt_calls * 17u;
+    return h;
+}
+
+template <typename Fn>
+static void call_fast0(Fn fn, void* a) {
+    DWORD eb = 0u, ea = 0u;
+    __asm { mov eb, esp }
+    fn(a, nullptr);
+    __asm { mov ea, esp }
+    if (eb != ea) abi_fail = 1u;
+}
+
+template <typename Fn>
+static void call_fast1(Fn fn, void* a, I x) {
+    DWORD eb = 0u, ea = 0u;
+    __asm { mov eb, esp }
+    fn(a, nullptr, x);
+    __asm { mov ea, esp }
+    if (eb != ea) abi_fail = 1u;
+}
+
+template <typename Fn>
+static void run_case(Fn&& body) {
+    ++cases;
+    side = 0u;
+    reset_state();
+    body(true);
+    require(abi_fail == 0u, "pe-abi");
+    const U exp_hash = snapshot_hash();
+    expected_vt_calls = vt_calls;
+
+    side = 1u;
+    reset_state();
+    body(false);
+    require(abi_fail == 0u, "cpp-abi");
+    require(vt_calls == expected_vt_calls, "vt-calls");
+    require(snapshot_hash() == exp_hash, "state-hash");
+}
+
+} // namespace
+
+int main() {
+    setup_pe();
+
+    using FnFast0 = void(__fastcall*)(void*, void*);
+    using FnFast1 = void(__fastcall*)(void*, void*, I);
+
+    // 1. Inactive global -> early return from 00405d70, sub_tick runs vtable[0]
+    run_case([&](bool pe) {
+        porsche::session_ext_active_count_005e8abc = 0;
+        call_fast0(pe ? reinterpret_cast<FnFast0>(slot_405690) : &porsche::session_extension_a_tick_00405690, self_buf);
+    });
+
+    // 2. Active tick with negative dir*vel (0.5*dt step), position below threshold, anim advance, speed mode 2
+    run_case([&](bool pe) {
+        wr(self_buf, 0x70u, 2u);
+        wrf(self_buf, 0x8cu, 100.0f);
+        wrf(self_buf, 0xa8u, 1.25f);
+        wr(obj_buf, 0xeb0u, static_cast<U>(-1));
+        wrf(obj_buf, 0xec0u, 2.0f);
+        wr(obj_buf, 0xb50u, 1u);
+        obj_buf[0x7fu] = 1u;
+        porsche::session_ext_speed_mode_006573f0 = 2;
+        call_fast0(pe ? reinterpret_cast<FnFast0>(slot_405690) : &porsche::session_extension_a_tick_00405690, self_buf);
+    });
+
+    // 3. Active tick with zero movement (ac increment), primary_count=2, limit_mode=1, state>=2 reset (004059c0 -> 00405a90)
+    run_case([&](bool pe) {
+        porsche::session_ext_primary_count_005e8ae8 = 2;
+        porsche::session_ext_primary_list_005e8e2c[1] = car2_buf;
+        porsche::session_ext_limit_mode_00657404 = 1;
+        porsche::session_ext_speed_mode_006573f0 = 4;
+        wr(obj_buf, 0xb50u, 2u);
+        wr(self_buf, 0x98u, static_cast<U>(-5));
+        wr(self_buf, 0x78u, 1u);
+        obj_buf[0x7fu] = 1u;
+        wr(obj_buf, 0xe3cu + 2u * 4u, 2u);
+        wr(obj_buf, 0xe3cu + 6u * 4u, static_cast<U>(-10));
+        call_fast0(pe ? reinterpret_cast<FnFast0>(slot_405690) : &porsche::session_extension_a_tick_00405690, self_buf);
+    });
+
+    // 4. Direct 004059c0 & 00405a90 with arg==0, pos step, and anim stop when seq bits == 1
+    run_case([&](bool pe) {
+        wr(self_buf, 0x70u, 1u);
+        wrf(self_buf, 0x8cu, 500.0f);
+        wr(obj_buf, 0xeb0u, 1u);
+        wrf(obj_buf, 0xec0u, 3.0f);
+        wr(self_buf, 0x78u, 1u);
+        porsche::session_ext_speed_mode_006573f0 = 2;
+        call_fast0(pe ? reinterpret_cast<FnFast0>(slot_405d70) : &porsche::session_extension_tick_update_00405d70, self_buf);
+        call_fast1(pe ? reinterpret_cast<FnFast1>(slot_4059c0) : &porsche::session_extension_state_advance_004059c0, self_buf, 1);
+        call_fast1(pe ? reinterpret_cast<FnFast1>(slot_405a90) : &porsche::session_extension_inv_rate_00405a90, self_buf + 0x8cu, 64);
+    });
+
+    VirtualFree(code, 0u, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
