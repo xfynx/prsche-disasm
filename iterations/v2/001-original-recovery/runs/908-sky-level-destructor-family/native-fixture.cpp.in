@@ -1,0 +1,443 @@
+// Original Porsche.exe SHA-256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
+// Run908 native differential fixture: executes the original x86 bodies from the
+// pinned PE against the C++ candidates with identical object arenas and logs.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "sky_level_destructors_908.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+
+namespace {
+
+constexpr U kArenaSize = 0x100;
+constexpr U kMaxLog = 64;
+
+struct Log {
+    U releases;
+    void* released[kMaxLog];
+    U virtuals;
+    U virtual_slot[kMaxLog];
+    void* virtual_this[kMaxLog];
+    U virtual_flags[kMaxLog];
+    U rows;
+    void* row_self[kMaxLog];
+};
+
+Log original_log;
+Log candidate_log;
+Log* active_log = nullptr;
+const void* original_self = nullptr;
+const void* candidate_self = nullptr;
+
+U cases = 0;
+
+void require(bool ok, const char* message) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", message, cases);
+        std::fflush(stdout);
+        ExitProcess(10u);
+    }
+}
+
+U address(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+template <typename F>
+U code_address(F fn) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(fn));
+}
+
+U load32(const void* p) {
+    U value = 0;
+    std::memcpy(&value, p, sizeof(value));
+    return value;
+}
+
+void store32(void* p, U value) {
+    std::memcpy(p, &value, sizeof(value));
+}
+
+using Virtual = void(__fastcall*)(void*, void*, U);
+
+void __fastcall record_slot0(void* self, void* edx, U flags) {
+    (void)edx;
+    Log& log = *active_log;
+    require(log.virtuals < kMaxLog, "virtual log overflow");
+    log.virtual_slot[log.virtuals] = 0;
+    log.virtual_this[log.virtuals] = self;
+    log.virtual_flags[log.virtuals] = flags;
+    ++log.virtuals;
+}
+
+void __fastcall record_slot1(void* self, void* edx, U flags) {
+    (void)edx;
+    Log& log = *active_log;
+    require(log.virtuals < kMaxLog, "virtual log overflow");
+    log.virtual_slot[log.virtuals] = 1;
+    log.virtual_this[log.virtuals] = self;
+    log.virtual_flags[log.virtuals] = flags;
+    ++log.virtuals;
+}
+
+Virtual fake_table[2] = {record_slot0, record_slot1};
+
+alignas(4) B fake_objects[8][0x40];
+alignas(4) B marker[64];
+
+void init_fake_objects() {
+    for (U i = 0; i < 8; ++i) {
+        B* object = fake_objects[i];
+        for (U j = 0; j < 0x40; ++j) {
+            object[j] = static_cast<B>(0x40u + i * 0x11u + j * 7u);
+        }
+        store32(object + 0, address(fake_table));
+        store32(object + 4, address(marker) + i);
+        store32(object + 0x14, address(marker) + 8 + i);
+        store32(object + 0x18, address(marker) + 16 + i);
+    }
+}
+
+struct Result {
+    U eax;
+    U esp_before, esp_after;
+    U ebx_before, ebx_after;
+    U esi_before, esi_after;
+    U edi_before, edi_after;
+    U ebp_before, ebp_after;
+};
+
+using VoidFn = void(__fastcall*)(void*, void*);
+using DeleteFn = void*(__fastcall*)(void*, void*, U);
+
+Result invoke_void(VoidFn fn, void* self) {
+    Result r{};
+    __asm {
+        mov eax, esp
+        mov r.esp_before, eax
+        mov eax, ebx
+        mov r.ebx_before, eax
+        mov eax, esi
+        mov r.esi_before, eax
+        mov eax, edi
+        mov r.edi_before, eax
+        mov eax, ebp
+        mov r.ebp_before, eax
+    }
+    fn(self, reinterpret_cast<void*>(0x13572468u));
+    __asm {
+        mov eax, esp
+        mov r.esp_after, eax
+        mov eax, ebx
+        mov r.ebx_after, eax
+        mov eax, esi
+        mov r.esi_after, eax
+        mov eax, edi
+        mov r.edi_after, eax
+        mov eax, ebp
+        mov r.ebp_after, eax
+    }
+    return r;
+}
+
+Result invoke_delete(DeleteFn fn, void* self, U flags) {
+    Result r{};
+    __asm {
+        mov eax, esp
+        mov r.esp_before, eax
+        mov eax, ebx
+        mov r.ebx_before, eax
+        mov eax, esi
+        mov r.esi_before, eax
+        mov eax, edi
+        mov r.edi_before, eax
+        mov eax, ebp
+        mov r.ebp_before, eax
+    }
+    r.eax = address(fn(self, reinterpret_cast<void*>(0x24681357u), flags));
+    __asm {
+        mov eax, esp
+        mov r.esp_after, eax
+        mov eax, ebx
+        mov r.ebx_after, eax
+        mov eax, esi
+        mov r.esi_after, eax
+        mov eax, edi
+        mov r.edi_after, eax
+        mov eax, ebp
+        mov r.ebp_after, eax
+    }
+    return r;
+}
+
+void check_registers(const Result& a, const Result& b) {
+    require(a.esp_before == a.esp_after && b.esp_before == b.esp_after,
+            "stack balance");
+    require(a.ebx_before == a.ebx_after && b.ebx_before == b.ebx_after,
+            "callee-saved ebx");
+    require(a.esi_before == a.esi_after && b.esi_before == b.esi_after,
+            "callee-saved esi");
+    require(a.edi_before == a.edi_after && b.edi_before == b.edi_after,
+            "callee-saved edi");
+    require(a.ebp_before == a.ebp_after && b.ebp_before == b.ebp_after,
+            "callee-saved ebp");
+}
+
+bool same_pointer(const void* a, const void* b) {
+    if (a == original_self && b == candidate_self) {
+        return true;
+    }
+    return a == b;
+}
+
+void compare_logs() {
+    if (original_log.releases != candidate_log.releases) {
+        std::printf("release count original=%u candidate=%u\n",
+                    original_log.releases, candidate_log.releases);
+    }
+    require(original_log.releases == candidate_log.releases, "release count");
+    for (U i = 0; i < original_log.releases; ++i) {
+        if (!same_pointer(original_log.released[i], candidate_log.released[i])) {
+            std::printf("release[%u] original=%p candidate=%p\n", i,
+                        original_log.released[i], candidate_log.released[i]);
+        }
+        require(same_pointer(original_log.released[i], candidate_log.released[i]),
+                "release order");
+    }
+    require(original_log.virtuals == candidate_log.virtuals, "virtual count");
+    for (U i = 0; i < original_log.virtuals; ++i) {
+        require(original_log.virtual_slot[i] == candidate_log.virtual_slot[i] &&
+                same_pointer(original_log.virtual_this[i], candidate_log.virtual_this[i]) &&
+                original_log.virtual_flags[i] == candidate_log.virtual_flags[i],
+                "virtual call");
+    }
+    require(original_log.rows == candidate_log.rows, "row count");
+    for (U i = 0; i < original_log.rows; ++i) {
+        require(same_pointer(original_log.row_self[i], candidate_log.row_self[i]),
+                "row pointer");
+    }
+}
+
+const U basic_fields[] = {0x2c, 0x30, 0x34, 0x38, 0x3c, 0x40, 0x44, 0x48, 0x4c, 0x54};
+const U multi_fields[] = {0x30, 0x34, 0x38, 0x3c, 0x40, 0x44, 0x48, 0x4c,
+                          0x50, 0x54, 0x58, 0x5c, 0x60, 0x70, 0x74, 0x78};
+const U subobject_fields[] = {4};
+const U block_fields[] = {0, 0x18, 0x14};
+const U scenario_masks[] = {0, 1, 2, 3, 5, 9, 0x55, 0xaa, 0xff, 0x100};
+
+void setup(B* arena, U seed, U scenario, const U* fields, U count) {
+    for (U i = 0; i < kArenaSize; ++i) {
+        arena[i] = static_cast<B>(seed + i * 29u + 3u);
+    }
+    const U mask = scenario_masks[scenario %
+        (sizeof(scenario_masks) / sizeof(scenario_masks[0]))];
+    for (U i = 0; i < count; ++i) {
+        const U value = ((mask >> (i & 31)) & 1u) != 0u
+            ? address(fake_objects[i % 8]) : 0u;
+        store32(arena + fields[i], value);
+    }
+}
+
+void run_void_case(const char* label, B* body, VoidFn candidate,
+                   const U* fields, U count, U seed, U scenario) {
+    (void)label;
+    ++cases;
+    alignas(4) B original[kArenaSize];
+    alignas(4) B mirror[kArenaSize];
+    setup(original, seed, scenario, fields, count);
+    setup(mirror, seed, scenario, fields, count);
+    original_log = Log{};
+    candidate_log = Log{};
+    original_self = nullptr;
+    candidate_self = nullptr;
+    active_log = &original_log;
+    const Result a = invoke_void(reinterpret_cast<VoidFn>(body), original);
+    active_log = &candidate_log;
+    const Result b = invoke_void(candidate, mirror);
+    active_log = nullptr;
+    check_registers(a, b);
+    require(std::memcmp(original, mirror, kArenaSize) == 0, "object bytes");
+    compare_logs();
+}
+
+void run_delete_case(const char* label, B* body, DeleteFn candidate,
+                     const U* fields, U count, U seed, U scenario, U flags) {
+    (void)label;
+    ++cases;
+    alignas(4) B original[kArenaSize];
+    alignas(4) B mirror[kArenaSize];
+    setup(original, seed, scenario, fields, count);
+    setup(mirror, seed, scenario, fields, count);
+    original_log = Log{};
+    candidate_log = Log{};
+    original_self = original;
+    candidate_self = mirror;
+    active_log = &original_log;
+    const Result a = invoke_delete(reinterpret_cast<DeleteFn>(body), original, flags);
+    active_log = &candidate_log;
+    const Result b = invoke_delete(candidate, mirror, flags);
+    active_log = nullptr;
+    check_registers(a, b);
+    require(a.eax == address(original) && b.eax == address(mirror),
+            "returned this");
+    require(std::memcmp(original, mirror, kArenaSize) == 0, "object bytes");
+    compare_logs();
+}
+
+B* body_cursor = nullptr;
+
+B* place_body(const B* bytes, U size) {
+    B* placed = body_cursor;
+    std::memcpy(placed, bytes, size);
+    body_cursor += (size + 15u) & ~15u;
+    return placed;
+}
+
+void relocate_imm32(B* body, U offset, U expected, const void* replacement) {
+    require(load32(body + offset) == expected, "original immediate");
+    store32(body + offset, address(replacement));
+}
+
+void relocate_call(B* body, U body_va, U offset, U expected_target, U replacement) {
+    require(body[offset] == 0xe8u, "call opcode");
+    std::int32_t displacement = 0;
+    std::memcpy(&displacement, body + offset + 1, sizeof(displacement));
+    const U target = body_va + offset + 5u + static_cast<U>(displacement);
+    require(target == expected_target, "call target");
+    store32(body + offset + 1, replacement - (address(body + offset + 5u)));
+}
+
+} // namespace
+
+namespace porsche {
+
+const void* sky_level_base_vtable_005b3e70[] = {
+    reinterpret_cast<const void*>(0x11111111u)};
+const void* sky_level_basic_sky_vtable_005b3e8c[] = {
+    reinterpret_cast<const void*>(0x22222222u)};
+const void* sky_level_multi_sky_vtable_005b3ea0[] = {
+    reinterpret_cast<const void*>(0x33333333u)};
+
+std::uint32_t __cdecl application_release_0059f050(void* object) {
+    Log& log = *active_log;
+    require(log.releases < kMaxLog, "release log overflow");
+    log.released[log.releases++] = object;
+    return 0;
+}
+
+void __fastcall scene_sky_row_destroy_00468960(void* self, void*) {
+    Log& log = *active_log;
+    require(log.rows < kMaxLog, "row log overflow");
+    log.row_self[log.rows++] = self;
+}
+
+} // namespace porsche
+
+int main() {
+    init_fake_objects();
+
+    static const B body_basic_dtor[] = {@BODY_0045B290@};
+    static const B body_basic_delete[] = {@BODY_0045B270@};
+    static const B body_multi_dtor[] = {@BODY_0045BC00@};
+    static const B body_multi_delete[] = {@BODY_0045BBE0@};
+    static const B body_block_destroy[] = {@BODY_0045DF20@};
+    static const B body_subobject_release[] = {@BODY_00460EB0@};
+    require(sizeof(body_basic_dtor) == 165u, "0045b290 size");
+    require(sizeof(body_basic_delete) == 30u, "0045b270 size");
+    require(sizeof(body_multi_dtor) == 212u, "0045bc00 size");
+    require(sizeof(body_multi_delete) == 30u, "0045bbe0 size");
+    require(sizeof(body_block_destroy) == 34u, "0045df20 size");
+    require(sizeof(body_subobject_release) == 11u, "00460eb0 size");
+
+    B* page = static_cast<B*>(VirtualAlloc(nullptr, 4096u, MEM_COMMIT | MEM_RESERVE,
+                                           PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "VirtualAlloc");
+    std::memset(page, 0xcc, 4096u);
+    body_cursor = page;
+
+    B* const basic_dtor = place_body(body_basic_dtor, sizeof(body_basic_dtor));
+    B* const basic_delete = place_body(body_basic_delete, sizeof(body_basic_delete));
+    B* const multi_dtor = place_body(body_multi_dtor, sizeof(body_multi_dtor));
+    B* const multi_delete = place_body(body_multi_delete, sizeof(body_multi_delete));
+    B* const block_destroy = place_body(body_block_destroy, sizeof(body_block_destroy));
+    B* const subobject_release = place_body(body_subobject_release,
+                                            sizeof(body_subobject_release));
+
+    const U release_address = code_address(&porsche::application_release_0059f050);
+    const U row_address = code_address(&porsche::scene_sky_row_destroy_00468960);
+    const U basic_dtor_address = code_address(&porsche::sky_level_basic_sky_destroy_0045b290);
+    const U multi_dtor_address = code_address(&porsche::sky_level_multi_sky_destroy_0045bc00);
+    const U subobject_address = code_address(&porsche::sky_subobject_release_00460eb0);
+    const U block_address = code_address(&porsche::sky_owned_block_destroy_0045df20);
+
+    relocate_call(subobject_release, 0x00460eb0u, 0x4u, 0x0059f050u, release_address);
+    relocate_call(block_destroy, 0x0045df20u, 0x6u, 0x0059f050u, release_address);
+    relocate_call(block_destroy, 0x0045df20u, 0xfu, 0x0059f050u, release_address);
+    relocate_call(block_destroy, 0x0045df20u, 0x18u, 0x0059f050u, release_address);
+
+    relocate_call(basic_dtor, 0x0045b290u, 0x22u, 0x00468960u, row_address);
+    relocate_call(basic_dtor, 0x0045b290u, 0x28u, 0x0059f050u, release_address);
+    relocate_call(basic_dtor, 0x0045b290u, 0x34u, 0x0059f050u, release_address);
+    relocate_call(basic_dtor, 0x0045b290u, 0x45u, 0x00460eb0u, subobject_address);
+    relocate_call(basic_dtor, 0x0045b290u, 0x4bu, 0x0059f050u, release_address);
+    relocate_call(basic_dtor, 0x0045b290u, 0x5cu, 0x00460eb0u, subobject_address);
+    relocate_call(basic_dtor, 0x0045b290u, 0x62u, 0x0059f050u, release_address);
+    relocate_call(basic_dtor, 0x0045b290u, 0x73u, 0x0045df20u, block_address);
+    relocate_call(basic_dtor, 0x0045b290u, 0x79u, 0x0059f050u, release_address);
+
+    relocate_imm32(basic_dtor, 0xau, 0x005b3e8cu,
+                   porsche::sky_level_basic_sky_vtable_005b3e8c);
+    relocate_imm32(basic_dtor, 0x9du, 0x005b3e70u,
+                   porsche::sky_level_base_vtable_005b3e70);
+
+    relocate_call(basic_delete, 0x0045b270u, 0x3u, 0x0045b290u, basic_dtor_address);
+    relocate_call(basic_delete, 0x0045b270u, 0x10u, 0x0059f050u, release_address);
+
+    relocate_call(multi_dtor, 0x0045bc00u, 0x25u, 0x00468960u, row_address);
+    relocate_call(multi_dtor, 0x0045bc00u, 0x2bu, 0x0059f050u, release_address);
+    relocate_call(multi_dtor, 0x0045bc00u, 0x3cu, 0x00460eb0u, subobject_address);
+    relocate_call(multi_dtor, 0x0045bc00u, 0x42u, 0x0059f050u, release_address);
+    relocate_call(multi_dtor, 0x0045bc00u, 0x53u, 0x00460eb0u, subobject_address);
+    relocate_call(multi_dtor, 0x0045bc00u, 0x59u, 0x0059f050u, release_address);
+    relocate_call(multi_dtor, 0x0045bc00u, 0x72u, 0x0045df20u, block_address);
+    relocate_call(multi_dtor, 0x0045bc00u, 0x78u, 0x0059f050u, release_address);
+    relocate_call(multi_dtor, 0x0045bc00u, 0x87u, 0x0059f050u, release_address);
+
+    relocate_imm32(multi_dtor, 0xdu, 0x005b3ea0u,
+                   porsche::sky_level_multi_sky_vtable_005b3ea0);
+    relocate_imm32(multi_dtor, 0xcbu, 0x005b3e70u,
+                   porsche::sky_level_base_vtable_005b3e70);
+
+    relocate_call(multi_delete, 0x0045bbe0u, 0x3u, 0x0045bc00u, multi_dtor_address);
+    relocate_call(multi_delete, 0x0045bbe0u, 0x10u, 0x0059f050u, release_address);
+
+    for (U scenario = 0; scenario < 8; ++scenario) {
+        run_void_case("00460eb0", subobject_release,
+                      &porsche::sky_subobject_release_00460eb0,
+                      subobject_fields, 1, 0x11u, scenario);
+        run_void_case("0045df20", block_destroy,
+                      &porsche::sky_owned_block_destroy_0045df20,
+                      block_fields, 3, 0x27u, scenario);
+        run_void_case("0045b290", basic_dtor,
+                      &porsche::sky_level_basic_sky_destroy_0045b290,
+                      basic_fields, 10, 0x3du, scenario);
+        run_delete_case("0045b270", basic_delete,
+                        &porsche::sky_level_basic_sky_deleting_destroy_0045b270,
+                        basic_fields, 10, 0x53u, scenario, scenario & 1u ? 0xffffffffu : scenario);
+        run_void_case("0045bc00", multi_dtor,
+                      &porsche::sky_level_multi_sky_destroy_0045bc00,
+                      multi_fields, 16, 0x69u, scenario);
+        run_delete_case("0045bbe0", multi_delete,
+                        &porsche::sky_level_multi_sky_deleting_destroy_0045bbe0,
+                        multi_fields, 16, 0x7fu, scenario, scenario & 1u ? 1u : 0x100u);
+    }
+
+    VirtualFree(page, 0u, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
