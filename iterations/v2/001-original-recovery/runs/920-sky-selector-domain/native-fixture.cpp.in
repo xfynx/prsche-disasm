@@ -1,0 +1,114 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_select_blend_917.hpp"
+#include "sky_refresh_918.hpp"
+namespace porsche { void* scene_route_sky_bytes_00627e38=nullptr; void* scene_route_sky_aux_00627e3c=nullptr; }
+using U=std::uint32_t;using B=unsigned char;
+static B object[96],images[4][16],arena[1024],output[64];
+static U scenario, cases, calls[64],call_count,sample,invocations;
+static unsigned short test_cw;
+static U addr(const void* p){return U(reinterpret_cast<std::uintptr_t>(p));}
+template<class F>static U code(F f){return U(reinterpret_cast<std::uintptr_t>(f));}
+static void fail(const char* x){std::printf("divergence %s case=%u scenario=%u cw=%x\n",x,cases,scenario,test_cw);std::fflush(stdout);ExitProcess(10);}
+static void require(bool b,const char* x){if(!b)fail(x);}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U x){std::memcpy(p,&x,4);}
+static void event(U x){require(call_count<64,"log capacity");calls[call_count++]=x;}
+namespace porsche { U __cdecl render_seed_prng_next_00538040(){event(0x70000000);++invocations;return sample|0xabc00000u;} }
+static U table[2];
+static void __fastcall callback(void* self,void*,U x){event(addr(self));event(x);
+ if(scenario==24 && self==images[2]) put(object+0x10,0);
+ if(scenario==25 && self==images[2]) put(object+0x10,addr(images[3]));
+ if(scenario==26 && self==images[3]) put(object+4,read32(object+8));
+ if(scenario==27 && self==images[3]) {put(object+0x14,addr(arena+16));put(object+0x20,3);put(images[0]+8,addr(arena+128));}
+ if(scenario==28 && self==images[2]) put(object+0x0c,0);
+}
+static void setup(U n){scenario=n;call_count=invocations=0;std::memset(calls,0,sizeof calls);
+ for(U i=0;i<sizeof(object);++i)object[i]=B(i*11+19);
+ for(U i=0;i<sizeof(arena);++i)arena[i]=B(i*37+i/3+9);
+ std::memset(images,0,sizeof images);std::memset(output,0xa7,sizeof output);
+ for(U k=0;k<4;++k){put(images[k],addr(table));put(images[k]+8,addr(arena+128+k*128));}
+ put(object+4,addr(images[0]));put(object+8,addr(images[1]));
+ put(object+0xc,(n%3)?addr(images[2]):0);put(object+0x10,n%3==2?addr(images[3]):0);
+ put(object+0x14,addr(arena));put(object+0x20,2);
+ if(n==3)put(object+4,addr(images[1]));
+ if(n==4)put(images[0]+8,read32(images[1]+8));
+ if(n==5)put(object+0x20,0);
+ if(n==6)put(object+0x20,0x80000000u);
+ if(n>=7 && n<=18){U offset=(n-7)%4;put(object+0x14,addr(arena+128+offset));}
+ if(n>=19 && n<=22){put(images[2]+8,addr(arena+((n-19)%4)));put(images[3]+8,addr(arena+8));}
+ if(n>=24 && n<=28){put(object+0xc,addr(images[2]));put(object+0x10,n==25?0:addr(images[3]));}
+ if(n==29){put(object+0xc,0);put(object+0x10,addr(images[3]));}
+ if(n==30){put(images[0]+8,addr(arena));put(object+0x14,addr(arena+1));}
+ if(n==31){put(images[1]+8,addr(arena));put(object+0x14,addr(arena+3));}
+}
+struct R{U before,after,b0,b1,s0,s1,d0,d1,p0,p1;unsigned short sw,cw;};
+static R invoke(void* f,bool select,U bits,U kind,U output_mode){R r{};
+ __asm {fninit
+ fldcw test_cw
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ if(select){put(object+0x10,kind);put(object+0x1c,0xc0700000);put(object+0x20,0x40980000);
+  float* coords=reinterpret_cast<float*>(output_mode==1?object+0x10:output_mode==3?object+0x20:output);
+  U* record=reinterpret_cast<U*>(output_mode==2?object+0x10:output+8);
+  U* type=reinterpret_cast<U*>(output+28);
+  reinterpret_cast<void(__fastcall*)(void*,void*,float*,U*,U*)>(f)(object,nullptr,coords,record,type);
+ }else reinterpret_cast<void(__fastcall*)(void*,void*,U)>(f)(object,nullptr,bits);
+ __asm {fnstsw r.sw
+ fnstcw r.cw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp}
+ return r;
+}
+static void run(void* f,bool select,U n,U bits,U kind=0,U output_mode=0){++cases;setup(n);R a=invoke(f,select,bits,kind,output_mode);
+ B ob[sizeof object],im[sizeof images],ar[sizeof arena],ou[sizeof output];U log[64],count=call_count,random=invocations;
+ std::memcpy(ob,object,sizeof ob);std::memcpy(im,images,sizeof im);std::memcpy(ar,arena,sizeof ar);std::memcpy(ou,output,sizeof ou);std::memcpy(log,calls,sizeof log);
+ setup(n);R b=invoke(select?reinterpret_cast<void*>(&porsche::sky_block_select_0045cef0):reinterpret_cast<void*>(&porsche::sky_block_create_0045e160),select,bits,kind,output_mode);
+ require(a.before==a.after&&b.before==b.after,"stack");
+ require(a.b0==a.b1&&b.b0==b.b1&&a.s0==a.s1&&b.s0==b.s1&&a.d0==a.d1&&b.d0==b.d1&&a.p0==a.p1&&b.p0==b.p1,"nonvolatile");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");require(a.cw==test_cw&&b.cw==test_cw,"x87 control");
+ require(!std::memcmp(ob,object,sizeof ob),"object");require(!std::memcmp(im,images,sizeof im),"images");require(!std::memcmp(ar,arena,sizeof ar),"arena");require(!std::memcmp(ou,output,sizeof ou),"outputs");
+ require(count==call_count&&random==invocations&&!std::memcmp(log,calls,sizeof log),"ordered calls");
+}
+static void data(B* p,U off,U expected,const void* ptr){require(read32(p+off)==expected,"data relocation identity");put(p+off,addr(ptr));}
+static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-addr(p+off+5));}
+int main(){table[0]=0;table[1]=code(callback);
+ static const B selector[]={@BODY_0045CEF0@},blend[]={@BODY_0045E160@},ftol[]={@BODY_005A0F98@},unit[]={@BODY_005561D0@};
+ static const B record_span[]={@BODY_005CF018_SPAN@},matrix[]={@BODY_005CF144@},records[]={@BODY_005CF018@},indices[]={@BODY_005CF07C@},pointers[]={@BODY_005CF0A0@};
+ static const B one[]={@BODY_005B24A8@},half[]={@BODY_005B23F0@},three[]={@BODY_005B2600@},scale[]={@BODY_005B3E68@},random_scale[]={@BODY_005B253C@};
+ require(!std::memcmp(records,porsche::sky_select_records_005cf018,sizeof records),"production records");
+ require(!std::memcmp(matrix,porsche::sky_offset_matrix_005cf144,sizeof matrix),"production matrix");
+ require(!std::memcmp(record_span,records,sizeof records)&&!std::memcmp(record_span+100,indices,sizeof indices),"raw contiguous tables");
+ require(!std::memcmp(record_span+(0x5cf180-0x5cf018),matrix+60,20),"raw record18 alias");
+ require(read32(record_span+96)==18&&read32(matrix+60)==2&&read32(matrix+64)==0&&read32(matrix+68)==0&&read32(matrix+72)==0&&read32(matrix+76)==0,"record18 raw words");
+ require(!std::memcmp(indices,porsche::sky_select_indices_005cf07c,sizeof indices),"production indices");
+ require(!std::memcmp(one,&_DAT_005b24a8,4)&&!std::memcmp(half,&porsche::render_surface_half_005b23f0,4)&&!std::memcmp(three,&porsche::sky_select_three_005b2600,4)&&!std::memcmp(scale,&porsche::sky_blend_scale_005b3e68,4),"production constants");
+ require(read32(one)==0x3f800000&&read32(half)==0x3f000000&&read32(three)==0x40400000&&read32(scale)==0x47800000&&read32(random_scale)==0x37800000,"raw constants");
+ U ptrs[3];for(U i=0;i<3;++i){require(read32(pointers+i*4)==0x5cf07c+i*12,"raw pointers");ptrs[i]=addr(record_span+100+i*12);require(porsche::sky_select_tables_005cf0a0[i]==porsche::sky_select_indices_005cf07c+i*3,"production pointer transport");}
+ B* page=(B*)VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE);require(page!=nullptr,"allocation");
+ std::memcpy(page,selector,sizeof selector);std::memcpy(page+0x100,blend,sizeof blend);std::memcpy(page+0x400,ftol,sizeof ftol);std::memcpy(page+0x500,unit,sizeof unit);
+ call(page,0x45cef0,0x17,0x5561d0,addr(page+0x500));call(page,0x45cef0,0x22,0x5a0f98,addr(page+0x400));
+ data(page,0x1e,0x5b2600,three);data(page,0x2f,0x5b23f0,half);data(page,0x48,0x5cf0a0,ptrs);data(page,0x5d,0x5cf018,record_span);
+ data(page+0x100,0x2a,0x5b24a8,one);data(page+0x100,0x33,0x5b3e68,scale);data(page+0x100,0x45,0x5b3e68,scale);
+ call(page+0x500,0x5561d0,3,0x538040,code(&porsche::render_seed_prng_next_00538040));data(page+0x500,0x1f,0x5b253c,random_scale);
+ unsigned short saved;__asm fnstcw saved
+ static const U weights[]={0,0x3f800000,0x3f000000,0x3eaaaaab,0xbf800000,0x40000000,0x7fc12345,0x7f800000,0x00000001,0x3effffff,0x3f000001,0x3c000001,0x37000001};
+ static const U samples[]={0,21845,21846,43690,43691,65535};
+ for(U pc=0;pc<3;++pc)for(U rc=0;rc<4;++rc){test_cw=static_cast<unsigned short>(0x7f+(pc==0?0:pc==1?0x200:0x300)+(rc<<10));
+  for(U n=0;n<32;++n)for(U w:weights)run(page+0x100,false,n,w);
+  for(U k=0;k<3;++k)for(U s=0;s<65536;++s){sample=s;run(page,true,40+s,0,k);}
+  for(U k=0;k<3;++k)for(U s:samples){sample=s;run(page,true,100,0,k,2);run(page,true,101,0,k,3);}
+ }
+ __asm {fnclex
+ fldcw saved}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}

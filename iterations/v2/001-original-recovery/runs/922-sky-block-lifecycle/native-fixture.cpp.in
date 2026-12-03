@@ -1,0 +1,136 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_block_construction_919.hpp"
+#include "sky_block_916.hpp"
+#include "sky_select_blend_917.hpp"
+#include "sky_refresh_918.hpp"
+#include "render_seed_prng_638.hpp"
+using U=std::uint32_t; using B=unsigned char;
+static B object[64],block[0x1940],maps[2][4096],pixels[2][4096],images[2][32],masks[2][4096],alpha[2][32],sky[64],gradient[1024];
+static U scenario,phase,cases,calls[16384],call_count,allocation_index;
+static unsigned short test_cw;
+static B* original_rng;
+static void fail(const char* x) { std::printf("divergence %s case=%u scenario=%u phase=%u\n",x,cases,scenario,phase); std::fflush(stdout); ExitProcess(10); }
+static void require(bool b,const char* x) { if(!b) fail(x); }
+static U addr(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+template<class F> static U code(F p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U read32(const void* p) { U v; std::memcpy(&v,p,4); return v; }
+static void write32(void* p,U v) { std::memcpy(p,&v,4); }
+static void event(U v) { require(call_count<16384,"log capacity"); calls[call_count++]=v; }
+static void __fastcall notify(void* target,void*,U bits) { event(0x60000000);event(addr(target));event(bits); }
+static void* table[2]={nullptr,reinterpret_cast<void*>(&notify)};
+namespace porsche {
+// Exact canonical backing excerpts, fixture-only, not game providers.
+extern const float rectangle_zero_005b23f8=0.0f;
+void* scene_route_sky_bytes_00627e38=nullptr;
+void* scene_route_sky_aux_00627e3c=nullptr;
+U __cdecl canonical_prng_638_fixture();
+U __cdecl render_seed_prng_next_00538040() {
+    event(0x538040);U value=canonical_prng_638_fixture();event(value);return value;
+}
+void* __cdecl application_allocate_array_0059eff0(U bytes) {
+    event(0x10000000u|allocation_index);event(bytes);
+    require(allocation_index<2 && bytes<=sizeof maps[0],"array contract");return maps[allocation_index++];
+}
+void* __cdecl startup_network_allocate_0059ef90(U bytes) { event(0x20000000);event(bytes);require(bytes==0x1930,"block allocation");return block; }
+}
+static U __cdecl random_original() { event(0x538040);U value=reinterpret_cast<U(__cdecl*)()>(original_rng)();event(value);return value; }
+static void setup(U n) {
+    scenario=n;call_count=allocation_index=0;std::memset(calls,0,sizeof calls);
+    for(U i=0;i<sizeof object;++i)object[i]=B(i*11+n+19);
+    for(U i=0;i<sizeof block;++i)block[i]=B(i*7+n*41+3);
+    for(U i=0;i<sizeof gradient;++i)gradient[i]=B(i*17+n*23+1);
+    for(U k=0;k<2;++k) {
+        for(U i=0;i<sizeof maps[0];++i) {maps[k][i]=B(i*13+k*53+7);pixels[k][i]=B(i*17+k*41+3);masks[k][i]=B(i*19+k*31+9);}
+        for(U i=0;i<32;++i) {images[k][i]=B(i*23+k);alpha[k][i]=B(i*29+k);}
+        write32(images[k]+4,8);write32(images[k]+8,addr(pixels[k]));
+        write32(alpha[k],addr(table));write32(alpha[k]+8,addr(masks[k]));
+    }
+    std::memset(sky,0,sizeof sky);write32(sky+0x10,n%3);write32(sky+0x1c,0x40800000);write32(sky+0x20,0x40800000);
+    porsche::scene_route_sky_bytes_00627e38=sky;porsche::scene_route_sky_aux_00627e3c=gradient;
+    static const U initial[]={0xf22d0e56,0x883126e9,0xc624dd2f,0x0702c49c,0x9e353f7d,0x6fdf3b64};
+    for(U i=0;i<6;++i)porsche::render_seed_prng_state_005de910[i]=initial[i]+n*157u+i*59u;
+}
+struct Result { U before,after,b0,b1,s0,s1,d0,d1,p0,p1,value;unsigned short sw,cw; };
+using Construct=void*(__fastcall*)(void*,void*,void*,void*,void*,void*,U);
+using Update=void(__fastcall*)(void*,void*,U,U);
+static Result invoke(void* ctor,void* update) { Result r{};
+    __asm { fninit
+        fldcw test_cw
+        mov r.before,esp
+        mov r.b0,ebx
+        mov r.s0,esi
+        mov r.d0,edi
+        mov r.p0,ebp }
+    if(phase==0)r.value=addr(reinterpret_cast<Construct>(ctor)(object,nullptr,images[0],scenario>=9?images[0]:images[1],scenario%3?alpha[0]:nullptr,scenario%3==2?alpha[1]:nullptr,8));
+    else {
+        if(phase==2)sky[0]='A';
+        // Explicit lifecycle input: one tick left, not a claim about elapsed wall time.
+        if(phase==5)write32(block+0x1910,1);
+        if(phase==6)sky[0]=0;
+        reinterpret_cast<Update>(update)(object,nullptr,phase%2?0x3eaaaaab:0x3f000000,phase==5?7:1);
+    }
+    __asm { fnstsw r.sw
+        fnstcw r.cw
+        mov r.after,esp
+        mov r.b1,ebx
+        mov r.s1,esi
+        mov r.d1,edi
+        mov r.p1,ebp }
+    require(r.before==r.after,"stack");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile");require(r.cw==test_cw,"x87 control");
+    return r;
+}
+struct Snapshot { B ob[sizeof object],bl[sizeof block],ma[sizeof maps],pi[sizeof pixels],im[sizeof images],al[sizeof alpha],ms[sizeof masks],sk[sizeof sky],gr[sizeof gradient];U log[16384],count,state[6];Result result; };
+static Snapshot golden[8],now;
+static void snapshot(Snapshot& s,Result r) {
+    std::memcpy(s.ob,object,sizeof object);std::memcpy(s.bl,block,sizeof block);std::memcpy(s.ma,maps,sizeof maps);std::memcpy(s.pi,pixels,sizeof pixels);
+    std::memcpy(s.im,images,sizeof images);std::memcpy(s.al,alpha,sizeof alpha);std::memcpy(s.ms,masks,sizeof masks);std::memcpy(s.sk,sky,sizeof sky);std::memcpy(s.gr,gradient,sizeof gradient);
+    std::memcpy(s.log,calls,sizeof calls);s.count=call_count;std::memcpy(s.state,porsche::render_seed_prng_state_005de910,sizeof s.state);s.result=r;
+}
+static void run(void* ctor,void* update,U n) {
+    setup(n);for(phase=0;phase<8;++phase)snapshot(golden[phase],invoke(ctor,update));
+    setup(n);for(phase=0;phase<8;++phase) {
+        ++cases;snapshot(now,invoke(reinterpret_cast<void*>(&porsche::sky_owned_block_construct_0045dd90),reinterpret_cast<void*>(&porsche::sky_owned_block_update_0045df50)));
+        const Snapshot& a=golden[phase];
+        require(phase!=0||a.result.value==now.result.value,"used EAX");require((a.result.sw&0x7f3f)==(now.result.sw&0x7f3f),"x87 flags/top");
+        require(!std::memcmp(a.ob,now.ob,sizeof a.ob),"object");require(!std::memcmp(a.bl,now.bl,sizeof a.bl),"block/rows");
+        require(!std::memcmp(a.ma,now.ma,sizeof a.ma)&&!std::memcmp(a.pi,now.pi,sizeof a.pi),"maps/images");
+        require(!std::memcmp(a.im,now.im,sizeof a.im)&&!std::memcmp(a.al,now.al,sizeof a.al)&&!std::memcmp(a.ms,now.ms,sizeof a.ms),"sources/masks");
+        require(!std::memcmp(a.sk,now.sk,sizeof a.sk)&&!std::memcmp(a.gr,now.gr,sizeof a.gr),"sky/gradient");
+        require(!std::memcmp(a.state,now.state,sizeof a.state),"PRNG state");require(a.count==now.count&&!std::memcmp(a.log,now.log,sizeof a.log),"ordered calls/intermediates");
+    }
+}
+static void call(B* p,U base,U off,U expected,U target) { require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");write32(p+off+1,target-addr(p+off+5)); }
+static void data(B* p,U off,U expected,const void* ptr) { require(read32(p+off)==expected,"data identity");write32(p+off,addr(ptr)); }
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+    static const B ctor[]={@BODY_0045DD90@},update[]={@BODY_0045DF50@},select[]={@BODY_0045CEF0@},blend[]={@BODY_0045E160@},refresh[]={@BODY_0045E3D0@},row[]={@BODY_0045E550@},grad[]={@BODY_0045CC20@};
+    static const B unit[]={@BODY_005561D0@},ftol[]={@BODY_005A0F98@},rng[]={@BODY_00538040@},state[]={@BODY_005DE910@};
+    static const B raw_tables[]={@BODY_005CF018_SPAN@},two[]={@BODY_005B2580@},one[]={@BODY_005B24A8@},zero[]={@BODY_005B23F8@},half[]={@BODY_005B23F0@},three[]={@BODY_005B2600@},scale[]={@BODY_005B3E68@},random_scale[]={@BODY_005B253C@};
+    require(porsche::scene_route_sky_bytes_00627e38==nullptr&&porsche::scene_route_sky_aux_00627e3c==nullptr,"canonical sky initial");
+    require(!std::memcmp(porsche::render_seed_prng_state_005de910,state,24),"canonical PRNG initial");
+    require(!std::memcmp(raw_tables,porsche::sky_select_records_005cf018,100)&&!std::memcmp(raw_tables+100,porsche::sky_select_indices_005cf07c,36)&&!std::memcmp(raw_tables+300,porsche::sky_offset_matrix_005cf144,384),"raw tables initial");
+    require(!std::memcmp(one,&_DAT_005b24a8,4)&&!std::memcmp(two,&porsche::sky_block_minimum_005b2580,4)&&!std::memcmp(zero,&porsche::rectangle_zero_005b23f8,4)&&!std::memcmp(half,&porsche::render_surface_half_005b23f0,4)&&!std::memcmp(three,&porsche::sky_select_three_005b2600,4)&&!std::memcmp(scale,&porsche::sky_blend_scale_005b3e68,4),"canonical constants initial");
+    U ptrs[3];for(U i=0;i<3;++i) { require(read32(raw_tables+136+i*4)==0x5cf07c+i*12,"raw pointers");ptrs[i]=addr(raw_tables+100+i*12);require(porsche::sky_select_tables_005cf0a0[i]==porsche::sky_select_indices_005cf07c+i*3,"pointer transport"); }
+    B* page=(B*)VirtualAlloc(nullptr,8192,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE);require(page!=nullptr,"allocation");
+    std::memcpy(page,ctor,sizeof ctor);std::memcpy(page+0x200,update,sizeof update);std::memcpy(page+0x400,select,sizeof select);std::memcpy(page+0x500,blend,sizeof blend);
+    std::memcpy(page+0x800,refresh,sizeof refresh);std::memcpy(page+0xa00,row,sizeof row);std::memcpy(page+0xb00,grad,sizeof grad);std::memcpy(page+0xc00,unit,sizeof unit);std::memcpy(page+0xd00,ftol,sizeof ftol);std::memcpy(page+0xe00,rng,sizeof rng);original_rng=page+0xe00;
+    call(page,0x45dd90,0x34,0x59eff0,code(&porsche::application_allocate_array_0059eff0));call(page,0x45dd90,0x43,0x59eff0,code(&porsche::application_allocate_array_0059eff0));call(page,0x45dd90,0x69,0x45e160,addr(page+0x500));call(page,0x45dd90,0x73,0x59ef90,code(&porsche::startup_network_allocate_0059ef90));
+    call(page,0x45dd90,0xe2,0x5561d0,addr(page+0xc00));call(page,0x45dd90,0xf0,0x5561d0,addr(page+0xc00));data(page,0x103,0x5b2580,two);data(page,0x112,0x5b2580,two);data(page,0x122,0x5b24a8,one);
+    B* p=page+0x200;call(p,0x45df50,0x3a,0x45e3d0,addr(page+0x800));call(p,0x45df50,0x63,0x45cef0,addr(page+0x400));call(p,0x45df50,0x9d,0x5a0f98,addr(page+0xd00));call(p,0x45df50,0xab,0x5a0f98,addr(page+0xd00));call(p,0x45df50,0x106,0x5561d0,addr(page+0xc00));call(p,0x45df50,0x114,0x5561d0,addr(page+0xc00));call(p,0x45df50,0x1af,0x45e160,addr(page+0x500));data(p,0x4a,0x627e38,&porsche::scene_route_sky_bytes_00627e38);data(p,0x127,0x5b2580,two);data(p,0x136,0x5b2580,two);data(p,0x146,0x5b24a8,one);
+    p=page+0x400;call(p,0x45cef0,0x17,0x5561d0,addr(page+0xc00));call(p,0x45cef0,0x22,0x5a0f98,addr(page+0xd00));data(p,0x1e,0x5b2600,three);data(p,0x2f,0x5b23f0,half);data(p,0x48,0x5cf0a0,ptrs);data(p,0x5d,0x5cf018,raw_tables);
+    p=page+0x500;data(p,0x2a,0x5b24a8,one);data(p,0x33,0x5b3e68,scale);data(p,0x45,0x5b3e68,scale);
+    p=page+0x800;call(p,0x45e3d0,0xa2,0x45e550,addr(page+0xa00));call(p,0x45e3d0,0xdc,0x538040,code(&random_original));call(p,0x45e3d0,0xed,0x538040,code(&random_original));call(p,0x45e3d0,0x140,0x45cc20,addr(page+0xb00));data(p,0x4a,0x627e38,&porsche::scene_route_sky_bytes_00627e38);data(p,0x130,0x627e3c,&porsche::scene_route_sky_aux_00627e3c);data(p,0xe9,0x5cf144,raw_tables+300);data(p,0x100,0x5cf144,raw_tables+300);
+    p=page+0xc00;call(p,0x5561d0,3,0x538040,code(&random_original));data(p,0x1f,0x5b253c,random_scale);
+    static const U offsets[]={2,9,35,40,50,57,73,80,93,105,114,119,128,135,143,150,158,165,173,180,188};
+    for(U off:offsets) {U va=read32(original_rng+off);require(va>=0x5de910&&va<0x5de928,"PRNG original state operand");write32(original_rng+off,addr(porsche::render_seed_prng_state_005de910)+(va-0x5de910));}
+    unsigned short saved;__asm fnstcw saved
+    static const unsigned short precision[]={0,0x200,0x300};
+    for(U pc=0;pc<3;++pc)for(U rc=0;rc<4;++rc) {test_cw=static_cast<unsigned short>(0x7f|precision[pc]|(rc<<10));for(U n=0;n<12;++n)run(page,page+0x200,n);}
+    __asm {fnclex
+        fldcw saved}
+    std::printf("PASS cases=%u\n",cases);return 0;
+}

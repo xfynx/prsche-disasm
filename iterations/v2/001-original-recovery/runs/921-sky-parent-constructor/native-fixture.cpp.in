@@ -1,0 +1,85 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_grid_921.hpp"
+using U=std::uint32_t; using I=std::int32_t; using B=unsigned char;
+static B arena[0x110000], saved[sizeof arena];
+static B* const self=arena+0x100;
+static U cases, scenario, log_data[16], log_count;
+static void require(bool b,const char* s) { if(!b) { std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario); std::fflush(stdout); ExitProcess(10); } }
+static U address(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U read32(const void* p) { U n;std::memcpy(&n,p,4);return n; }
+static void write32(void* p,U n) { std::memcpy(p,&n,4); }
+namespace porsche {
+void* __cdecl application_allocate_array_0059eff0(U bytes) {
+    require(log_count==0,"single allocator");
+    log_data[log_count++]=bytes;
+    for(U offset=0;offset<16;offset+=4)log_data[log_count++]=read32(self+offset);
+    if(scenario==1) { write32(self,0x76543210);write32(self+8,0x98765432);write32(self+12,0x87654321); }
+    void* output=scenario==2?self:scenario==3?self+4:scenario==4?nullptr:arena+0x1000;
+    log_data[log_count++]=address(output); return output;
+}
+}
+struct Scenario { I dimension,tile;U mode,kind; };
+static void setup(const Scenario& s) {
+    scenario=s.kind; log_count=0;std::memset(log_data,0,sizeof log_data);
+    for(U i=0;i<sizeof arena;++i)arena[i]=B(i*17+scenario*41+29);
+}
+struct Result { U before,after,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1,value; unsigned short sw,cw; B top[10],next[10]; };
+using Construct=void*(__fastcall*)(void*,void*,I,I,U);
+static Result invoke(void* f,const Scenario& s) { Result r{};const unsigned short control=0x067f;
+    __asm {
+        fninit
+        fldcw control
+        fld1
+        fldpi
+        mov r.before,esp
+        mov r.ebx0,ebx
+        mov r.esi0,esi
+        mov r.edi0,edi
+        mov r.ebp0,ebp
+    }
+    r.value=address(reinterpret_cast<Construct>(f)(self,nullptr,s.dimension,s.tile,s.mode));
+    __asm {
+        mov r.after,esp
+        mov r.ebx1,ebx
+        mov r.esi1,esi
+        mov r.edi1,edi
+        mov r.ebp1,ebp
+        fnstsw r.sw
+        fnstcw r.cw
+        fstp tbyte ptr r.top
+        fstp tbyte ptr r.next
+    }
+    return r;
+}
+static void run(void* original,const Scenario& s) {
+    ++cases; setup(s);Result a=invoke(original,s);std::memcpy(saved,arena,sizeof arena);U logs[16];std::memcpy(logs,log_data,sizeof logs);U count=log_count;
+    setup(s);Result b=invoke(reinterpret_cast<void*>(&porsche::sky_grid_construct_00460d70),s);
+    require(a.value==address(self)&&b.value==address(self),"receiver return");
+    require(a.before==a.after&&b.before==b.after,"RET12 stack");
+    require(a.ebx0==a.ebx1&&b.ebx0==b.ebx1&&a.esi0==a.esi1&&b.esi0==b.esi1&&a.edi0==a.edi1&&b.edi0==b.edi1&&a.ebp0==a.ebp1&&b.ebp0==b.ebp1,"nonvolatile");
+    require(a.sw==b.sw&&a.cw==0x067f&&b.cw==0x067f&&!std::memcmp(a.top,b.top,10)&&!std::memcmp(a.next,b.next,10),"x87 untouched");
+    require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown bytes");
+    require(count==log_count&&!std::memcmp(logs,log_data,sizeof logs),"allocation order/size/fields");
+}
+int main() {
+    static const B body[]={@BODY_00460D70@};
+    B* original=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(original!=nullptr,"oracle memory");std::memcpy(original,body,sizeof body);
+    require(original[0x23]==0xe8&&0x460d70u+0x28u+read32(original+0x24)==0x59eff0u,"raw allocator target");
+    write32(original+0x24,address(reinterpret_cast<void*>(&porsche::application_allocate_array_0059eff0))-address(original+0x28));
+    require(FlushInstructionCache(GetCurrentProcess(),original,sizeof body)!=0,"instruction cache");
+    const Scenario special[]={
+        {15,5,4,0},{15,5,4,1},{4,2,0,2},{4,2,0,3},
+        {0,0,1,4},{-2147483647-1,-1,1,4},{0x40000001,0,1,0},
+        {0x7fffffff,0,1,0},{-1,0,1,0},{-2147483647-1,1,0,4},
+        {-15,-5,0,4},{-15,5,0,4},{15,-5,0,4},{3,5,0,4},
+        {0,7,0,4},{257,257,0,0},{257,128,0,0},{256,17,0,0},
+        {129,43,0,0},{17,1,0xffffffffu,0},{15,5,1,0}
+    };
+    for(const Scenario& s:special)run(original,s);
+    for(I dimension=1;dimension<=16;++dimension)for(I tile=1;tile<=6;++tile)run(original,{dimension,tile,U(dimension%3),0});
+    VirtualFree(original,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}

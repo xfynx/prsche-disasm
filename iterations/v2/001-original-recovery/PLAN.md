@@ -4,6 +4,15 @@
 
 ## Next dependencies
 
+### Accepted selector and lower-graph continuation (2026-12-04)
+
+- [Run920](runs/920-sky-selector-domain/README.md) closes the real mapped record18 path without new storage, clamp or caller RC restriction. Its replacement TU preserves Run917's blend/helpers/constants and reads Run918's actual matrix owner. All 65,536 low-word PRNG samples, types0..2 and RC/PC combinations pass, with aliases/blend regressions: 4,729,440 comparisons and7/7 mutations, final attempt002.
+- [Run921](runs/921-sky-parent-constructor/README.md) proves grid-index constructor `00460d70` (312B), 234 comparisons and12/12 mutations, final attempt002. Complete registry/521-root/984-file ownership checks find no overlap/new storage. The raw ordered [parent dependency graph](runs/921-sky-parent-constructor/parent-dependencies.json) corrects preliminary assumptions: both row constructors and the numeric parser still lack owners; `005a2210` is already canonical.
+- [Run922](runs/922-sky-block-lifecycle/README.md) composes actual constructor/update/selector/blend/refresh/pixel/gradient bodies (2,110B) with the full canonical PRNG, unit and CRT (271B). Native PASS2,304 stage comparisons and6/6 controls, final attempt002. Stages include construction, activation, refresh, explicit TTL=1 exhaustion, empty-sky deactivation and blending. TTL exhaustion alone does not imply active rows stop immediately.
+- Owners/review: compact Sol/high workers owned disjoint Runs920/921; coordinator owned Run922 and final acceptance. Independent Sol review decoded all ten original graph bodies, checked all E8/absolute-data transport and bounds, re-extracted raw hashes and rehashed complete native receipts. All three existing read-only native receipt audits pass. Frozen sources and numbered earlier attempts remain intact.
+- Result: 4,731,978 comparisons and25/25 controls; one additional standalone body, no new registry row/CMake input/shared build. Run914 remains521TUs,36 unresolved names/37 references,no EXE. Parent/live rendering/startup/gameplay remain unaccepted.
+- Next concrete dependencies of `0045adf0`: `0045e680` noise source (275B), `0045e8e0` vertices (765B), `00468310`/`00468630` rows (256B/219B), and `005a21b8` numeric parsing (87B), plus their transitive algorithms. `sky_selector_920` now owns new Run923 noise-source construction; `sky_parent_921` owns new Run924 vertex construction. Both are bounded Sol/high packets; coordinator retains registry/shared integration/publication. No shared admission until a reachable parent is ready.
+
 ### Accepted lower sky helpers (2026-12-04)
 
 - [Run917](runs/917-sky-select-and-blend/README.md): selector `0045cef0` (113B) and blend/create `0045e160` (612B), 10,452 original/C++ comparisons and 12/12 mutations; authoritative attempt002. Preserves record/pointer transport, conversion modes, callback rereads, byte order, masks, wrapped endpoints and pointer-equality exits.
