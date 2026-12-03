@@ -1,0 +1,312 @@
+// Run910: bounded native x86 oracle with controlled callees, not a game fixture.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_level_render_910.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+
+namespace {
+
+U cases;
+void require(bool ok, const char* text) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", text, cases);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+U address(const void* pointer) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(pointer)); }
+template <typename F> U code_address(F pointer) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(pointer));
+}
+U load32(const void* pointer) { U value; std::memcpy(&value, pointer, 4); return value; }
+void store32(void* pointer, U value) { std::memcpy(pointer, &value, 4); }
+
+struct State {
+    B self[0x90];
+    B display[0x80];
+    B camera[0x110];
+    B vertex_owner[2][8];
+    B index_owner[2][0x1c];
+    B work_owner[2][8];
+    B rows[2][12];
+    U vertices[2][256][4];
+    B indices[2][900];
+    B work[2][900];
+};
+State state;
+
+struct Event { U kind, self, first, second, third; U corners[16]; };
+struct Log { U count; Event events[512]; };
+Log current_log, original_log;
+U mode, visible_counter, row_counter;
+bool is_multi;
+U vertices_offset() { return is_multi ? 0x30u : 0x2cu; }
+U indices_offset() { return is_multi ? 0x40u : 0x34u; }
+U rows_offset() { return is_multi ? 0x60u : 0x4cu; }
+U work_offset() { return is_multi ? 0x44u : 0x38u; }
+
+Event& record(U kind, void* self, U first = 0, U second = 0, U third = 0) {
+    require(current_log.count < 512, "event capacity");
+    Event& event = current_log.events[current_log.count++];
+    event = Event{};
+    event.kind = kind;
+    event.self = address(self);
+    event.first = first;
+    event.second = second;
+    event.third = third;
+    return event;
+}
+
+using Function = void(__fastcall*)(void*, void*, U, U);
+struct Registers { U esp0, esp1, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1; unsigned short top0, top1; };
+Registers invoke(Function function) {
+    Registers r{};
+    __asm {
+        mov eax, esp
+        mov r.esp0, eax
+        mov eax, ebx
+        mov r.ebx0, eax
+        mov eax, esi
+        mov r.esi0, eax
+        mov eax, edi
+        mov r.edi0, eax
+        mov eax, ebp
+        mov r.ebp0, eax
+        fnstsw ax
+        mov r.top0, ax
+    }
+    function(state.self, reinterpret_cast<void*>(0x13572468u), 0x2468ace0u, 0x7531fedcu);
+    __asm {
+        mov eax, esp
+        mov r.esp1, eax
+        mov eax, ebx
+        mov r.ebx1, eax
+        mov eax, esi
+        mov r.esi1, eax
+        mov eax, edi
+        mov r.edi1, eax
+        mov eax, ebp
+        mov r.ebp1, eax
+        fnstsw ax
+        mov r.top1, ax
+    }
+    require(r.esp0 == r.esp1 && r.ebx0 == r.ebx1 && r.esi0 == r.esi1 &&
+            r.edi0 == r.edi1 && r.ebp0 == r.ebp1, "callee-saved registers / RET8");
+    require((r.top0 & 0x3800u) == (r.top1 & 0x3800u), "x87 stack balance");
+    return r;
+}
+
+void setup(U height_bits, std::int32_t rows) {
+    std::memset(&state, 0x96, sizeof(state));
+    current_log = Log{};
+    visible_counter = 0;
+    row_counter = 0;
+    store32(state.display + 0x10, address(state.camera));
+    store32(state.camera + 0x100, 0x3f123456u);
+    store32(state.camera + 0x104, height_bits);
+    store32(state.camera + 0x108, 0xbf654321u);
+    for (U owner = 0; owner < 2; ++owner) {
+        store32(state.vertex_owner[owner] + 4, address(state.vertices[owner]));
+        store32(state.index_owner[owner] + 0x18, address(state.indices[owner]));
+        store32(state.work_owner[owner] + 4, address(state.work[owner]));
+        store32(state.rows[owner] + 8, static_cast<U>(rows));
+        for (U index = 0; index < 256; ++index) {
+            for (U component = 0; component < 4; ++component) {
+                state.vertices[owner][index][component] = 0x3e000000u + owner * 0x400000u + index * 257u + component * 65536u;
+            }
+        }
+        for (U index = 0; index < 900; ++index) {
+            state.indices[owner][index] = static_cast<B>(index * 13 + owner * 71);
+            state.work[owner][index] = static_cast<B>(index * 7 + owner * 37);
+        }
+    }
+    store32(state.self + vertices_offset(), address(state.vertex_owner[0]));
+    store32(state.self + indices_offset(), address(state.index_owner[0]));
+    store32(state.self + work_offset(), address(state.work_owner[0]));
+    store32(state.self + rows_offset(), address(state.rows[0]));
+    porsche::render_display_00628130 = reinterpret_cast<porsche::RenderDisplay*>(state.display);
+}
+
+B basic_raw[] = {@BODY_0045B380@};
+B multi_raw[] = {@BODY_0045BD40@};
+
+B* copy_code(const B* source, U size) {
+    auto* out = static_cast<B*>(VirtualAlloc(nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    require(out != nullptr, "oracle allocation");
+    std::memcpy(out, source, size);
+    return out;
+}
+void replace_absolute(B* body, U size, U original, U replacement, U expected) {
+    U count = 0;
+    for (U offset = 0; offset + 4 <= size; ++offset) {
+        if (load32(body + offset) == original) {
+            store32(body + offset, replacement);
+            ++count;
+        }
+    }
+    require(count == expected, "raw absolute reference count");
+}
+void relocate_call(B* body, U offset, U source_va, U target_va, U replacement) {
+    require(body[offset] == 0xe8 && source_va + offset + 5 + load32(body + offset + 1) == target_va,
+            "raw direct call target");
+    store32(body + offset + 1, replacement - address(body + offset + 5));
+}
+
+const float threshold_four_tenths = 0.4f;
+const float threshold_thirty_five = 0.35f;
+
+void patch(B* body, bool multi) {
+    const U size = multi ? sizeof(multi_raw) : sizeof(basic_raw);
+    const U source_va = multi ? 0x45bd40u : 0x45b380u;
+    replace_absolute(body, size, 0x628130u, address(&porsche::render_display_00628130), 1);
+    replace_absolute(body, size, 0x5b23f0u, address(&porsche::render_surface_half_005b23f0), multi ? 1 : 2);
+    replace_absolute(body, size, 0x5b261cu, address(&threshold_four_tenths), 1);
+    if (multi) {
+        replace_absolute(body, size, 0x5b23f8u, address(&porsche::rectangle_zero_005b23f8), 2);
+        replace_absolute(body, size, 0x5b3eb0u, address(&threshold_thirty_five), 1);
+    }
+    const U basic_offsets[] = {0x3e, 0x11e, 0x13f, 0x153, 0x16f, 0x179};
+    const U multi_offsets[] = {0x3e, 0x144, 0x165, 0x179, 0x195, 0x19f};
+    const U* offsets = multi ? multi_offsets : basic_offsets;
+    const U targets[] = {0x45aaf0u, 0x45abb0u, 0x4687f0u, 0x468830u, 0x4687c0u, 0x468410u};
+    const U replacements[] = {
+        code_address(porsche::sky_level_reset_view_0045aaf0), code_address(porsche::sky_level_quad_visible_0045abb0),
+        code_address(porsche::sky_row_vertices_004687f0), code_address(porsche::sky_row_indices_00468830),
+        code_address(porsche::sky_row_tail_004687c0), code_address(porsche::sky_row_draw_00468410)};
+    for (U i = 0; i < 6; ++i) { relocate_call(body, offsets[i], source_va, targets[i], replacements[i]); }
+    require(FlushInstructionCache(GetCurrentProcess(), body, size) != 0, "oracle cache flush");
+}
+
+void verify_original_data(const char* path) {
+    FILE* file = nullptr;
+    require(fopen_s(&file, path, "rb") == 0 && file != nullptr, "original file");
+    unsigned char header[0x400];
+    require(fread(header, 1, sizeof(header), file) == sizeof(header), "PE header");
+    const U pe = load32(header + 0x3c);
+    const U base = load32(header + pe + 52);
+    const unsigned short sections = static_cast<unsigned short>(header[pe + 6] | header[pe + 7] << 8);
+    const unsigned short optional = static_cast<unsigned short>(header[pe + 20] | header[pe + 21] << 8);
+    const U addresses[] = {0x5b23f0u, 0x5b23f8u, 0x5b261cu, 0x5b3eb0u};
+    const U expected[] = {0x3f000000u, 0u, 0x3ecccccdu, 0x3eb33333u};
+    for (U index = 0; index < 4; ++index) {
+        bool found = false;
+        for (U section = 0; section < sections; ++section) {
+            const B* entry = header + pe + 24 + optional + section * 40;
+            const U rva = load32(entry + 12), raw_size = load32(entry + 16), raw_offset = load32(entry + 20);
+            const U target = addresses[index] - base;
+            if (target >= rva && target + 4 <= rva + raw_size) {
+                require(fseek(file, static_cast<long>(raw_offset + target - rva), SEEK_SET) == 0, "PE data seek");
+                U value;
+                require(fread(&value, 4, 1, file) == 1 && value == expected[index], "raw constant identity");
+                found = true;
+            }
+        }
+        require(found, "constant in original PE");
+    }
+    fclose(file);
+    require(load32(&porsche::render_surface_half_005b23f0) == expected[0] &&
+            load32(&porsche::rectangle_zero_005b23f8) == expected[1] &&
+            load32(&threshold_four_tenths) == expected[2] && load32(&threshold_thirty_five) == expected[3],
+            "candidate constant identity");
+}
+
+void run_case(Function original, Function candidate, U height_bits, std::int32_t row_count) {
+    ++cases;
+    setup(height_bits, row_count);
+    invoke(original);
+    original_log = current_log;
+    State original_state = state;
+    setup(height_bits, row_count);
+    invoke(candidate);
+    if (std::memcmp(&original_log, &current_log, sizeof(Log)) != 0) {
+        std::printf("counts %u / %u multi=%u mode=%u height=%08x rows=%d\n",
+            original_log.count, current_log.count, is_multi, mode, height_bits, row_count);
+        for (U i = 0; i < original_log.count && i < current_log.count; ++i) {
+            if (std::memcmp(original_log.events + i, current_log.events + i, sizeof(Event)) != 0) {
+                std::printf("event %u kinds %u / %u\n", i, original_log.events[i].kind, current_log.events[i].kind);
+                break;
+            }
+        }
+        require(false, "ordered calls/corners");
+    }
+    require(std::memcmp(&original_state, &state, sizeof(state)) == 0, "state after controlled callees");
+}
+
+} // namespace
+
+namespace porsche {
+RenderDisplay* render_display_00628130 = nullptr;
+const float render_surface_half_005b23f0 = 0.5f;
+const float rectangle_zero_005b23f8 = 0.0f;
+
+void __fastcall sky_level_reset_view_0045aaf0(void* self, void*) {
+    record(1, self);
+    require(self == state.self, "reset this");
+    if (mode != 0) {
+        store32(state.camera + 0x104, 0x41200000u); // Original keeps the entry snapshot.
+        store32(state.self + vertices_offset(), address(state.vertex_owner[1]));
+        store32(state.self + indices_offset(), address(state.index_owner[1]));
+    }
+}
+std::uint8_t __fastcall sky_level_quad_visible_0045abb0(void* self, void*, const U* corners) {
+    Event& event = record(2, self);
+    std::memcpy(event.corners, corners, 64);
+    const std::uint8_t result = mode == 0 ? 1u : static_cast<B>((visible_counter++ % 3) != 1);
+    event.first = result;
+    if (mode == 2) {
+        store32(state.self + work_offset(), address(state.work_owner[1]));
+        store32(state.self + rows_offset(), address(state.rows[1]));
+    }
+    return result;
+}
+void __fastcall sky_row_vertices_004687f0(void* self, void*, std::int32_t row, void* vertices, U bytes) {
+    record(3, self, static_cast<U>(row), address(vertices), bytes);
+    if (mode == 2) {
+        store32(state.self + indices_offset(), address(state.index_owner[1]));
+        store32(state.self + rows_offset(), address(state.rows[1]));
+    }
+}
+void __fastcall sky_row_indices_00468830(void* self, void*, std::int32_t row, void* indices, U bytes) {
+    record(4, self, static_cast<U>(row), address(indices), bytes);
+    if (mode == 2 && row_counter++ == 0) {
+        store32(state.rows[1] + 8, 2u); // Count must be reloaded after the callback.
+    }
+}
+void __fastcall sky_row_tail_004687c0(void* self, void*, void* indices, U bytes) {
+    record(5, self, address(indices), bytes);
+    if (mode == 2) { store32(state.self + rows_offset(), address(state.rows[0])); }
+}
+void __fastcall sky_row_draw_00468410(void* self, void*, U bytes) { record(6, self, bytes); }
+} // namespace porsche
+
+int main(int argc, char** argv) {
+    require(argc == 2, "original PE argument");
+    require(porsche::render_display_00628130 == nullptr, "fixture initial display state");
+    verify_original_data(argv[1]);
+    B* basic = copy_code(basic_raw, sizeof(basic_raw));
+    B* multi = copy_code(multi_raw, sizeof(multi_raw));
+    patch(basic, false);
+    patch(multi, true);
+    const U heights[] = {0xbf800000u, 0xbf000000u, 0xbecccccdu, 0xbeb33333u, 0x80000000u,
+        0u, 0x3eb33332u, 0x3eb33333u, 0x3ecccccdu, 0x3ee66666u, 0x3f000000u, 0x3f800000u, 0x7fc12345u};
+    const std::int32_t row_counts[] = {-1, 0, 1, 3};
+    for (U kind = 0; kind < 2; ++kind) {
+        is_multi = kind != 0;
+        Function original = reinterpret_cast<Function>(is_multi ? multi : basic);
+        Function candidate = is_multi ? porsche::sky_level_multi_render_0045bd40 : porsche::sky_level_basic_render_0045b380;
+        for (mode = 0; mode < 3; ++mode) {
+            for (U height : heights) {
+                for (std::int32_t rows : row_counts) { run_case(original, candidate, height, rows); }
+            }
+        }
+    }
+    VirtualFree(basic, 0, MEM_RELEASE);
+    VirtualFree(multi, 0, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}

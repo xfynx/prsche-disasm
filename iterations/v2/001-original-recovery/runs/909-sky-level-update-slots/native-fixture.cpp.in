@@ -1,0 +1,295 @@
+// Run909: reuse the shared native runner and Run908's raw-body/ABI oracle design.
+// Original SHA-256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "sky_level_update_909.hpp"
+
+using U = std::uint32_t;
+using B = unsigned char;
+
+namespace {
+
+struct Event {
+    U kind;
+    U object;
+    U words[5];
+};
+
+struct Log {
+    U count;
+    Event events[12];
+};
+
+alignas(4) B object[0x100];
+alignas(4) B manager[0x108];
+alignas(4) B context[0xd00];
+alignas(4) B blocks[4][0x20];
+alignas(4) B maps[2][0x20];
+Log current_log;
+U scenario;
+bool multi;
+U cases;
+
+void require(bool ok, const char* message) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", message, cases);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+U address(const void* pointer) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(pointer));
+}
+
+template <typename F>
+U code_address(F function) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(function));
+}
+
+U load32(const void* pointer) {
+    U value;
+    std::memcpy(&value, pointer, 4);
+    return value;
+}
+
+void store32(void* pointer, U value) {
+    std::memcpy(pointer, &value, 4);
+}
+
+void record(U kind, void* self, U first, U second, U third, U fourth, U fifth) {
+    require(current_log.count < 12, "event overflow");
+    Event& event = current_log.events[current_log.count++];
+    event.kind = kind;
+    event.object = address(self);
+    event.words[0] = first;
+    event.words[1] = second;
+    event.words[2] = third;
+    event.words[3] = fourth;
+    event.words[4] = fifth;
+}
+
+void __fastcall virtual_update(void* self, void*, U first, U second, U third) {
+    record(2, self, first, second, third, 0, 0);
+    store32(static_cast<B*>(self) + 4, first ^ second ^ third);
+}
+
+using Virtual = void(__fastcall*)(void*, void*, U, U, U);
+Virtual table[] = {virtual_update};
+
+void setup(U test_scenario, bool is_multi) {
+    scenario = test_scenario;
+    multi = is_multi;
+    current_log = Log{};
+    for (U index = 0; index < sizeof(object); ++index) {
+        object[index] = static_cast<B>(0x37u + 13u * index);
+    }
+    for (U index = 0; index < sizeof(manager); ++index) {
+        manager[index] = static_cast<B>(0x91u + 7u * index);
+    }
+    for (U index = 0; index < sizeof(context); ++index) {
+        context[index] = static_cast<B>(0x53u + 11u * index);
+    }
+    for (U index = 0; index < 4; ++index) {
+        std::memset(blocks[index], 0x20 + index, sizeof(blocks[index]));
+    }
+    for (U index = 0; index < 2; ++index) {
+        std::memset(maps[index], 0x60 + index, sizeof(maps[index]));
+        store32(maps[index], address(table));
+    }
+    const unsigned manager_field = multi ? 0x2c : 0x28;
+    const unsigned block_field = multi ? 0x34 : 0x30;
+    const unsigned map_field = multi ? 0x40 : 0x34;
+    const unsigned target_field = multi ? 0x30 : 0x2c;
+    const unsigned flag_field = multi ? 0x84 : 0x58;
+    store32(object + manager_field, address(manager));
+    store32(manager + 0x104, address(context));
+    store32(object + target_field, address(blocks[3]));
+    for (U index = 0; index < (multi ? 3u : 1u); ++index) {
+        store32(object + block_field + index * 4, address(blocks[index]));
+    }
+    store32(object + map_field, address(maps[0]));
+    const U flag_values[] = {0, 1, 0x80, 0xff};
+    object[flag_field] = static_cast<B>(flag_values[scenario % 4]);
+    const std::int32_t counts[] = {-2, 0, 1, 2, 3, 1, 2, 3, 3, 1, 3, 3, 0, -1, 2, 1};
+    store32(object + 0x7c, static_cast<U>(counts[scenario]));
+    const U float_words[] = {0, 0x80000000u, 0x00000001u, 0x80000001u,
+        0x3f800000u, 0xc1200000u, 0x7f7fffffu, 0x00800000u,
+        0x7f800000u, 0xff800000u, 0x7fc12345u, 0xffc54321u,
+        0x7f812345u, 0xff812345u, 0x3eaaaaabu, 0x40490fdbu};
+    const unsigned fields[] = {0x3c, 0x40, 0x44, 0x48, 0xb3c, 0xb40, 0xb44, 0xb48, 0xce4};
+    for (U index = 0; index < 9; ++index) {
+        store32(context + fields[index], float_words[(scenario + index) % 16]);
+    }
+}
+
+struct Result {
+    U esp_before, esp_after;
+    U ebx_before, ebx_after;
+    U esi_before, esi_after;
+    U edi_before, edi_after;
+    U ebp_before, ebp_after;
+    unsigned short x87_status;
+};
+
+using Update = void(__fastcall*)(void*, void*, U, U, U, U);
+using Parameters = void(__fastcall*)(void*, void*);
+
+Result invoke(void* function, bool parameters) {
+    Result result{};
+    __asm {
+        fnclex
+        mov eax, esp
+        mov result.esp_before, eax
+        mov eax, ebx
+        mov result.ebx_before, eax
+        mov eax, esi
+        mov result.esi_before, eax
+        mov eax, edi
+        mov result.edi_before, eax
+        mov eax, ebp
+        mov result.ebp_before, eax
+    }
+    if (parameters) {
+        reinterpret_cast<Parameters>(function)(object, reinterpret_cast<void*>(0x13572468u));
+    } else {
+        reinterpret_cast<Update>(function)(object, reinterpret_cast<void*>(0x24681357u),
+            0x11223344u, 0xa5b6c7d8u, 0x01234567u, 0xfedcba98u);
+    }
+    __asm {
+        fnstsw result.x87_status
+        mov eax, esp
+        mov result.esp_after, eax
+        mov eax, ebx
+        mov result.ebx_after, eax
+        mov eax, esi
+        mov result.esi_after, eax
+        mov eax, edi
+        mov result.edi_after, eax
+        mov eax, ebp
+        mov result.ebp_after, eax
+    }
+    return result;
+}
+
+void check_abi(const Result& result) {
+    require(result.esp_before == result.esp_after, "stack balance");
+    require(result.ebx_before == result.ebx_after, "callee-saved EBX");
+    require(result.esi_before == result.esi_after, "callee-saved ESI");
+    require(result.edi_before == result.edi_after, "callee-saved EDI");
+    require(result.ebp_before == result.ebp_after, "callee-saved EBP");
+}
+
+void run_case(void* original, void* candidate, bool parameters, bool is_multi, U test_scenario) {
+    ++cases;
+    setup(test_scenario, is_multi);
+    const Result original_result = invoke(original, parameters);
+    const Log original_log = current_log;
+    B original_object[sizeof(object)];
+    B original_maps[sizeof(maps)];
+    std::memcpy(original_object, object, sizeof(object));
+    std::memcpy(original_maps, maps, sizeof(maps));
+    setup(test_scenario, is_multi);
+    const Result candidate_result = invoke(candidate, parameters);
+    check_abi(original_result);
+    check_abi(candidate_result);
+    require((original_result.x87_status & 0x383fu) == (candidate_result.x87_status & 0x383fu),
+            "x87 exception flags and stack depth");
+    require(std::memcmp(&original_log, &current_log, sizeof(Log)) == 0, "ordered callback log");
+    require(std::memcmp(original_object, object, sizeof(object)) == 0, "object state");
+    require(std::memcmp(original_maps, maps, sizeof(maps)) == 0, "map state");
+    require(current_log.count != 0, "expected callback");
+    require(current_log.events[current_log.count - 1].kind == (parameters ? 3u : 2u),
+            "final callback kind");
+}
+
+void relocate_call(B* body, U body_va, U offset, U expected, U replacement) {
+    require(body[offset] == 0xe8, "call opcode");
+    require(body_va + offset + 5 + load32(body + offset + 1) == expected, "raw call target");
+    store32(body + offset + 1, replacement - address(body + offset + 5));
+}
+
+} // namespace
+
+namespace porsche {
+
+void __fastcall sky_owned_block_update_0045df50(void* self, void*, U third, U fourth) {
+    record(1, self, third, fourth, 0, 0, 0);
+    const U call_number = current_log.count;
+    const unsigned flag_field = multi ? 0x84 : 0x58;
+    const unsigned map_field = multi ? 0x40 : 0x34;
+    if (scenario >= 8 && scenario <= 11 && call_number == 1) {
+        object[flag_field] = static_cast<B>(object[flag_field] == 0 ? 0x80 : 0);
+        store32(object + map_field, address(maps[1]));
+        if (multi) {
+            const std::int32_t new_counts[] = {1, 3, 3, -1};
+            store32(object + 0x7c, static_cast<U>(new_counts[scenario - 8]));
+            store32(object + 0x38, address(blocks[2]));
+        }
+    }
+}
+
+void __fastcall sky_map_parameters_00460f40(
+    void* self, void*, U first, U second, U third, U fourth, U fifth) {
+    record(3, self, first, second, third, fourth, fifth);
+}
+
+} // namespace porsche
+
+int main() {
+    unsigned short old_control_word;
+    const unsigned short masked_control_word = 0x037f;
+    __asm {
+        fnstcw old_control_word
+        fldcw masked_control_word
+    }
+    static const B original_basic_update[] = {@BODY_0045B340@};
+    static const B original_multi_update[] = {@BODY_0045BCE0@};
+    static const B original_basic_parameters[] = {@BODY_0045B520@};
+    static const B original_multi_parameters[] = {@BODY_0045BF00@};
+    require(sizeof(original_basic_update) == 54, "basic update size");
+    require(sizeof(original_multi_update) == 85, "multi update size");
+    require(sizeof(original_basic_parameters) == 123, "basic parameters size");
+    require(sizeof(original_multi_parameters) == 126, "multi parameters size");
+    B* page = static_cast<B*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT,
+                                         PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "VirtualAlloc");
+    std::memset(page, 0xcc, 4096);
+    B* basic_update = page;
+    B* multi_update = page + 0x100;
+    B* basic_parameters = page + 0x200;
+    B* multi_parameters = page + 0x300;
+    std::memcpy(basic_update, original_basic_update, sizeof(original_basic_update));
+    std::memcpy(multi_update, original_multi_update, sizeof(original_multi_update));
+    std::memcpy(basic_parameters, original_basic_parameters, sizeof(original_basic_parameters));
+    std::memcpy(multi_parameters, original_multi_parameters, sizeof(original_multi_parameters));
+    const U update_callback = code_address(&porsche::sky_owned_block_update_0045df50);
+    const U parameters_callback = code_address(&porsche::sky_map_parameters_00460f40);
+    relocate_call(basic_update, 0x45b340, 0x12, 0x45df50, update_callback);
+    relocate_call(multi_update, 0x45bce0, 0x1e, 0x45df50, update_callback);
+    relocate_call(basic_parameters, 0x45b520, 0x40, 0x460f40, parameters_callback);
+    relocate_call(basic_parameters, 0x45b520, 0x75, 0x460f40, parameters_callback);
+    relocate_call(multi_parameters, 0x45bf00, 0x43, 0x460f40, parameters_callback);
+    relocate_call(multi_parameters, 0x45bf00, 0x78, 0x460f40, parameters_callback);
+    for (U test_scenario = 0; test_scenario < 16; ++test_scenario) {
+        run_case(basic_update, reinterpret_cast<void*>(&porsche::sky_level_basic_update_0045b340),
+                 false, false, test_scenario);
+        run_case(multi_update, reinterpret_cast<void*>(&porsche::sky_level_multi_update_0045bce0),
+                 false, true, test_scenario);
+        run_case(basic_parameters, reinterpret_cast<void*>(&porsche::sky_level_basic_parameters_0045b520),
+                 true, false, test_scenario);
+        run_case(multi_parameters, reinterpret_cast<void*>(&porsche::sky_level_multi_parameters_0045bf00),
+                 true, true, test_scenario);
+    }
+    __asm {
+        fnclex
+        fldcw old_control_word
+    }
+    VirtualFree(page, 0, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}

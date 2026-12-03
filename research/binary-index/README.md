@@ -1,5 +1,7 @@
 # Индекс оригинальных бинарников
 
+Runs909/910 supplement four label-only sky vtable entries with complete raw CFGs: [parameter methods](../../iterations/v2/001-original-recovery/runs/909-sky-level-update-slots/original-index-supplement.json) `0045b520`/`0045bf00` retain both RET exits; [render methods](../../iterations/v2/001-original-recovery/runs/910-sky-level-render-slots/original-index-supplement.json) `0045b380`/`0045bd40` retain all branch targets and RET8 operands. These standalone supplements do not rewrite the automatic function inventory.
+
 Run584 adds the [complete71-byte raw CFG supplement](../../iterations/v2/001-original-recovery/runs/583-render-driver-x87/original-index-supplement.json)
 for missing540500. Both RETs, exact bytes and canonical data bindings are pinned;
 production instructions match after four relocation normalizations. Registry

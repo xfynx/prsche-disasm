@@ -1,12 +1,6 @@
 # Отложенные проверки восстановления v2
 
-Текущее: Run898 PASS (521 TUs, 36/37 names/refs, 1,292 pins, registry 1,636,
-no EXE); closes `00405690` + `00514990` alias. Run892 REA PASS covers 31 flare
-effect/child dossiers; four effect ctors remain unimplemented. Runs899/900/902/903/904/906/907
-prove seven flare/sky helpers standalone; Run905 RTTI decode fixes the vtable extents
-(`SkyLevel_Base`, `SkyMapSource_Texture`, `SkyMapSource`) and the `005b3ef4` vtable
-is fully covered; remaining unowned slots are the BasicSky/MultiSky members. Run901 proves Run887 owns `006bda20` (1 KiB);
-`006b3020` remains extent-gated for two splash draws. See active PLAN.
+Current: Run898 PASS (521 TUs, 36/37 names/refs, 1,292 pins, registry 1,636, no EXE). Runs909/910 extend Run908 with all six remaining BasicSky/MultiSky vtable methods (1,230 original bytes, 752 native cases, 12/12 mutations); both four-slot tables now have standalone method coverage. The eight controlled update, parameter, visibility and row-processing callees remain unproved algorithms. Recover the `00460ec0` -> `00460f40` map-construction/parameter chain before admitting the BasicSky constructor; the other constructors, live object lifetimes, renderer output and shared integration remain open. Run892 REA covers 31 flare-effect/child dossiers; Runs899/900/902/903/904/906/907 retain their standalone helper proofs. Run901 pins Run887's 1 KiB `006bda20`; `006b3020` still gates two splash draws. See the [active plan](../iterations/v2/001-original-recovery/PLAN.md).
 
 Historical: Run894 PASS (`889/005` on `Run891`: 16 bodies, 248 cases, 8 mutations,
 16 mutations, 5,444B `.bss`, 482 TUs, 52/59 names/refs, 1,194 pins, registry
