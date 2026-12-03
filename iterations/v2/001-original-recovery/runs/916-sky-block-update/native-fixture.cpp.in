@@ -1,0 +1,136 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_block_916.hpp"
+using U=std::uint32_t; using B=unsigned char;
+static B object[0x40], blocks[2][0x1940], maps[2][256], sky[64];
+static U scenario, cases, calls[410], call_count, random_index;
+static unsigned short test_cw;
+static void fail(const char* x) { std::printf("divergence %s case=%u\n",x,cases); std::fflush(stdout); ExitProcess(10); }
+static void require(bool b,const char* x) { if(!b) fail(x); }
+static U addr(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+template<class F> static U code(F p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U read32(const void* p) { U v; std::memcpy(&v,p,4); return v; }
+static void write32(void* p,U v) { std::memcpy(p,&v,4); }
+static void event(U v) { require(call_count<410,"log capacity"); calls[call_count++]=v; }
+namespace porsche {
+// Exact storage declaration from Run882; fixture-only backing, not a game TU.
+void* scene_route_sky_bytes_00627e38 = nullptr;
+U __cdecl render_seed_prng_next_00538040() {
+    event(0x70000000u | random_index);
+    static const U edge[]={0,65535,1,32768,32767,65534,3,43691};
+    U n = scenario>=16 ? edge[random_index%8] : ((random_index*193u+scenario*131u+17u)&65535u);
+    if(scenario==17 && random_index%2==1) write32(blocks[0]+0x1910,13+random_index);
+    ++random_index;
+    return n | 0xabc00000u; // Canonical rand-unit must mask the low word.
+}
+void __fastcall sky_block_create_0045e160(void* self,void*,U x) { event(0x10000000); event(addr(self)); event(x); }
+void __fastcall sky_block_refresh_0045e3d0(void* self,void*,U x) { event(0x20000000); event(addr(self)); event(x); }
+void __fastcall sky_block_select_0045cef0(void* self,void*,float* coords,U* values,U* second) {
+    event(0x30000000); event(addr(self)); event(*second);
+    coords[0]=-3.75f; coords[1]=4.75f;
+    values[0]=23; values[1]=0x12345678; values[2]=0x3f400000; values[3]=37; values[4]=0x87654321;
+    if(scenario==9) { values[0]=0xffffffe9u; values[3]=0xffffffdbu; }
+    if(scenario==10) values[2]=0x7fc12345;
+    if(scenario==11) { write32(coords,0x7f800000); write32(coords+1,0xff800000); }
+    if(scenario==12) { write32(coords,0x4f000001); write32(coords+1,0xcf000001); }
+    if(scenario==18) values[2]=0x00000001;
+    if(scenario==19) values[2]=0x7f800000;
+    if(scenario==20) { values[0]=0x7fffffff; values[3]=0x7fffffff; }
+    if(scenario==21) { values[0]=0x80000000; values[3]=0x80000000; }
+    if(scenario==22) { values[0]=0; values[3]=0; }
+    if(scenario==23) { values[2]=0x3f800001; values[3]=16777217; }
+    *second=0xcafef00d;
+    if (scenario==3) blocks[0][0x1918]=1;
+    if (scenario==4) { write32(object,addr(blocks[1])); write32(object+0x14,addr(maps[1])); write32(object+0x18,addr(maps[0])); write32(object+0x20,3); }
+}
+}
+static void setup(U n) {
+    scenario=n; call_count=random_index=0; std::memset(calls,0,sizeof calls);
+    for(U i=0;i<sizeof(object);++i)object[i]=B(i*11+19);
+    for(U k=0;k<2;++k) for(U i=0;i<sizeof(blocks[k]);++i)blocks[k][i]=B(i*7+k*41+3);
+    for(U k=0;k<2;++k) for(U i=0;i<sizeof(maps[k]);++i)maps[k][i]=B(i*13+k*53+7);
+    porsche::scene_route_sky_bytes_00627e38=sky;
+    std::memset(sky,0,sizeof sky); sky[0]=(n==1)?0:65;
+    blocks[0][0x1918]=(n==0 || n==5 || n==15 || n==24)?1:0; blocks[1][0x1918]=0;
+    write32(object,addr(blocks[0])); write32(object+0x14,addr(maps[0])); write32(object+0x18,addr(maps[1])); write32(object+0x20,(n%3)+1);
+    if(n==0 || n==13) write32(object+0x20,0);
+    if(n==14) write32(object+0x20,0x80000000u); // Wrapped byte count is zero.
+    if(n==5) { write32(object+0x14,addr(maps[0]+4)); write32(object+0x18,addr(maps[0])); write32(object+0x20,3); }
+    if(n==6 || n==15) { write32(object+0x14,addr(maps[0])); write32(object+0x18,addr(maps[0]+4)); write32(object+0x20,3); }
+    if(n==7) { write32(object+0x18,addr(blocks[0]+0x1918)); write32(maps[0],0x12345678); write32(object+0x20,1); }
+    if(n==8 || n==24) { write32(object+0x18,addr(object)); write32(maps[0],addr(blocks[1])); write32(object+0x20,1); }
+    if(n==24) { write32(object+0x14,addr(object)); write32(object+0x18,addr(maps[0])); }
+}
+struct Result { U before,after,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1; unsigned short sw,cw; };
+using Update=void(__fastcall*)(void*,void*,U,U);
+static Result invoke(void* f) { Result r{};
+    __asm {
+        fninit
+        fldcw test_cw
+        mov r.before,esp
+        mov r.ebx0,ebx
+        mov r.esi0,esi
+        mov r.edi0,edi
+        mov r.ebp0,ebp
+    }
+    reinterpret_cast<Update>(f)(object,nullptr,0x11223344,0xaabbccdd);
+    __asm {
+        fnstsw r.sw
+        fnstcw r.cw
+        mov r.after,esp
+        mov r.ebx1,ebx
+        mov r.esi1,esi
+        mov r.edi1,edi
+        mov r.ebp1,ebp
+    }
+    return r;
+}
+static void run(void* original,U n) {
+    ++cases; setup(n); Result a=invoke(original);
+    B ob[sizeof object],bl[sizeof blocks],ma[sizeof maps]; U log[410],count=call_count;
+    std::memcpy(ob,object,sizeof ob); std::memcpy(bl,blocks,sizeof bl); std::memcpy(ma,maps,sizeof ma); std::memcpy(log,calls,sizeof log);
+    setup(n); Result b=invoke(reinterpret_cast<void*>(&porsche::sky_owned_block_update_0045df50));
+    require(a.before==a.after && b.before==b.after,"stack");
+    require(a.ebx0==a.ebx1 && b.ebx0==b.ebx1 && a.esi0==a.esi1 && b.esi0==b.esi1 && a.edi0==a.edi1 && b.edi0==b.edi1 && a.ebp0==a.ebp1 && b.ebp0==b.ebp1,"nonvolatile");
+    require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+    require(a.cw==test_cw && b.cw==test_cw,"x87 control");
+    require(!std::memcmp(ob,object,sizeof ob),"object"); require(!std::memcmp(bl,blocks,sizeof bl),"block"); require(!std::memcmp(ma,maps,sizeof ma),"maps");
+    require(count==call_count && !std::memcmp(log,calls,sizeof log),"ordered calls");
+}
+static void relocate_call(B* p,U off,U expected,U target,U base=0x45df50) { require(p[off]==0xe8,"call opcode"); require(base+off+5+read32(p+off+1)==expected,"call target"); write32(p+off+1,target-addr(p+off+5)); }
+static void relocate_data(B* p,U off,U expected,const void* ptr) { require(read32(p+off)==expected,"data target"); write32(p+off,addr(ptr)); }
+int main() {
+    static const B original[]={@BODY_0045DF50@}; static const B ftol[]={@BODY_005A0F98@};
+    static const B two[]={@BODY_005B2580@}, one[]={@BODY_005B24A8@};
+    static const B unit[]={@BODY_005561D0@}, scale[]={@BODY_005B253C@};
+    require(porsche::scene_route_sky_bytes_00627e38==nullptr,"canonical sky initial");
+    require(!std::memcmp(&porsche::sky_block_minimum_005b2580,two,4) && !std::memcmp(&_DAT_005b24a8,one,4),"production scalar initial");
+    require(read32(scale)==0x37800000,"raw PRNG scale");
+    require(read32(two)==0x40000000 && read32(one)==0x3f800000,"raw constants");
+    B* page=(B*)VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE); require(page!=nullptr,"allocation");
+    std::memcpy(page,original,sizeof original); std::memcpy(page+0x200,ftol,sizeof ftol);
+    std::memcpy(page+0x300,unit,sizeof unit);
+    relocate_call(page+0x300,3,0x538040,code(&porsche::render_seed_prng_next_00538040),0x5561d0);
+    relocate_data(page+0x300,0x1f,0x5b253c,scale);
+    relocate_call(page,0x3a,0x45e3d0,code(&porsche::sky_block_refresh_0045e3d0));
+    relocate_call(page,0x63,0x45cef0,code(&porsche::sky_block_select_0045cef0));
+    relocate_call(page,0x9d,0x5a0f98,addr(page+0x200)); relocate_call(page,0xab,0x5a0f98,addr(page+0x200));
+    relocate_call(page,0x106,0x5561d0,addr(page+0x300)); relocate_call(page,0x114,0x5561d0,addr(page+0x300));
+    relocate_call(page,0x1af,0x45e160,code(&porsche::sky_block_create_0045e160));
+    relocate_data(page,0x4a,0x627e38,&porsche::scene_route_sky_bytes_00627e38);
+    relocate_data(page,0x127,0x5b2580,two); relocate_data(page,0x136,0x5b2580,two); relocate_data(page,0x146,0x5b24a8,one);
+    unsigned short oldcw; __asm { fnstcw oldcw }
+    static const unsigned short precision[]={0,0x200,0x300};
+    for(U pc=0;pc<3;++pc) for(U mode=0;mode<4;++mode) {
+        test_cw=static_cast<unsigned short>(0x007f | precision[pc] | (mode<<10));
+        for(U i=0;i<32;++i) run(page,i);
+    }
+    __asm {
+        fnclex
+        fldcw oldcw
+    }
+    std::printf("PASS cases=%u\n",cases); return 0;
+}

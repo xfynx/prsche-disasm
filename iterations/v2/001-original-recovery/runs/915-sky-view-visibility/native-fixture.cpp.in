@@ -1,0 +1,265 @@
+// Run915: bounded raw original x86 versus C++, no game-only fixture providers.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_view_915.hpp"
+#include "sky_map_parameters_911.hpp"
+#include "rectangle.hpp"
+#include "audio_coded_kernel_552.hpp"
+using U=std::uint32_t; using B=unsigned char;
+namespace {
+U cases, scenario; void* original_sine; void* original_cosine;
+void* candidate_sine; void* candidate_cosine;
+void require(bool ok,const char* text) {
+ if(!ok) {std::printf("divergence %s case=%u scenario=%u\n",text,cases,scenario);std::fflush(stdout);ExitProcess(10);}
+}
+U address(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+template<class F> U code_address(F f){return static_cast<U>(reinterpret_cast<std::uintptr_t>(f));}
+U load32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+void store32(void* p,U v){std::memcpy(p,&v,4);}
+struct State { B self[0x40]; B display[2][0x80]; B camera[3][0x140]; U corners[16]; } state;
+struct Event { U kind,angle,display; State before; };
+struct Log {U count;Event events[2];} trig_log;
+void __cdecl record_trig(U kind,U angle){
+ require(trig_log.count<2,"trig log capacity");
+ Event& e=trig_log.events[trig_log.count++];e.kind=kind;e.angle=angle;
+ e.display=address(porsche::render_display_00628130);e.before=state;
+ // A controlled callee may change both the global display and its camera.
+ if(scenario&1) {
+  porsche::render_display_00628130=reinterpret_cast<porsche::RenderDisplay*>(state.display[kind==2?1:0]);
+  store32(state.display[kind==2?1:0]+0x10,address(state.camera[kind==2?1:2]));
+ }
+}
+// Fixture-only logging trampolines: preserve all GPRs, then tail-call the raw
+// original 13-byte leaf so its complete extended ST0 result remains untouched.
+__declspec(naked) void original_sine_bridge() {
+    __asm {
+        pushad
+        mov eax, dword ptr [esp + 36]
+        push eax
+        push 2
+        call record_trig
+        add esp, 8
+        popad
+        jmp original_sine
+    }
+}
+
+__declspec(naked) void original_cosine_bridge() {
+    __asm {
+        pushad
+        mov eax, dword ptr [esp + 36]
+        push eax
+        push 1
+        call record_trig
+        add esp, 8
+        popad
+        jmp original_cosine
+    }
+}
+
+__declspec(naked) void candidate_sine_bridge() {
+    __asm {
+        pushad
+        mov eax, dword ptr [esp + 36]
+        push eax
+        push 2
+        call record_trig
+        add esp, 8
+        popad
+        jmp candidate_sine
+    }
+}
+
+__declspec(naked) void candidate_cosine_bridge() {
+    __asm {
+        pushad
+        mov eax, dword ptr [esp + 36]
+        push eax
+        push 1
+        call record_trig
+        add esp, 8
+        popad
+        jmp candidate_cosine
+    }
+}
+
+void instrument_canonical_trig(B* entry, B* copied_body, const B* original_body,
+                               const B* raw_tau, U logger) {
+    // Both corrected canonical providers are exactly the original 13-byte leaf
+    // after normalizing the absolute address of the identical eight-byte tau.
+    B normalized[13];
+    std::memcpy(normalized, entry, 13);
+    require(std::memcmp(reinterpret_cast<const void*>(load32(entry + 6)), raw_tau, 8) == 0,
+            "canonical tau bytes");
+    store32(normalized + 6, load32(original_body + 6));
+    require(std::memcmp(normalized, original_body, 13) == 0, "canonical trig normalized bytes");
+    std::memcpy(copied_body, entry, 13);
+    DWORD old_protection;
+    require(VirtualProtect(entry, 13, PAGE_EXECUTE_READWRITE, &old_protection) != FALSE,
+            "instrument canonical entry");
+    entry[0] = 0xe9;
+    store32(entry + 1, logger - address(entry + 5));
+    DWORD ignored;
+    require(VirtualProtect(entry, 13, old_protection, &ignored) != FALSE,
+            "restore canonical protection");
+    FlushInstructionCache(GetCurrentProcess(), entry, 13);
+}
+
+
+void relocate_data(B* body,U offset,U expected,const void* replacement){
+ require(load32(body+offset)==expected,"raw data relocation");store32(body+offset,address(replacement));
+}
+void relocate_call(B* body,U va,U offset,U expected,U replacement){
+ require(body[offset]==0xe8 && va+offset+5+load32(body+offset+1)==expected,"raw call relocation");
+ store32(body+offset+1,replacement-address(body+offset+5));
+}
+struct Result {U al,esp0,esp1,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;unsigned short status;B sentinel[10];};
+Result invoke(void* function,bool visibility){
+ Result r{};
+ __asm {
+  fnclex
+  fld1
+  mov r.esp0,esp
+  mov r.ebx0,ebx
+  mov r.esi0,esi
+  mov r.edi0,edi
+  mov r.ebp0,ebp
+ }
+ if(visibility) {
+  __asm {
+   lea eax,state.corners
+   push eax
+   lea ecx,state.self
+   xor edx,edx
+   call function
+   movzx eax,al
+   mov r.al,eax
+  }
+ } else {
+  __asm {
+   lea ecx,state.self
+   xor edx,edx
+   call function
+  }
+ }
+ __asm {
+  mov r.esp1,esp
+  mov r.ebx1,ebx
+  mov r.esi1,esi
+  mov r.edi1,edi
+  mov r.ebp1,ebp
+  fnstsw r.status
+  fstp tbyte ptr r.sentinel
+ }
+ return r;
+}
+void abi(const Result& r){
+ require(r.esp0==r.esp1,"stack");require(r.ebx0==r.ebx1,"EBX");require(r.esi0==r.esi1,"ESI");
+ require(r.edi0==r.edi1,"EDI");require(r.ebp0==r.ebp1,"EBP");
+ const B one[10]={0,0,0,0,0,0,0,0x80,0xff,0x3f};
+ require((r.status&0x3800)==0x3800 && std::memcmp(r.sentinel,one,10)==0,"x87 TOP and caller sentinel");
+}
+void setup_reset(U n){
+ scenario=n;trig_log=Log{};
+ B* p=reinterpret_cast<B*>(&state);for(U i=0;i<sizeof(state);++i)p[i]=static_cast<B>(0x91+i*13);
+ const U heights[]={0x00000000,0x4215ffff,0x42160000,0x42160001,0x42c80000,0xc2c80000,0x3f800000,0x7fc12345,0x7f800000,0xff800000,0x00000001,0x7f7fffff};
+ const U x[]={0x3f800000,0xbf800001,0x3eaaaaab,0x4b800001,0x00000001,0x80000000,0x7fc12345,0x7f7fffff};
+ const U z[]={0x40000000,0x3f000001,0xc1200000,0xcb800003,0x80000001,0,0x3f800000,0x7f7fffff};
+ for(U i=0;i<3;++i){
+  store32(state.camera[i]+0x130,heights[(n/2)%12]);
+  store32(state.camera[i]+0x100,x[(n/24+i)%8]);
+  store32(state.camera[i]+0x108,z[(n/24+i)%8]);
+ }
+ store32(state.display[0]+0x10,address(state.camera[0]));
+ store32(state.display[1]+0x10,address(state.camera[1]));
+ porsche::render_display_00628130=reinterpret_cast<porsche::RenderDisplay*>(state.display[0]);
+}
+void compare(void* original,void* candidate,bool vis,State input,U n,int expected=-1){
+ ++cases; scenario=n;
+ state=input;trig_log=Log{};
+ porsche::render_display_00628130=reinterpret_cast<porsche::RenderDisplay*>(state.display[0]);
+ Result ro=invoke(original,vis);abi(ro);State expected_state=state;Log expected_log=trig_log;
+ U expected_display=address(porsche::render_display_00628130);
+ state=input;trig_log=Log{};
+ porsche::render_display_00628130=reinterpret_cast<porsche::RenderDisplay*>(state.display[0]);
+ Result rc=invoke(candidate,vis);abi(rc);
+ if(std::memcmp(&state,&expected_state,sizeof(state))) {
+  for(U i=0;i<sizeof(state);i+=4) if(load32(reinterpret_cast<B*>(&state)+i)!=load32(reinterpret_cast<B*>(&expected_state)+i)){
+   std::printf("word offset=%x raw=%08x cpp=%08x\n",i,load32(reinterpret_cast<B*>(&expected_state)+i),load32(reinterpret_cast<B*>(&state)+i));break;
+  }
+ }
+ require(std::memcmp(&state,&expected_state,sizeof(state))==0,"full state bytes");
+ require(address(porsche::render_display_00628130)==expected_display,"global display reread");
+ require(std::memcmp(&trig_log,&expected_log,sizeof(Log))==0,"ordered trig calls, arguments, state");
+ if(vis){require(ro.al==rc.al,"AL visibility");if(expected>=0)require(ro.al==static_cast<U>(expected),"case branch expectation");}
+ require((ro.status&0x383f)==(rc.status&0x383f),"x87 exception flags and TOP");
+}
+void visibility_input(){
+ std::memset(&state,0,sizeof(state));
+ store32(state.self+8,0x3f800000);store32(state.self+0x20,0x3f800000);
+ for(U i=0;i<4;++i){state.corners[i*4]=0x40000000;state.corners[i*4+2]=0x40000000;state.corners[i*4+1]=0x7fc54321;state.corners[i*4+3]=0xdeadbeef;}
+}
+} // namespace
+namespace porsche {
+// Fixture-only canonical storage excerpts; never game providers.
+RenderDisplay* render_display_00628130=nullptr;
+const float rectangle_zero_005b23f8=0.0f;
+extern const U audio_coded_quarter_005b2468={0x3e800000};
+}
+int main(){
+ require(porsche::render_display_00628130==nullptr,"initial canonical display");
+ const unsigned short cw=0x037f;unsigned short old_cw;
+ __asm {fnstcw old_cw}
+ __asm {fldcw cw}
+ static const B raw_reset[]={@BODY_0045AAF0@};
+ static const B raw_visible[]={@BODY_0045ABB0@};
+ static const B raw_sine[]={@BODY_005327E0@};
+ static const B raw_cosine[]={@BODY_005327F0@};
+ static const B raw_minimum[]={@BODY_005B3E80@};
+ static const B raw_scale[]={@BODY_005B3E84@};
+ static const B raw_quarter[]={@BODY_005B2468@};
+ static const B raw_half[]={@BODY_005B23F0@};
+ static const B raw_zero[]={@BODY_005B23F8@};
+ static const B raw_tau[]={@BODY_005BB2C0@};
+ require(load32(raw_minimum)==0x3dd55555 && load32(raw_scale)==0x3b360b61 && load32(raw_quarter)==0x3e800000 && load32(raw_half)==0x3f000000 && load32(raw_zero)==0,"raw constants before relocation");
+ require(load32(&porsche::sky_view_minimum_005b3e80)==load32(raw_minimum) && load32(&porsche::sky_view_scale_005b3e84)==load32(raw_scale),"new readonly owners");
+ require(load32(&porsche::audio_coded_quarter_005b2468)==load32(raw_quarter) && load32(&porsche::render_surface_half_005b23f0)==load32(raw_half) && load32(&porsche::rectangle_zero_005b23f8)==load32(raw_zero),"canonical storage excerpts");
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"VirtualAlloc");
+ std::memset(page,0xcc,4096);B* reset=page;B* visible=page+0x100;
+ std::memcpy(reset,raw_reset,sizeof(raw_reset));std::memcpy(visible,raw_visible,sizeof(raw_visible));
+ original_sine=page+0x400;original_cosine=page+0x440;candidate_sine=page+0x480;candidate_cosine=page+0x4c0;
+ std::memcpy(original_sine,raw_sine,13);std::memcpy(original_cosine,raw_cosine,13);
+ relocate_data(reset,1,0x628130,&porsche::render_display_00628130);
+ relocate_data(reset,0x50,0x628130,&porsche::render_display_00628130);
+ relocate_data(reset,0x17,0x5b3e84,raw_scale);relocate_data(reset,0x1d,0x5b3e80,raw_minimum);
+ relocate_data(reset,0x2c,0x5b3e80,raw_minimum);relocate_data(reset,0x32,0x5b2468,raw_quarter);
+ relocate_call(reset,0x45aaf0,0x3f,0x5327e0,code_address(&original_sine_bridge));
+ relocate_call(reset,0x45aaf0,0x49,0x5327f0,code_address(&original_cosine_bridge));
+ // All original zero/half operands are validated before replacing addresses.
+ for(U i=0;i+4<=sizeof(raw_visible);++i){U v=load32(visible+i);if(v==0x5b23f8)relocate_data(visible,i,v,raw_zero);else if(v==0x5b23f0)relocate_data(visible,i,v,raw_half);}
+ relocate_data(static_cast<B*>(original_sine),6,0x5bb2c0,raw_tau);relocate_data(static_cast<B*>(original_cosine),6,0x5bb2c0,raw_tau);
+ instrument_canonical_trig(reinterpret_cast<B*>(&porsche::math_fsin_tau_005327e0),static_cast<B*>(candidate_sine),raw_sine,raw_tau,code_address(&candidate_sine_bridge));
+ instrument_canonical_trig(reinterpret_cast<B*>(&porsche::math_fcos_tau_005327f0),static_cast<B*>(candidate_cosine),raw_cosine,raw_tau,code_address(&candidate_cosine_bridge));
+ for(U n=0;n<192;++n){setup_reset(n);State input=state;compare(reset,reinterpret_cast<void*>(&porsche::sky_level_reset_view_0045aaf0),false,input,n);}
+ void* cpp_visible=reinterpret_cast<void*>(&porsche::sky_level_quad_visible_0045abb0);
+ visibility_input();compare(visible,cpp_visible,true,state,200,0);
+ // Each corner alone passes; ignored y/padding words remain poisoned.
+ for(U i=0;i<4;++i){visibility_input();state.corners[i*4]=0xbf800000;state.corners[i*4+2]=0xbf800000;compare(visible,cpp_visible,true,state,201+i,1);}
+ const U l[]={0,1,2,0},r[]={1,3,3,2};
+ for(U i=0;i<4;++i){visibility_input();state.corners[l[i]*4]=0xc0000000;state.corners[l[i]*4+2]=0x3f800000;state.corners[r[i]*4]=0x3f800000;state.corners[r[i]*4+2]=0xc0000000;compare(visible,cpp_visible,true,state,210+i,1);}
+ // Strict equality versus C0 unordered/less; +/-zero, denormal, infinities, NaNs.
+ const U special[]={0,0x80000000,1,0x80000001,0x7f800000,0xff800000,0x7fc12345,0x7f812345,0x3f800000,0xbf800000};
+ for(U i=0;i<10;++i)for(U j=0;j<10;++j){visibility_input();for(U k=0;k<4;++k){state.corners[k*4]=special[i];state.corners[k*4+2]=special[j];}compare(visible,cpp_visible,true,state,300+i*10+j);}
+ // Extended midpoint is (-16777215.375,16777215.25), first dot=-.125.
+ // Binary32 midpoints cancel to zero and incorrectly reject the quad.
+ visibility_input();store32(state.self+8,0x3f800000);store32(state.self+0x10,0x3f800000);store32(state.self+0x18,0x3f800000);store32(state.self+0x20,0xbf800000);
+ for(U i=0;i<4;++i){state.corners[i*4]=0xcc000000;state.corners[i*4+2]=0x4c000000;}
+ state.corners[4]=0x3fa00000;state.corners[6]=0xbfc00000;
+ compare(visible,cpp_visible,true,state,500,1);
+ __asm {fnclex}
+ __asm {fldcw old_cw}
+ VirtualFree(page,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}

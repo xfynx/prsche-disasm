@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-03. The latest audited shared build is [Run914](iterations/v2/001-original-recovery/runs/914-trig-extended-abi-integration/README.md). The latest standalone continuation is [Run911](iterations/v2/001-original-recovery/runs/911-sky-map-parameters/README.md) + [Run912](iterations/v2/001-original-recovery/runs/912-sky-row-submission/README.md).
+Updated 2026-12-03. The latest audited shared build is [Run914](iterations/v2/001-original-recovery/runs/914-trig-extended-abi-integration/README.md). The latest standalone continuation is [Run915](iterations/v2/001-original-recovery/runs/915-sky-view-visibility/README.md) + [Run916](iterations/v2/001-original-recovery/runs/916-sky-block-update/README.md).
 
 ## Original binary analysis
 
@@ -11,6 +11,6 @@ Updated 2026-12-03. The latest audited shared build is [Run914](iterations/v2/00
 
 Run914 compiles 521 translation units across eight projects. It replaces the two canonical scene TUs with [Run913's extended-x87-return corrections](iterations/v2/001-original-recovery/runs/913-trig-extended-abi/README.md), retaining all other bodies and storage. Both actual shared-build trig leaves match the original 13 bytes after the verified tau relocation. The Win32 link remains **36 unresolved names / 37 references**, with no new names; audit PASS: 392 native cases, 38 mutations, 1,293 pins. No executable; startup/gameplay remain unaccepted. [Shared audit](iterations/v2/001-original-recovery/runs/914-trig-extended-abi-integration/validation.json)
 
-Runs909/910 extend [Run908's destructor proof](iterations/v2/001-original-recovery/runs/908-sky-level-destructor-family/README.md) with all six remaining BasicSky/MultiSky vtable methods (1,230 original bytes, 752 native cases, 12 mutations). Runs911/912 prove six real map/row child bodies (630B, 230 cases, 14 mutations); allocator/device transports remain bounded. Block update, visibility, constructors, live rendering and integration of these standalone sky packets remain open. Registry counts are unchanged; Run914 updates source/proof provenance for 36 existing rows.
+Runs915/916 prove the real view reset, quad visibility and block update (three bodies, 1,197B, 1,372 native comparisons, 24/24 mutations), extending the Run908–912 sky family. Extended midpoint/trig precision, copy overlap/rereads and distinct integer conversions are preserved; existing quarter, CRT and PRNG providers are reused. Three lower sky helpers (`0045cef0`, `0045e160`, `0045e3d0`), constructors, live rendering and sky game integration remain open. These standalone packets do not change registry counts or Run914's linker result.
 
 The [active plan](iterations/v2/001-original-recovery/PLAN.md) records the scene/sky, network and camera-transform blockers. The [validation backlog](docs/recovery-validation-backlog.md) covers cross-subsystem and gameplay checks. The [previous status log](https://github.com/xfynx/prsche-disasm/blob/9bc538dcdaaa3915ac5d1e7e77dfd071d2056465/STATUS.md) preserves subsystem caveats, standalone proofs, external-port smoke results and earlier checkpoints.
