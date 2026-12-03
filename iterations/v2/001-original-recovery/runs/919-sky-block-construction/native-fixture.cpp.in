@@ -1,0 +1,175 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_block_construction_919.hpp"
+#include "../917-sky-select-and-blend/sky_select_blend_917.hpp"
+using U=std::uint32_t; using B=unsigned char;
+static B object[0x40], block[0x1940], maps[2][256], pixels[2][256], images[2][32], masks[2][256], alpha[2][32];
+static U scenario, cases, calls[2048], call_count, random_index, allocation_index;
+static unsigned short test_cw;
+static void fail(const char* x) { std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario); std::fflush(stdout); ExitProcess(10); }
+static void require(bool b,const char* x) { if(!b) fail(x); }
+static U addr(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+template<class F> static U code(F p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U read32(const void* p) { U v; std::memcpy(&v,p,4); return v; }
+static void write32(void* p,U v) { std::memcpy(p,&v,4); }
+static void event(U v) { require(call_count<2048,"log capacity"); calls[call_count++]=v; }
+static void __fastcall notify(void* target,void*,U bits) {
+    event(0x60000000); event(addr(target)); event(bits);
+    if(scenario==11 && target==alpha[0]) write32(object+0x10,0);
+    if(scenario==12 && target==alpha[0]) write32(object+8,addr(images[0]));
+    if(scenario==13 && target==alpha[1]) write32(object+0x14,addr(maps[1]));
+    if(scenario==14 && target==alpha[1]) write32(images[0]+8,addr(pixels[1]));
+    if(scenario==15) { write32(object+0x20,1); write32(alpha[0]+8,addr(masks[1])); }
+}
+static void* table[2]={nullptr,reinterpret_cast<void*>(&notify)};
+namespace porsche {
+// Fixture-only canonical Run382 readonly excerpt, never a game provider.
+extern const float rectangle_zero_005b23f8=0.0f;
+// Run916's real TU is linked for its canonical 2.0 owner; unused helper boundary.
+void* scene_route_sky_bytes_00627e38=nullptr;
+void __fastcall sky_block_refresh_0045e3d0(void*,void*,U) { fail("unused refresh"); }
+U __cdecl render_seed_prng_next_00538040() {
+    event(0x70000000u|random_index);
+    if(scenario>=16) {
+        static const U sizes[]={0,13,0x7fffffff,0x80000000,0xffffffe9,16777217};
+        static const U scale[]={0x3e99999a,0x7fc12345,0x7f800000,0x00000001,0xbf800000,0x3f800001};
+        write32(block+0x1924,sizes[(scenario+random_index/2)%6]);
+        write32(block+0x1910,sizes[(scenario+1+random_index/2)%6]);
+        write32(block+0x1920,scale[(scenario+random_index/2)%6]);
+    }
+    if(scenario==16) { write32(block+0x1924,37); write32(block+0x1910,3); write32(block+0x1920,0x3f000000); }
+    event(read32(block+0x1910)); event(read32(block+(random_index/2)*32));
+    static const U edge[]={0,65535,1,32768,32767,65534,3,43691};
+    U value=scenario>=16?edge[random_index%8]:((random_index*193u+scenario*131u+17u)&65535u);
+    ++random_index; return value|0xabc00000u;
+}
+void* __cdecl application_allocate_array_0059eff0(U bytes) {
+    event(0x10000000u|allocation_index); event(bytes);
+    U index=allocation_index++;
+    if(scenario==4 && index==1) write32(images[0]+8,addr(pixels[1]));
+    if(scenario==5 && index==0) write32(object+0x1c,1);
+    if(scenario==6 && index==1) { write32(object+0x20,1); write32(object+0x14,addr(maps[1])); }
+    if(scenario==9 && index==0) return pixels[0]+4;
+    if(scenario==10 && index==1) return maps[0];
+    return maps[index];
+}
+void* __cdecl startup_network_allocate_0059ef90(U bytes) {
+    event(0x20000000); event(bytes);
+    if(scenario==7) { write32(object+0x14,addr(maps[1])); write32(object+0x20,7); }
+    return scenario==8?nullptr:block;
+}
+}
+static void setup(U n) {
+    scenario=n; call_count=random_index=allocation_index=0; std::memset(calls,0,sizeof calls);
+    for(U i=0;i<sizeof(object);++i)object[i]=B(i*11+n+19);
+    for(U i=0;i<sizeof(block);++i)block[i]=B(i*7+n*41+3);
+    for(U k=0;k<2;++k) {
+        for(U i=0;i<256;++i) { maps[k][i]=B(i*13+k*53+7); pixels[k][i]=B(i*17+k*41+3); masks[k][i]=B(i*19+k*31+9); }
+        for(U i=0;i<32;++i) { images[k][i]=B(i*23+k); alpha[k][i]=B(i*29+k); }
+        write32(images[k]+4,2); write32(images[k]+8,addr(pixels[k]));
+        write32(alpha[k],addr(table)); write32(alpha[k]+8,addr(masks[k]));
+    }
+}
+struct Result { U before,after,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1,value; unsigned short sw,cw; };
+using Construct=void*(__fastcall*)(void*,void*,void*,void*,void*,void*,U);
+using Opaque=bool(__fastcall*)(void*,void*);
+static Result invoke(void* f,U kind) { Result r{};
+    __asm {
+        fninit
+        fldcw test_cw
+        mov r.before,esp
+        mov r.ebx0,ebx
+        mov r.esi0,esi
+        mov r.edi0,edi
+        mov r.ebp0,ebp
+    }
+    if(kind==0) {
+        void* a0=scenario>=11&&scenario<=15?alpha[0]:nullptr;
+        void* a1=scenario>=11&&scenario<=15?alpha[1]:nullptr;
+        r.value=addr(reinterpret_cast<Construct>(f)(object,nullptr,images[0],images[1],a0,a1,scenario==9||scenario==5?3:scenario==30?0x80000001u:scenario==31?0x8000u:scenario%4));
+    } else r.value=reinterpret_cast<Opaque>(f)(kind==1?object:images[0],nullptr)?1:0;
+    __asm {
+        fnstsw r.sw
+        fnstcw r.cw
+        mov r.after,esp
+        mov r.ebx1,ebx
+        mov r.esi1,esi
+        mov r.edi1,edi
+        mov r.ebp1,ebp
+    }
+    return r;
+}
+static void opacity_setup(U n,U kind) {
+    setup(n);
+    for(U k=0;k<2;++k) for(U i=3;i<256;i+=4)pixels[k][i]=255;
+    write32(object+4,addr(images[0])); write32(object+8,addr(images[1])); write32(object+0x0c,0);
+    if(n%4==0) write32(object+8,addr(images[0]));
+    if(n%4==1) write32(object+8,0);
+    if(n%4==2) write32(object+0x0c,addr(alpha[0]));
+    if(n==3) pixels[1][3]=0; // Must still read first image twice.
+    if(n==4) pixels[0][3]=254;
+    if(n==5) pixels[0][15]=0;
+    if(n==6) write32(object+4,0); // Null first permitted only with null second.
+    if(n==6) write32(object+0x0c,addr(alpha[0]));
+    static const U dims[]={0,1,2,3,4,0x80000000,0x10000,0x8000,0x10001,0x7fffffff,0xffffffff,0x40000001};
+    if(kind==2) {
+        write32(images[0]+4,dims[n%12]);
+        if(n>=12 || n%12>=7)pixels[0][3]=0;
+    }
+}
+struct Snapshot { B ob[sizeof object],bl[sizeof block],ma[sizeof maps],pi[sizeof pixels],im[sizeof images],al[sizeof alpha],ms[sizeof masks]; U log[2048],count; };
+static Snapshot snapshot() { Snapshot s;
+    std::memcpy(s.ob,object,sizeof object); std::memcpy(s.bl,block,sizeof block); std::memcpy(s.ma,maps,sizeof maps);
+    std::memcpy(s.pi,pixels,sizeof pixels); std::memcpy(s.im,images,sizeof images); std::memcpy(s.al,alpha,sizeof alpha); std::memcpy(s.ms,masks,sizeof masks);
+    std::memcpy(s.log,calls,sizeof calls); s.count=call_count; return s;
+}
+static void run(void* original,U n,U kind) {
+    ++cases; if(kind)opacity_setup(n,kind);else setup(n); Result a=invoke(original,kind); Snapshot saved=snapshot();
+    if(kind)opacity_setup(n,kind);else setup(n);
+    void* target=kind==0?reinterpret_cast<void*>(&porsche::sky_owned_block_construct_0045dd90):kind==1?reinterpret_cast<void*>(&porsche::sky_owned_block_opaque_0045e110):reinterpret_cast<void*>(&porsche::sky_texture_opaque_0045e5e0);
+    Result b=invoke(target,kind); Snapshot now=snapshot();
+    require(a.value==b.value,"used return");
+    require(a.before==a.after && b.before==b.after,"stack");
+    require(a.ebx0==a.ebx1 && b.ebx0==b.ebx1 && a.esi0==a.esi1 && b.esi0==b.esi1 && a.edi0==a.edi1 && b.edi0==b.edi1 && a.ebp0==a.ebp1 && b.ebp0==b.ebp1,"nonvolatile");
+    require((a.sw&0x7f3f)==(b.sw&0x7f3f),"x87 flags/top");
+    require(a.cw==test_cw && b.cw==test_cw,"x87 control");
+    require(!std::memcmp(saved.ob,now.ob,sizeof saved.ob),"object"); require(!std::memcmp(saved.bl,now.bl,sizeof saved.bl),"block");
+    require(!std::memcmp(saved.ma,now.ma,sizeof saved.ma)&&!std::memcmp(saved.pi,now.pi,sizeof saved.pi),"maps/images");
+    require(!std::memcmp(saved.im,now.im,sizeof saved.im)&&!std::memcmp(saved.al,now.al,sizeof saved.al)&&!std::memcmp(saved.ms,now.ms,sizeof saved.ms),"sources/masks");
+    require(saved.count==now.count && !std::memcmp(saved.log,now.log,sizeof saved.log),"ordered calls/intermediates");
+}
+static void relocate_call(B* p,U off,U expected,U target,U base) { require(p[off]==0xe8,"call opcode"); require(base+off+5+read32(p+off+1)==expected,"call target"); write32(p+off+1,target-addr(p+off+5)); }
+static void relocate_data(B* p,U off,U expected,const void* ptr) { require(read32(p+off)==expected,"data target"); write32(p+off,addr(ptr)); }
+int main() {
+    static const B ctor[]={@BODY_0045DD90@}, opaque[]={@BODY_0045E110@}, texture[]={@BODY_0045E5E0@}, blend[]={@BODY_0045E160@}, unit[]={@BODY_005561D0@};
+    static const B two[]={@BODY_005B2580@}, one[]={@BODY_005B24A8@}, zero[]={@BODY_005B23F8@}, scale[]={@BODY_005B253C@}, blend_scale[]={@BODY_005B3E68@};
+    require(!std::memcmp(&porsche::sky_block_minimum_005b2580,two,4)&&!std::memcmp(&_DAT_005b24a8,one,4)&&!std::memcmp(&porsche::rectangle_zero_005b23f8,zero,4),"canonical scalars initial");
+    require(read32(two)==0x40000000&&read32(one)==0x3f800000&&read32(zero)==0&&read32(scale)==0x37800000&&read32(blend_scale)==0x47800000,"raw constants");
+    require(!std::memcmp(&porsche::sky_blend_scale_005b3e68,blend_scale,4),"blend scalar initial");
+    B* page=(B*)VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE); require(page!=nullptr,"allocation");
+    std::memcpy(page,ctor,sizeof ctor); std::memcpy(page+0x200,opaque,sizeof opaque); std::memcpy(page+0x300,texture,sizeof texture); std::memcpy(page+0x400,blend,sizeof blend); std::memcpy(page+0x700,unit,sizeof unit);
+    relocate_call(page,0x34,0x59eff0,code(&porsche::application_allocate_array_0059eff0),0x45dd90);
+    relocate_call(page,0x43,0x59eff0,code(&porsche::application_allocate_array_0059eff0),0x45dd90);
+    relocate_call(page,0x69,0x45e160,addr(page+0x400),0x45dd90);
+    relocate_call(page,0x73,0x59ef90,code(&porsche::startup_network_allocate_0059ef90),0x45dd90);
+    relocate_call(page,0xe2,0x5561d0,addr(page+0x700),0x45dd90); relocate_call(page,0xf0,0x5561d0,addr(page+0x700),0x45dd90);
+    relocate_data(page,0x103,0x5b2580,two); relocate_data(page,0x112,0x5b2580,two); relocate_data(page,0x122,0x5b24a8,one);
+    relocate_call(page+0x200,0x0d,0x45e5e0,addr(page+0x300),0x45e110); relocate_call(page+0x200,0x1f,0x45e5e0,addr(page+0x300),0x45e110); relocate_call(page+0x200,0x32,0x45e5e0,addr(page+0x300),0x45e110);
+    relocate_data(page+0x300,0x1b,0x5b23f8,zero);
+    relocate_data(page+0x400,0x2a,0x5b24a8,one); relocate_data(page+0x400,0x33,0x5b3e68,blend_scale); relocate_data(page+0x400,0x45,0x5b3e68,blend_scale);
+    relocate_call(page+0x700,3,0x538040,code(&porsche::render_seed_prng_next_00538040),0x5561d0); relocate_data(page+0x700,0x1f,0x5b253c,scale);
+    unsigned short oldcw; __asm { fnstcw oldcw }
+    static const unsigned short precision[]={0,0x200,0x300};
+    for(U pc=0;pc<3;++pc)for(U mode=0;mode<4;++mode) {
+        test_cw=static_cast<unsigned short>(0x007f|precision[pc]|(mode<<10));
+        for(U n=0;n<32;++n)run(page,n,0);
+        for(U n=0;n<8;++n)run(page+0x200,n,1);
+        for(U n=0;n<24;++n)run(page+0x300,n,2);
+    }
+    __asm { fnclex }
+    __asm { fldcw oldcw }
+    std::printf("PASS cases=%u\n",cases); return 0;
+}
