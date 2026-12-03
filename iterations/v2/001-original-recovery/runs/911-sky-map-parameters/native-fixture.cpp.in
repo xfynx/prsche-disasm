@@ -1,0 +1,407 @@
+// Run911: raw original constructor+generator composition and exact grid state.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "sky_map_parameters_911.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = unsigned char;
+
+namespace {
+
+alignas(16) B object[0x40];
+alignas(16) B vertices[0x1000];
+struct Allocation {
+    U count;
+    U requested;
+    B object_before[sizeof(object)];
+};
+Allocation allocation;
+struct TrigLog {
+    U count;
+    U kinds[128];
+    U angles[128];
+};
+TrigLog trig_log;
+U scenario;
+U cases;
+void* original_sine;
+void* original_cosine;
+void* candidate_sine;
+void* candidate_cosine;
+
+void require(bool ok, const char* message) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", message, cases);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+U address(const void* pointer) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(pointer));
+}
+
+template <typename F>
+U code_address(F function) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(function));
+}
+
+U load32(const void* pointer) {
+    U value;
+    std::memcpy(&value, pointer, 4);
+    return value;
+}
+
+void store32(void* pointer, U value) {
+    std::memcpy(pointer, &value, 4);
+}
+
+const U widths[] = {0x40000000u, 0x41200000u, 0x3eaaaaabu, 0x3f800001u};
+const U curvatures[] = {0x3dcccccd, 0x3f000000, 0xbf800000, 0};
+const U elevations[] = {0x40400000, 0xc1200000, 0x3f800000, 0};
+const U angles[] = {0, 0x3e000000, 0x3e800000, 0x3f19999a};
+const U scales[] = {0x3f800000, 0x42c80000, 0xbf000000, 0x3eaaaaab};
+
+void setup(U test_scenario, bool constructor) {
+    scenario = test_scenario;
+    allocation = Allocation{};
+    trig_log = TrigLog{};
+    for (U index = 0; index < sizeof(object); ++index) {
+        object[index] = static_cast<B>(0x91 + index * 13);
+    }
+    for (U index = 0; index < sizeof(vertices); ++index) {
+        vertices[index] = static_cast<B>(0x37 + index * 29);
+    }
+    if (!constructor) {
+        const I dimensions[] = {1, 2, 3, 5, 1, 2, 3, 5};
+        const I counts[] = {2, 3, 4, 6, 0, -1, 1, 3};
+        store32(object + 8, static_cast<U>(dimensions[test_scenario % 8]));
+        store32(object + 0xc, static_cast<U>(counts[test_scenario % 8]));
+        store32(object + 4, address(vertices));
+    }
+}
+
+struct Result {
+    U eax;
+    U esp_before, esp_after;
+    U ebx_before, ebx_after;
+    U esi_before, esi_after;
+    U edi_before, edi_after;
+    U ebp_before, ebp_after;
+    unsigned short x87_status;
+};
+
+using Constructor = void*(__fastcall*)(void*, void*, I, U, U, U, U, U);
+using Parameters = void(__fastcall*)(void*, void*, U, U, U, U, U);
+
+Result invoke(void* function, bool constructor) {
+    const U choice = scenario % 4;
+    const I dimensions[] = {-2, -1, 1, 2, 3, 5, 1, 2};
+    Result result{};
+    __asm {
+        fnclex
+        mov eax, esp
+        mov result.esp_before, eax
+        mov eax, ebx
+        mov result.ebx_before, eax
+        mov eax, esi
+        mov result.esi_before, eax
+        mov eax, edi
+        mov result.edi_before, eax
+        mov eax, ebp
+        mov result.ebp_before, eax
+    }
+    if (constructor) {
+        result.eax = address(reinterpret_cast<Constructor>(function)(object, nullptr,
+            dimensions[scenario % 8], widths[choice], curvatures[(choice + 1) % 4],
+            elevations[(choice + 2) % 4], angles[(scenario / 4) % 4], scales[(choice + 3) % 4]));
+    } else {
+        reinterpret_cast<Parameters>(function)(object, nullptr,
+            widths[choice], curvatures[(choice + 1) % 4], elevations[(choice + 2) % 4],
+            angles[(scenario / 8) % 4], scales[(choice + 3) % 4]);
+    }
+    __asm {
+        fnstsw result.x87_status
+        mov eax, esp
+        mov result.esp_after, eax
+        mov eax, ebx
+        mov result.ebx_after, eax
+        mov eax, esi
+        mov result.esi_after, eax
+        mov eax, edi
+        mov result.edi_after, eax
+        mov eax, ebp
+        mov result.ebp_after, eax
+    }
+    return result;
+}
+
+void check_abi(const Result& result) {
+    require(result.esp_before == result.esp_after, "stack balance");
+    require(result.ebx_before == result.ebx_after, "callee-saved EBX");
+    require(result.esi_before == result.esi_after, "callee-saved ESI");
+    require(result.edi_before == result.edi_after, "callee-saved EDI");
+    require(result.ebp_before == result.ebp_after, "callee-saved EBP");
+}
+
+void run_case(void* original, void* candidate, bool constructor, U test_scenario) {
+    ++cases;
+    setup(test_scenario, constructor);
+    const Result original_result = invoke(original, constructor);
+    const Allocation original_allocation = allocation;
+    const TrigLog original_trig_log = trig_log;
+    B original_object[sizeof(object)];
+    B original_vertices[sizeof(vertices)];
+    std::memcpy(original_object, object, sizeof(object));
+    std::memcpy(original_vertices, vertices, sizeof(vertices));
+    setup(test_scenario, constructor);
+    const Result candidate_result = invoke(candidate, constructor);
+    check_abi(original_result);
+    check_abi(candidate_result);
+    require(original_result.eax == candidate_result.eax, "constructor return");
+    if (std::memcmp(original_vertices, vertices, sizeof(vertices)) != 0) {
+        for (U offset = 0; offset < sizeof(vertices); offset += 4) {
+            if (load32(original_vertices + offset) != load32(vertices + offset)) {
+                std::printf("vertex word offset=%x original=%08x candidate=%08x\n", offset,
+                            load32(original_vertices + offset), load32(vertices + offset));
+                break;
+            }
+        }
+    }
+    require(std::memcmp(original_vertices, vertices, sizeof(vertices)) == 0, "vertex bytes");
+    require(std::memcmp(original_object, object, sizeof(object)) == 0, "object bytes");
+    require(std::memcmp(&original_allocation, &allocation, sizeof(Allocation)) == 0,
+            "allocation order and state");
+    require(std::memcmp(&original_trig_log, &trig_log, sizeof(TrigLog)) == 0,
+            "trig call order and angles");
+    require((original_result.x87_status & 0x383fu) == (candidate_result.x87_status & 0x383fu),
+            "x87 flags and TOP");
+}
+
+void relocate_call(B* body, U va, U offset, U expected, U replacement) {
+    require(body[offset] == 0xe8, "raw call opcode");
+    require(va + offset + 5 + load32(body + offset + 1) == expected, "raw call target");
+    store32(body + offset + 1, replacement - address(body + offset + 5));
+}
+
+void relocate_data(B* body, U offset, U expected, const void* replacement) {
+    require(load32(body + offset) == expected, "raw data address");
+    store32(body + offset, address(replacement));
+}
+
+void probe_trig_precision() {
+    const U angle = 0x3e000000;
+    B raw_sine[10];
+    B canonical_sine[10];
+    B raw_cosine[10];
+    B canonical_cosine[10];
+    __asm {
+        push angle
+        call original_sine
+        add esp, 4
+        fstp tbyte ptr raw_sine
+        push angle
+        call porsche::math_fsin_tau_005327e0
+        add esp, 4
+        fstp tbyte ptr canonical_sine
+        push angle
+        call original_cosine
+        add esp, 4
+        fstp tbyte ptr raw_cosine
+        push angle
+        call porsche::math_fcos_tau_005327f0
+        add esp, 4
+        fstp tbyte ptr canonical_cosine
+    }
+    std::printf("trig probe angle=%08x raw_sine=", angle);
+    for (U index = 0; index < 10; ++index) std::printf("%02x", raw_sine[index]);
+    std::printf(" canonical_sine=");
+    for (U index = 0; index < 10; ++index) std::printf("%02x", canonical_sine[index]);
+    std::printf(" raw_cosine=");
+    for (U index = 0; index < 10; ++index) std::printf("%02x", raw_cosine[index]);
+    std::printf(" canonical_cosine=");
+    for (U index = 0; index < 10; ++index) std::printf("%02x", canonical_cosine[index]);
+    std::printf("\n");
+    require(std::memcmp(raw_sine, canonical_sine, 10) == 0 &&
+            std::memcmp(raw_cosine, canonical_cosine, 10) == 0, "canonical trig extended return");
+}
+
+void __cdecl record_trig(U kind, U angle) {
+    require(trig_log.count < 128, "trig log capacity");
+    const U index = trig_log.count++;
+    trig_log.kinds[index] = kind;
+    trig_log.angles[index] = angle;
+    if (index == 0 && (scenario == 22 || scenario == 24)) {
+        store32(object + 0xc, scenario == 22 ? 2 : 1);
+        store32(object + 0x1c, 0x3e800000);
+        store32(object + 8, 5);
+        store32(object + 4, address(vertices + 0x800));
+    }
+}
+
+// Fixture-only logging trampolines: preserve all GPRs, then tail-call the raw
+// original 13-byte leaf so its complete extended ST0 result remains untouched.
+__declspec(naked) void original_sine_bridge() {
+    __asm {
+        pushad
+        mov eax, dword ptr [esp + 36]
+        push eax
+        push 2
+        call record_trig
+        add esp, 8
+        popad
+        jmp original_sine
+    }
+}
+
+__declspec(naked) void original_cosine_bridge() {
+    __asm {
+        pushad
+        mov eax, dword ptr [esp + 36]
+        push eax
+        push 1
+        call record_trig
+        add esp, 8
+        popad
+        jmp original_cosine
+    }
+}
+
+__declspec(naked) void candidate_sine_bridge() {
+    __asm {
+        pushad
+        mov eax, dword ptr [esp + 36]
+        push eax
+        push 2
+        call record_trig
+        add esp, 8
+        popad
+        jmp candidate_sine
+    }
+}
+
+__declspec(naked) void candidate_cosine_bridge() {
+    __asm {
+        pushad
+        mov eax, dword ptr [esp + 36]
+        push eax
+        push 1
+        call record_trig
+        add esp, 8
+        popad
+        jmp candidate_cosine
+    }
+}
+
+void instrument_canonical_trig(B* entry, B* copied_body, const B* original_body,
+                               const B* raw_tau, U logger) {
+    // Both corrected canonical providers are exactly the original 13-byte leaf
+    // after normalizing the absolute address of the identical eight-byte tau.
+    B normalized[13];
+    std::memcpy(normalized, entry, 13);
+    require(std::memcmp(reinterpret_cast<const void*>(load32(entry + 6)), raw_tau, 8) == 0,
+            "canonical tau bytes");
+    store32(normalized + 6, load32(original_body + 6));
+    require(std::memcmp(normalized, original_body, 13) == 0, "canonical trig normalized bytes");
+    std::memcpy(copied_body, entry, 13);
+    DWORD old_protection;
+    require(VirtualProtect(entry, 13, PAGE_EXECUTE_READWRITE, &old_protection) != FALSE,
+            "instrument canonical entry");
+    entry[0] = 0xe9;
+    store32(entry + 1, logger - address(entry + 5));
+    DWORD ignored;
+    require(VirtualProtect(entry, 13, old_protection, &ignored) != FALSE,
+            "restore canonical protection");
+    FlushInstructionCache(GetCurrentProcess(), entry, 13);
+}
+
+} // namespace
+
+namespace porsche {
+
+void* __cdecl application_allocate_array_0059eff0(U bytes) {
+    ++allocation.count;
+    allocation.requested = bytes;
+    std::memcpy(allocation.object_before, object, sizeof(object));
+    require(bytes <= sizeof(vertices), "allocation arena");
+    if ((scenario % 8) == 6) {
+        store32(object + 8, 2);
+        store32(object + 0xc, 2);
+    }
+    return (scenario % 8) == 1 ? nullptr : vertices;
+}
+
+} // namespace porsche
+
+int main() {
+    const U half_bits = 0x3f000000;
+    const U negative_half_bits = 0xbf000000;
+    require(load32(&porsche::render_surface_half_005b23f0) == half_bits, "half owner value");
+    require(load32(&porsche::sky_map_minus_half_005b2448) == negative_half_bits, "minus half value");
+    unsigned short old_control_word;
+    const unsigned short control_word = 0x037f;
+    __asm {
+        fnstcw old_control_word
+        fldcw control_word
+    }
+    static const B original_constructor_bytes[] = {@BODY_00460EC0@};
+    static const B original_parameters_bytes[] = {@BODY_00460F40@};
+    static const B original_sine_bytes[] = {@BODY_005327E0@};
+    static const B original_cosine_bytes[] = {@BODY_005327F0@};
+    static const B original_constants[] = {@BODY_005B23F0@};
+    static const B original_negative_half[] = {@BODY_005B2448@};
+    static const B original_tau_bytes[] = {@BODY_005BB2C0@};
+    require(load32(original_constants) == half_bits &&
+            load32(original_negative_half) == negative_half_bits, "raw half constants");
+    B* page = static_cast<B*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT,
+                                         PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "VirtualAlloc");
+    std::memset(page, 0xcc, 4096);
+    B* constructor = page;
+    B* parameters = page + 0x100;
+    B* sine = page + 0x300;
+    B* cosine = page + 0x340;
+    std::memcpy(constructor, original_constructor_bytes, sizeof(original_constructor_bytes));
+    std::memcpy(parameters, original_parameters_bytes, sizeof(original_parameters_bytes));
+    std::memcpy(sine, original_sine_bytes, sizeof(original_sine_bytes));
+    std::memcpy(cosine, original_cosine_bytes, sizeof(original_cosine_bytes));
+    relocate_call(constructor, 0x460ec0, 0x45, 0x59eff0,
+                  code_address(&porsche::application_allocate_array_0059eff0));
+    relocate_call(constructor, 0x460ec0, 0x6b, 0x460f40, address(parameters));
+    relocate_call(parameters, 0x460f40, 0x92, 0x5327f0, code_address(&original_cosine_bridge));
+    relocate_call(parameters, 0x460f40, 0xa0, 0x5327e0, code_address(&original_sine_bridge));
+    relocate_data(parameters, 0x48, 0x5b2448, &porsche::sky_map_minus_half_005b2448);
+    relocate_data(parameters, 0x67, 0x5b23f0, &porsche::render_surface_half_005b23f0);
+    relocate_data(sine, 6, 0x5bb2c0, original_tau_bytes);
+    relocate_data(cosine, 6, 0x5bb2c0, original_tau_bytes);
+    original_sine = sine;
+    original_cosine = cosine;
+    candidate_sine = page + 0x380;
+    candidate_cosine = page + 0x3c0;
+    instrument_canonical_trig(reinterpret_cast<B*>(&porsche::math_fsin_tau_005327e0),
+                              static_cast<B*>(candidate_sine), original_sine_bytes,
+                              original_tau_bytes, code_address(&candidate_sine_bridge));
+    instrument_canonical_trig(reinterpret_cast<B*>(&porsche::math_fcos_tau_005327f0),
+                              static_cast<B*>(candidate_cosine), original_cosine_bytes,
+                              original_tau_bytes, code_address(&candidate_cosine_bridge));
+    for (U test_scenario = 0; test_scenario < 32; ++test_scenario) {
+        run_case(parameters, reinterpret_cast<void*>(&porsche::sky_map_parameters_00460f40),
+                 false, test_scenario);
+        run_case(constructor, reinterpret_cast<void*>(&porsche::sky_map_ctor_00460ec0),
+                 true, test_scenario);
+    }
+    std::printf("grid comparisons passed cases=%u\n", cases);
+    probe_trig_precision();
+    __asm {
+        fnclex
+        fldcw old_control_word
+    }
+    VirtualFree(page, 0, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}

@@ -1,0 +1,200 @@
+// Run912: original row descriptors and ABI against the real C++ candidates.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_row_submission_912.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+
+namespace {
+
+alignas(4) B arena[0x10000];
+B saved_arena[sizeof(arena)];
+B* const self = arena + 0x8000;
+B* const ordinary_cells = arena + 0x4000;
+B* const alternate_cells = arena + 0xa000;
+U cases;
+struct Log { U calls, slot, object, cells, dispatch, count; } log_data;
+
+void require(bool ok, const char* message) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", message, cases);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+U address(const void* pointer) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(pointer));
+}
+
+template <typename F>
+U code_address(F function) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(function));
+}
+
+U load32(const void* source) {
+    U value;
+    std::memcpy(&value, source, 4);
+    return value;
+}
+
+void store32(void* destination, U value) {
+    std::memcpy(destination, &value, 4);
+}
+
+void record(U slot, void* object, void* cells, U dispatch, U count) {
+    require(log_data.calls == 0, "unexpected second device call");
+    log_data = {1, slot, address(object), address(cells), dispatch, count};
+}
+
+void __fastcall wrong_slot(void* object, void*, void* cells, U dispatch, U count) {
+    record(0, object, cells, dispatch, count);
+}
+
+void __fastcall submit(void* object, void*, void* cells, U dispatch, U count) {
+    record(1, object, cells, dispatch, count);
+}
+
+using Submit = void(__fastcall*)(void*, void*, void*, U, U);
+Submit device_table[] = {wrong_slot, submit};
+void* device[] = {device_table};
+
+struct Scenario { I stride, selector, row; U count; U default_count = 0x12345678u; };
+const Scenario scenarios[] = {
+    {0, 0, 0, 0}, {1, 1, 0, 100}, {2, -1, 2, 0xffffffffu},
+    {-2, 3, 3, 0x81234567u}, {-1, -3, -2, 1},
+    {127, -128, 1, 0x12345678u}, {-128, 127, 2, 0},
+    {4, 1, 0x7fffffff, 0x76543210u}, {4, -1, 0x40000000, 17},
+    {3, 7, -3, 0x80000000u}, {0, -128, 0, 2}, {0, 127, 0, 3}
+};
+
+void setup(const Scenario& scenario, U alias_mode) {
+    std::memset(arena, 0x96, sizeof(arena));
+    log_data = {};
+    store32(self, address(device));
+    store32(self + 4, address(ordinary_cells));
+    store32(self + 0x10, scenario.default_count);
+    store32(self + 0x14, 0x87654321u);
+    self[0x21] = static_cast<B>(scenario.selector);
+    self[0x22] = static_cast<B>(scenario.selector);
+    self[0x23] = static_cast<B>(scenario.selector + 1);
+    self[0x24] = static_cast<B>(scenario.stride);
+    if (alias_mode != 0) {
+        self[0x21] = self[0x22] = self[0x23] = 1;
+        self[0x24] = 0;
+        // The first store changes the pointer or selector consumed by store 2.
+        store32(self + 4, address(alias_mode == 1 ? self - 4 : self + 0x18));
+    }
+}
+
+using Draw = void(__fastcall*)(void*, void*, U);
+using Tail = void(__fastcall*)(void*, void*, void*, U);
+using Row = void(__fastcall*)(void*, void*, I, void*, U);
+
+void invoke(void* function, U kind, I row, U count) {
+    U esp_before, esp_after, ebx_before, ebx_after;
+    U esi_before, esi_after, edi_before, edi_after, ebp_before, ebp_after;
+    __asm {
+        mov eax, esp
+        mov esp_before, eax
+        mov eax, ebx
+        mov ebx_before, eax
+        mov eax, esi
+        mov esi_before, eax
+        mov eax, edi
+        mov edi_before, eax
+        mov eax, ebp
+        mov ebp_before, eax
+    }
+    void* opaque_pointer = arena + 0xb345;
+    if (kind == 3) {
+        reinterpret_cast<Draw>(function)(self, nullptr, count);
+    } else if (kind == 0) {
+        reinterpret_cast<Tail>(function)(self, nullptr, opaque_pointer, count);
+    } else {
+        reinterpret_cast<Row>(function)(self, nullptr, row, opaque_pointer, count);
+    }
+    __asm {
+        mov eax, esp
+        mov esp_after, eax
+        mov eax, ebx
+        mov ebx_after, eax
+        mov eax, esi
+        mov esi_after, eax
+        mov eax, edi
+        mov edi_after, eax
+        mov eax, ebp
+        mov ebp_after, eax
+    }
+    require(esp_before == esp_after && ebx_before == ebx_after &&
+            esi_before == esi_after && edi_before == edi_after && ebp_before == ebp_after,
+            "stack/nonvolatile register preservation");
+}
+
+void compare_case(void* original, void* candidate, U kind, const Scenario& scenario, U alias_mode) {
+    ++cases;
+    const U count = alias_mode == 1 ? address(alternate_cells) :
+                    alias_mode == 2 ? 0x02020200u : scenario.count;
+    setup(scenario, alias_mode);
+    invoke(original, kind, scenario.row, count);
+    const Log expected_log = log_data;
+    std::memcpy(saved_arena, arena, sizeof(arena));
+    setup(scenario, alias_mode);
+    invoke(candidate, kind, scenario.row, count);
+    require(std::memcmp(saved_arena, arena, sizeof(arena)) == 0, "descriptor stores/rereads");
+    require(std::memcmp(&expected_log, &log_data, sizeof(Log)) == 0, "virtual slot/arguments");
+    if (kind == 3) {
+        const U effective = count == 0xffffffffu ? scenario.default_count : count;
+        require(log_data.calls == (effective != 0u ? 1u : 0u), "zero/sentinel dispatch count");
+        if (effective != 0u) {
+            require(log_data.slot == 1 && log_data.count == effective, "effective submission count");
+        }
+    }
+}
+
+B* copy_body(const B* bytes, U size) {
+    B* result = static_cast<B*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT,
+                                           PAGE_EXECUTE_READWRITE));
+    require(result != nullptr, "oracle allocation");
+    std::memcpy(result, bytes, size);
+    require(FlushInstructionCache(GetCurrentProcess(), result, size) != 0, "oracle cache flush");
+    return result;
+}
+
+} // namespace
+
+int main() {
+    static const B original_draw[] = {@BODY_00468410@};
+    static const B original_tail[] = {@BODY_004687C0@};
+    static const B original_vertices[] = {@BODY_004687F0@};
+    static const B original_indices[] = {@BODY_00468830@};
+    B* originals[] = {copy_body(original_tail, sizeof(original_tail)),
+        copy_body(original_vertices, sizeof(original_vertices)),
+        copy_body(original_indices, sizeof(original_indices)),
+        copy_body(original_draw, sizeof(original_draw))};
+    void* candidates[] = {reinterpret_cast<void*>(&porsche::sky_row_tail_004687c0),
+        reinterpret_cast<void*>(&porsche::sky_row_vertices_004687f0),
+        reinterpret_cast<void*>(&porsche::sky_row_indices_00468830),
+        reinterpret_cast<void*>(&porsche::sky_row_draw_00468410)};
+    for (U kind = 0; kind < 3; ++kind) {
+        for (const Scenario& scenario : scenarios) {
+            compare_case(originals[kind], candidates[kind], kind, scenario, 0);
+        }
+        compare_case(originals[kind], candidates[kind], kind, scenarios[1], 1);
+        compare_case(originals[kind], candidates[kind], kind, scenarios[1], 2);
+    }
+    const U counts[] = {0, 1, 100, 0xffffffffu, 0x80000000u, 0xfffffffeu, 2, 0x12345678u};
+    for (U count : counts) {
+        const Scenario scenario = {0, 0, 0, count};
+        compare_case(originals[3], candidates[3], 3, scenario, 0);
+    }
+    compare_case(originals[3], candidates[3], 3, {0, 0, 0, 0xffffffffu, 0}, 0);
+    for (B* body : originals) { VirtualFree(body, 0, MEM_RELEASE); }
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
