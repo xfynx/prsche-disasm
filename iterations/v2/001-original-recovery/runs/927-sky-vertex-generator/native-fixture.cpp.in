@@ -1,0 +1,346 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+#include "sky_vertex_924.hpp"
+#include "render_seed_prng_638.hpp"
+
+using Byte = unsigned char;
+using Word = std::uint32_t;
+using Signed = std::int32_t;
+
+alignas(16) static Byte arena[0x28000], saved_arena[sizeof arena];
+static Byte* const self = arena + 0x100;
+static Byte* const records = arena + 0x900;
+static Byte* const displacement = arena + 0x1000;
+static Byte* const alternate = arena + 0x1800;
+static Byte* const coordinates = arena + 0x2000;
+static Word initial_prng[6], cases, sample, allocation_count, event_count;
+static unsigned short test_cw;
+struct Event { Word kind, value; Byte receiver[0x170]; };
+static Event events[7];
+
+static void require(bool matches, const char* message) {
+    if (matches) return;
+    std::printf("divergence %s case=%u sample=%u cw=%04x\n", message, cases, sample, test_cw);
+    std::fflush(stdout);
+    ExitProcess(10);
+}
+static Word address(const void* pointer) {
+    return static_cast<Word>(reinterpret_cast<std::uintptr_t>(pointer));
+}
+static Byte* pointer(Word value) {
+    return reinterpret_cast<Byte*>(static_cast<std::uintptr_t>(value));
+}
+static Word load(const Byte* pointer) {
+    Word value;
+    std::memcpy(&value, pointer, sizeof value);
+    return value;
+}
+static void store(Byte* pointer, Word value) {
+    std::memcpy(pointer, &value, sizeof value);
+}
+static void event(Word kind, Word value) {
+    require(event_count < 7, "constructor event capacity");
+    auto& next = events[event_count++];
+    next.kind = kind;
+    next.value = value;
+    std::memcpy(next.receiver, self, sizeof next.receiver);
+}
+
+namespace porsche {
+// Frozen Run924 transports; never linked by the recovered game.
+const void* sky_vertex_base_vtable_005b3f1c[2] = {pointer(0x005a1056), pointer(0x0045e8c0)};
+const void* sky_vertex_dynamic_vtable_005b3f28[2] = {pointer(0x0045f0a0), pointer(0x0045ebe0)};
+void __fastcall sky_vertex_parameters_0045f1b0(void* target, void*, void* input) {
+    require(target == self && input == records, "parameter receiver/argument");
+    event(1, address(input));
+    if (sample == 1) store(self + 0x78, 4);
+}
+void* __cdecl application_allocate_array_0059eff0(Word bytes) {
+    const Word index = allocation_count++;
+    require(index < 5, "constructor allocation count");
+    event(2 + index, bytes);
+    return arena + 0x4000 + 0x4000 * index;
+}
+void __fastcall sky_vertex_reset_0045f3c0(void* target, void*) {
+    require(target == self, "reset receiver");
+    event(7, 0);
+    const Word width = load(self + 0x78);
+    require(width <= 16, "reset fixture width");
+    Byte* offsets = pointer(load(self + 0x5c));
+    for (Word i = 0; i < width * width; ++i) {
+        store(offsets + i * 8, 0x3e800000u + (i % 7) * 0x800000u);
+        store(offsets + i * 8 + 4, 0xbe800000u + (i % 9) * 0x400000u);
+    }
+    for (Word layer = 0; layer < 3; ++layer) {
+        store(self + 0x28 + layer * 8, 0x3f800000u + layer * 0x800000u);
+        store(self + 0x2c + layer * 8, 0xbf800000u);
+        store(self + 0x40 + layer * 8, 0x3f000000u);
+        store(self + 0x44 + layer * 8, 0x40000000u + layer * 0x400000u);
+        store(self + 0xec + layer * 0x18, 0x3eaaaaabu);
+        store(self + 0xf0 + layer * 0x18, 0xbdcccccd);
+    }
+    if (sample == 2) store(self + 0x18, address(arena + 0x20000));
+    if (sample == 6) store(self + 0x04, address(coordinates));
+}
+}
+
+struct Construction { Signed dimension, tile, layers; };
+struct Result {
+    Word before, after, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1, value;
+    unsigned short cw, sw;
+    Byte live[60];
+};
+static Result invoke(void* entry, const Construction* ctor, Word live_count) {
+    Result r{};
+    __asm {
+        cld
+        fninit
+        fldcw test_cw
+        fldpi
+    }
+    for (Word i = 1; i < live_count; ++i) {
+        __asm fld1
+    }
+    __asm {
+        mov r.before, esp
+        mov r.ebx0, ebx
+        mov r.esi0, esi
+        mov r.edi0, edi
+        mov r.ebp0, ebp
+        mov ecx, self
+        xor edx, edx
+        mov eax, ctor
+        test eax, eax
+        je leaf
+        push records
+        push dword ptr [eax + 8]
+        push dword ptr [eax + 4]
+        push dword ptr [eax]
+        call entry
+        mov r.value, eax
+        jmp finish
+    leaf:
+        call entry
+    finish:
+        mov r.after, esp
+        mov r.ebx1, ebx
+        mov r.esi1, esi
+        mov r.edi1, edi
+        mov r.ebp1, ebp
+        fnstcw r.cw
+        fnstsw r.sw
+    }
+    for (Word i = 0; i < live_count; ++i) {
+        Byte* value = &r.live[10 * i];
+        __asm {
+            mov eax, value
+            fstp tbyte ptr [eax]
+        }
+    }
+    return r;
+}
+
+static void initialize() {
+    allocation_count = event_count = 0;
+    std::memset(events, 0, sizeof events);
+    for (Word i = 0; i < sizeof arena; ++i) arena[i] = static_cast<Byte>(i * 13 + sample * 37 + 5);
+    for (Word i = 0; i < 6; ++i) {
+        porsche::render_seed_prng_state_005de910[i] = initial_prng[i] + (i + 1) * sample * 157u;
+    }
+    if (sample == 6) porsche::render_seed_prng_state_005de910[5] = 0xfffffff9u;
+}
+static void direct_inputs() {
+    static const Signed widths[] = {4,3,0,-3,1,3,4,7,4,1,2,1,1,2,2,2,2,1,2,3,3,1};
+    static const Signed layers[] = {0,-1,2,3,1,2,3,3,1,1,1,1,2,1,1,1,2,2,1,1,1,1};
+    store(self + 0x78, static_cast<Word>(widths[sample]));
+    store(self + 0x20, static_cast<Word>(layers[sample]));
+    store(self + 0x5c, sample < 4 ? 0u : address(displacement));
+    for (Word layer = 0; layer < 3; ++layer) {
+        store(self + 4 + layer * 4, sample < 4 ? 0u : address(coordinates + layer * 0x400));
+        store(self + 0x28 + layer * 8, 0x3f800000u + layer * 0x800000u);
+        store(self + 0x2c + layer * 8, 0x3f000000u + layer * 0x100000u);
+        store(self + 0x40 + layer * 8, 0xbe800000u + layer * 0x400000u);
+        store(self + 0x44 + layer * 8, 0x3dcccccd);
+        store(self + 0xec + layer * 0x18, 0x3eaaaaabu + layer * 0x20000u);
+        store(self + 0xf0 + layer * 0x18, 0x3faaaaabu - layer * 0x20000u);
+    }
+    for (Word i = 0; i < 49; ++i) {
+        store(displacement + i * 8, 0x3c800000u + i * 0x20000u);
+        store(displacement + i * 8 + 4, 0xbd800000u + i * 0x10000u);
+    }
+    if (sample == 3) store(self + 0x40, 0x7f800123u); // Width alone does not bypass origin arithmetic.
+    if (sample >= 8 && sample <= 13) {
+        for (Word offset : {0x28, 0x2c, 0x40, 0x44, 0xec, 0xf0}) store(self + offset, 0);
+    }
+    switch (sample) {
+    case 8:
+        store(self + 0xf0, 0x3eaaaaab); // 3*(1/3 in binary32) - 1 keeps the row product's excess precision.
+        store(displacement + (3 * 4) * 8 + 4, 0xbf800000u);
+        break;
+    case 9:
+        store(self + 0x28, 0x3f800000u);
+        store(self + 0x40, 0x33800000u);
+        store(displacement, 0xbf800000u); // Stored binary32 sum first, cancellation second.
+        break;
+    case 10:
+        store(self + 4, address(self + 0x68)); // Third x is receiver+0x78, changing width 2 -> 1.
+        store(displacement + 16, 1);
+        store(displacement + 12, 0x40000000u);
+        store(displacement + 20, 0x41000000u);
+        break;
+    case 11:
+        store(self + 4, address(self + 0x5c));
+        store(displacement, address(alternate)); // x changes displacement base before y's read.
+        store(alternate + 4, 0x41600000u);
+        break;
+    case 12:
+        store(self + 4, address(self + 0x20));
+        store(displacement, 1); // Shrinks the live layer count before the next layer.
+        break;
+    case 13:
+        store(self + 4, address(self + 0x74));
+        store(displacement + 4, 1); // y changes width before the column test.
+        break;
+    case 14: store(self + 4, address(displacement + 8)); break;
+    case 15: store(self + 4, address(displacement - 8)); break;
+    case 16: store(self + 8, address(coordinates)); break;
+    case 17:
+        store(self + 4, address(self + 8));
+        store(self + 0x28, 0);
+        store(self + 0x40, 0);
+        store(displacement, address(alternate)); // Set the next layer's destination before it is read.
+        break;
+    case 18:
+        store(self + 0x40, 0xffc00012u);
+        store(self + 0x44, 0x7f801234u);
+        store(self + 0xec, 0x7f800000u);
+        store(displacement + 4, 0x7fc43210u);
+        break;
+    case 19:
+        store(self + 0xec, 0x7f7fffffu);
+        store(self + 0xf0, 0xff7fffffu);
+        break;
+    case 20:
+        store(self + 0x28, 0x80000000u);
+        store(self + 0x40, 0x80000000u);
+        store(self + 0xec, 0x80000001u);
+        store(self + 0xf0, 1);
+        store(displacement, 0x80000000u);
+        break;
+    case 21:
+        store(self + 4, address(coordinates + 3));
+        store(self + 0x5c, address(displacement + 1));
+        store(displacement + 1, 0x3f000000u);
+        store(displacement + 5, 0xbf000000u);
+        break;
+    }
+}
+static void compare(void* original, void* candidate, const Construction* ctor) {
+    ++cases;
+    const Word live_count = !ctor && sample >= 18 ? 6 : 1;
+    initialize();
+    if (!ctor) direct_inputs();
+    const Result a = invoke(original, ctor, live_count);
+    std::memcpy(saved_arena, arena, sizeof arena);
+    Event prior_events[7];
+    std::memcpy(prior_events, events, sizeof events);
+    Word prior_prng[6];
+    std::memcpy(prior_prng, porsche::render_seed_prng_state_005de910, sizeof prior_prng);
+    require(event_count == (ctor ? 7u : 0u), "original event count");
+    initialize();
+    if (!ctor) direct_inputs();
+    const Result b = invoke(candidate, ctor, live_count);
+
+    require(a.before == a.after && b.before == b.after, ctor ? "RET16" : "RET stack");
+    require(a.ebx0 == a.ebx1 && b.ebx0 == b.ebx1 && a.esi0 == a.esi1 && b.esi0 == b.esi1 &&
+            a.edi0 == a.edi1 && b.edi0 == b.edi1 && a.ebp0 == a.ebp1 && b.ebp0 == b.ebp1, "nonvolatile registers");
+    require(a.cw == test_cw && b.cw == test_cw && (a.sw & 0x3aff) == (b.sw & 0x3aff) &&
+            !std::memcmp(a.live, b.live, sizeof a.live), "x87 control, status, TOP/live values");
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena/unknown state");
+    require(!std::memcmp(prior_prng, porsche::render_seed_prng_state_005de910, sizeof prior_prng), "PRNG state");
+    require(!std::memcmp(prior_events, events, sizeof events), "ordered constructor receiver snapshots");
+    if (ctor) {
+        require(event_count == 7 && allocation_count == 5 && a.value == address(self) && b.value == address(self),
+                "constructor result and endpoints");
+        if (ctor->layers > 0) require(load(pointer(load(self + 4))) == 0x3fe00000u, "constructor first generated x");
+    } else {
+        if (sample == 10) require(load(self + 0x78) == 1 && load(self + 0x7c) == 0x40000000u, "x/width then y witness");
+        if (sample == 11) require(load(self + 0x5c) == address(alternate) && load(self + 0x60) == 0x41600000u, "x/base then y witness");
+        if (sample == 12) require(load(self + 0x20) == 1, "layer count witness");
+        if (sample == 13) require(load(self + 0x78) == 1 && load(self + 0x7c) != load(displacement + 8),
+                                  "y/width then loop witness");
+    }
+}
+
+template <typename Function> static Word code(Function function) {
+    return address(reinterpret_cast<void*>(function));
+}
+static void call(Byte* body, Word va, Word offset, Word expected, Word target) {
+    require(body[offset] == 0xe8 && va + offset + 5 + load(body + offset + 1) == expected, "raw call identity");
+    store(body + offset + 1, target - address(body + offset + 5));
+}
+static void data(Byte* body, Word offset, Word expected, const void* target) {
+    require(load(body + offset) == expected, "raw data identity");
+    store(body + offset, address(target));
+}
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static const Byte leaf[] = {@BODY_0045EC40@};
+    static const Byte ctor[] = {@BODY_0045E8E0@};
+    static const Byte unit[] = {@BODY_005561D0@};
+    static const Byte rng[] = {@BODY_00538040@};
+    static const Byte state[] = {@BODY_005DE910@};
+    static const Byte scale[] = {@BODY_005B253C@};
+    static const Byte base_table[] = {@BODY_005B3F1C@};
+    static const Byte derived_table[] = {@BODY_005B3F28@};
+    require(sizeof leaf == 248 && leaf[247] == 0xc3, "raw generator RET");
+    require(!std::memcmp(base_table, porsche::sky_vertex_base_vtable_005b3f1c, 8) &&
+            !std::memcmp(derived_table, porsche::sky_vertex_dynamic_vtable_005b3f28, 8) &&
+            load(scale) == 0x37800000, "raw identities before relocation");
+    require(!std::memcmp(state, porsche::render_seed_prng_state_005de910, sizeof state), "canonical PRNG initial state");
+    std::memcpy(initial_prng, state, sizeof state);
+    auto* page = static_cast<Byte*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "oracle allocation");
+    Byte* original_ctor = page + 0x100, *original_unit = page + 0x500, *original_rng = page + 0x600;
+    std::memcpy(page, leaf, sizeof leaf);
+    std::memcpy(original_ctor, ctor, sizeof ctor);
+    std::memcpy(original_unit, unit, sizeof unit);
+    std::memcpy(original_rng, rng, sizeof rng);
+    data(original_ctor, 0x30, 0x5b3f1c, porsche::sky_vertex_base_vtable_005b3f1c);
+    data(original_ctor, 0xda, 0x5b3f28, porsche::sky_vertex_dynamic_vtable_005b3f28);
+    call(original_ctor, 0x45e8e0, 0xbe, 0x5561d0, address(original_unit));
+    call(original_ctor, 0x45e8e0, 0xf0, 0x45f1b0, code(&porsche::sky_vertex_parameters_0045f1b0));
+    for (Word offset : {0x106, 0x148, 0x157, 0x166, 0x17c}) {
+        call(original_ctor, 0x45e8e0, offset, 0x59eff0, code(&porsche::application_allocate_array_0059eff0));
+    }
+    call(original_ctor, 0x45e8e0, 0x1ff, 0x45f3c0, code(&porsche::sky_vertex_reset_0045f3c0));
+    call(original_ctor, 0x45e8e0, 0x206, 0x45ec40, address(page));
+    call(original_unit, 0x5561d0, 3, 0x538040, address(original_rng));
+    data(original_unit, 0x1f, 0x5b253c, scale);
+    static const Word rng_relocations[] = {2,9,35,40,50,57,73,80,93,105,114,119,128,135,143,150,158,165,173,180,188};
+    for (Word offset : rng_relocations) {
+        const Word va = load(original_rng + offset);
+        require(va >= 0x5de910 && va < 0x5de928 && va % 4 == 0, "PRNG data operand");
+        store(original_rng + offset, address(porsche::render_seed_prng_state_005de910) + va - 0x5de910);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), page, 4096) != 0, "oracle instruction cache");
+
+    static const Construction compositions[] = {{15,5,1},{7,3,2},{3,1,3},{0,1,1},{5,3,0},{3,1,-1},{6,3,1}};
+    for (Word precision : {0x000, 0x200, 0x300}) {
+        for (Word rounding = 0; rounding < 4; ++rounding) {
+            test_cw = static_cast<unsigned short>(0x7f | precision | (rounding << 10));
+            for (sample = 0; sample < 22; ++sample) compare(page, reinterpret_cast<void*>(&porsche::sky_vertex_generate_0045ec40), nullptr);
+            for (sample = 0; sample < sizeof compositions / sizeof *compositions; ++sample) {
+                compare(original_ctor, reinterpret_cast<void*>(&porsche::sky_vertex_construct_0045e8e0), &compositions[sample]);
+            }
+        }
+    }
+    __asm fninit
+    VirtualFree(page, 0, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
