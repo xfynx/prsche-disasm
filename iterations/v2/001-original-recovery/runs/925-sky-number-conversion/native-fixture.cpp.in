@@ -1,0 +1,122 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include "sky_number_925.hpp"
+#include "porsche/formatter_float_parse.hpp"
+#include "porsche/formatter_parser.hpp"
+#include "porsche/formatter_text.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B* mapped;
+static B arena[2048],before[2048],ctype[512],initial_ctype[512];
+static U cases,which,operation,width,decimal;
+static unsigned short test_cw;
+static void require(bool b,const char* why) {if(!b){std::printf("divergence %s case=%u text=%u operation=%u width=%u decimal=%x cw=%x\n",why,cases,which,operation,width,decimal,test_cw);std::fflush(stdout);ExitProcess(10);}}
+static U addr(const void* p){return U(reinterpret_cast<std::uintptr_t>(p));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static B* original(U va){return mapped+va-0x400000;}
+// Only unreachable, out-of-domain services needed by whole canonical TUs.
+// All byte classifiers here take unsigned 0..255 and never enter locale mapping.
+namespace porsche {
+char* __cdecl formatter_error_copy_005aa4e0(char*,const char*){require(false,"unexpected numeric-to-text copy");return nullptr;}
+void* __cdecl formatter_crt_memset_005abe90(void*,int,U){require(false,"unexpected numeric-to-text memset");return nullptr;}
+void* __cdecl context_move_005a1a40(void*,const void*,U){require(false,"unexpected numeric-to-text move");return nullptr;}
+int __cdecl formatter_text_type_005a98c2(U,const char*,int,std::uint16_t*,U,U,int){require(false,"unexpected wide classifier");return 0;}
+int __cdecl formatter_text_map_005a7e05(U,U,const char*,int,char*,int,U,int){require(false,"unexpected case mapping");return 0;}
+std::int32_t __stdcall formatter_text_platform_increment(std::int32_t*){require(false,"unexpected locale atomic");return 0;}
+std::int32_t __stdcall formatter_text_platform_decrement(std::int32_t*){require(false,"unexpected locale atomic");return 0;}
+void __cdecl exit_registry_lock_api_005a4ba4(U){require(false,"unexpected locale lock");}
+void __cdecl exit_registry_unlock_api_005a4c05(U){require(false,"unexpected locale unlock");}
+}
+struct Result {U before,after,b0,b1,s0,s1,d0,d1,p0,p1,value;unsigned short cw,sw;B number[10],first[10],second[10];};
+static Result invoke(void* f) {Result r{};U* out=reinterpret_cast<U*>(arena+0x500);const char* text=reinterpret_cast<const char*>(arena+0x100);
+    __asm {fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov r.before,esp
+        mov r.b0,ebx
+        mov r.s0,esi
+        mov r.d0,edi
+        mov r.p0,ebp}
+    if(operation==0) {
+        using Parse=void*(__cdecl*)(void*,const char*,U,U,U);
+        r.value=addr(reinterpret_cast<Parse>(f)(out,text,which*17u,0xa5a5a5a5u,0x76543210));
+    } else {
+        // Call without C++ floating-return materialization; inspect live ST0.
+        __asm {push text
+            call f
+            add esp,4}
+    }
+    __asm {fnstcw r.cw
+        fnstsw r.sw
+        mov r.after,esp
+        mov r.b1,ebx
+        mov r.s1,esi
+        mov r.d1,edi
+        mov r.p1,ebp}
+    if(operation) {__asm fstp tbyte ptr r.number}
+    __asm {fstp tbyte ptr r.first
+        fstp tbyte ptr r.second}
+    require(r.before==r.after,"cdecl stack");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile");require(r.cw==test_cw,"x87 control");
+    return r;
+}
+static const char* const texts[]={
+    "", "0", "-0", "+0.0", "1", "-1", "12.5", "  \t\r\n-12.5tail", "\v\f 12.5", "+.25", "-.25", ".", "+", "garbage",
+    "1D2", "1d-2", "1e+", "1e-", "1e000", "1e309", "1e-309", "1e9999", "1e-9999", "1e5200", "1e-5200",
+    "2.2250738585072014e-308", "4.9406564584124654e-324", "1.7976931348623157e308", "1.7976931348623159e308",
+    "12345678901234567890123456789012345.25", "0.000000000000000000000000000000001", "12,5", "\xff" "12.5", "??12.5"
+};
+static void setup() {
+    for(U i=0;i<sizeof arena;++i)arena[i]=B(i*13+which*41+operation*17+29);
+    std::strcpy(reinterpret_cast<char*>(arena+0x100),texts[which]);
+    std::memcpy(ctype,initial_ctype,sizeof ctype);
+    if(which==32)ctype[255*2]|=8;
+    if(which==33)ctype['?'*2]|=8;
+    porsche::formatter_float_character_width_005e54dc=static_cast<int>(width);
+    porsche::formatter_float_decimal_word_005e54e0=decimal;
+    porsche::formatter_ctype_table_005e52d0=ctype;
+    put(original(0x5e54dc),width);put(original(0x5e54e0),decimal);put(original(0x5e52d0),addr(ctype));
+}
+static void run() {
+    ++cases;setup();Result a=invoke(original(operation?0x5a21b8:0x5a66b0));std::memcpy(before,arena,sizeof arena);
+    setup();Result b=invoke(operation?reinterpret_cast<void*>(&porsche::sky_text_to_double_005a21b8):reinterpret_cast<void*>(&porsche::sky_text_parse_result_005a66b0));
+    require(operation||a.value==addr(arena+0x500)&&b.value==addr(arena+0x500),"scratch return");
+    require(a.sw==b.sw&&!std::memcmp(a.first,b.first,10)&&!std::memcmp(a.second,b.second,10)&&!std::memcmp(a.number,b.number,10),"x87 raw80/status");
+    require(!std::memcmp(before,arena,sizeof arena),"arena/scratch/unknown bytes");
+    require(read32(original(0x5e54dc))==U(porsche::formatter_float_character_width_005e54dc)&&read32(original(0x5e54e0))==porsche::formatter_float_decimal_word_005e54e0&&read32(original(0x5e52d0))==addr(porsche::formatter_ctype_table_005e52d0),"canonical mutable cells");
+}
+static void load_original(const char* path) {
+    std::FILE* f=std::fopen(path,"rb");require(f!=nullptr,"PE open");std::fseek(f,0,SEEK_END);long size=std::ftell(f);std::rewind(f);require(size>0,"PE size");B* image=static_cast<B*>(std::malloc(static_cast<U>(size)));require(image!=nullptr,"PE read buffer");require(std::fread(image,1,size,f)==static_cast<U>(size),"PE read");std::fclose(f);
+    const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(image);const auto* pe=reinterpret_cast<const IMAGE_NT_HEADERS32*>(image+dos->e_lfanew);
+    require(pe->Signature==IMAGE_NT_SIGNATURE&&pe->FileHeader.Machine==IMAGE_FILE_MACHINE_I386&&pe->OptionalHeader.ImageBase==0x400000,"PE identity");
+    mapped=static_cast<B*>(VirtualAlloc(nullptr,pe->OptionalHeader.SizeOfImage,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(mapped!=nullptr,"PE memory");
+    std::memcpy(mapped,image,pe->OptionalHeader.SizeOfHeaders);const auto* section=IMAGE_FIRST_SECTION(pe);
+    for(U i=0;i<pe->FileHeader.NumberOfSections;++i)std::memcpy(mapped+section[i].VirtualAddress,image+section[i].PointerToRawData,section[i].SizeOfRawData);
+    static const B wrapper[]={@BODY_005A21B8@},helper[]={@BODY_005A66B0@};
+    require(!std::memcmp(wrapper,original(0x5a21b8),sizeof wrapper)&&!std::memcmp(helper,original(0x5a66b0),sizeof helper),"unrelocated raw bodies");
+    const auto dir=pe->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_BASERELOC];U position=0;
+    while(position<dir.Size) {
+        auto* block=reinterpret_cast<const IMAGE_BASE_RELOCATION*>(mapped+dir.VirtualAddress+position);require(block->SizeOfBlock>=8&&position+block->SizeOfBlock<=dir.Size,"relocation block");
+        const auto* entries=reinterpret_cast<const unsigned short*>(block+1);
+        for(U i=0;i<(block->SizeOfBlock-8)/2;++i){U type=entries[i]>>12;require(type==0||type==IMAGE_REL_BASED_HIGHLOW,"relocation kind");if(type){B* cell=mapped+block->VirtualAddress+(entries[i]&0xfff);put(cell,read32(cell)+addr(mapped)-0x400000);}}
+        position+=block->SizeOfBlock;
+    }
+    require(FlushInstructionCache(GetCurrentProcess(),mapped,pe->OptionalHeader.SizeOfImage)!=0,"instruction cache");
+    require(read32(original(0x5e54dc))==U(porsche::formatter_float_character_width_005e54dc)&&read32(original(0x5e54e0))==porsche::formatter_float_decimal_word_005e54e0,"canonical initial width/decimal");
+    std::memcpy(initial_ctype,reinterpret_cast<void*>(read32(original(0x5e52d0))),512);require(!std::memcmp(initial_ctype,porsche::formatter_ctype_table_005e52d0,512),"canonical initial ctype");
+    require(!std::memcmp(original(0x5e6128),porsche::formatter_float_pack64_config_005e6128,24)&&!std::memcmp(original(0x5e6380),porsche::formatter_float_powers_positive_005e6380,348)&&!std::memcmp(original(0x5e64e0),porsche::formatter_float_powers_negative_005e64e0,348),"canonical numeric tables");
+    // No original code/IAT is hooked. The complete original graph executes here.
+}
+int main(int argc,char** argv) {
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);require(argc==2,"PE argument");load_original(argv[1]);
+    const U widths[]={0,1,2,0xffffffffu};const unsigned short precision[]={0,0x200,0x300};unsigned short saved;__asm fnstcw saved
+    for(U pc=0;pc<3;++pc)for(U rc=0;rc<4;++rc){test_cw=static_cast<unsigned short>(0x7f|precision[pc]|(rc<<10));for(U w:widths){width=w;for(U d=0;d<2;++d){decimal=d?',':'.';for(which=0;which<sizeof texts/sizeof texts[0];++which)for(operation=0;operation<2;++operation)run();}}}
+    __asm {fnclex
+        fldcw saved}
+    std::printf("PASS cases=%u\n",cases);return 0;
+}
