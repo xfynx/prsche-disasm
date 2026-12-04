@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted noise-kernel continuation (2026-12-04)
+
+- [Run928](runs/928-sky-noise-kernel/README.md) proves noise evaluator `0044f2f0` (997B) as a literal 276-instruction transcription: 192 original/C++ comparisons at `/Od` and `/O2` across four x87 precision/rounding modes, 10/10 material controls, attempt012 authoritative (attempt011 was the first PASS before canonical data bindings). Nominal ST0, x87 status/control word, stack balance and nonvolatile registers match bit-for-bit. Registry/closure have no owner; Run732's tables and the Run917/Run511/Run221 scalars are reused, and the only new storage is 4 readonly bytes at `005b2760`.
+- Boundaries: the table initializer `0044f240` is Run732's proof, not re-proved; table contents are an explicit transport. The `0045f0a0` caller and parent `0045adf0` admission remain open. No registry/CMake/shared-build change; Run914 remains 521 TUs, 36/37 names/refs, no EXE.
+- Next concrete step: compose Run923's constructor with this real kernel, then admit the `0045f0a0` caller and the remaining `0045adf0` constructor children.
+
 ### Accepted rows and composed vertex generator (2026-12-04)
 
 - Coordinator owns accepted [Run926](runs/926-sky-row-construction/README.md): `00468310` (256B constructor, RET28, EAX=self) and `00468630` (219B setup, RET40, no used return), both directly reached from `0045adf0`. The latter was previously described imprecisely as another constructor; independent review confirms all three indexed setup callers ignore EAX.

@@ -1,0 +1,158 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_noise_kernel_928.hpp"
+#include "scene_noise_seed_732.hpp"
+#include "sky_select_blend_917.hpp"
+#include "render_surface_init_511.hpp"
+using U=std::uint32_t;using B=unsigned char;
+// Transported storage for the standalone fixture: Run732 owns both tables in
+// the game graph, Run221/Run511/Run917 own the three scalars.
+namespace porsche{
+std::int16_t scene_noise_perm_00619c30[4096];
+float scene_noise_gradient_00619804[267];
+const float render_surface_half_005b23f0=0.5f;
+const float sky_select_three_005b2600=3.0f;
+}
+float _DAT_005b24a8=1.0f;
+static U scenario,cases;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+template<class F>static U code(F f){return static_cast<U>(reinterpret_cast<std::uintptr_t>(f));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void data(B* p,U off,U expected,U target){require(read32(p+off)==expected,"data relocation identity");put(p+off,target);}
+static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-addr(p+off+5));}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1;B live0[10],live1[10];};
+using Fn=void(__cdecl*)(float,float,float);
+static R invoke(Fn f,U a1,U a2,U a3){
+ R r{};
+ float x,y,z;
+ std::memcpy(&x,&a1,4);std::memcpy(&y,&a2,4);std::memcpy(&z,&a3,4);
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ f(x,y,z);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile");
+ return r;
+}
+static void setup(){
+ const U pattern=scenario%4;
+ for(U i=0;i<267;++i){
+  U bits;
+  switch(pattern){
+   case 0: bits=0x3f000000u+i*0x00123457u;break;
+   case 1: bits=(i&1)?0xbf800000u:0x3f800000u;break;
+   case 2: bits=0x3dccccccu^(i*0x01010101u);break;
+   default: bits=(i%3==0)?0x80000000u:(i%3==1?0x7f800000u:0x00000001u);break;
+  }
+  std::memcpy(&porsche::scene_noise_gradient_00619804[i],&bits,4);
+ }
+ U state=0x12345678u+scenario*2654435761u;
+ for(U i=0;i<4096;++i)porsche::scene_noise_perm_00619c30[i]=static_cast<std::int16_t>(i);
+ for(U i=4095;i>0;--i){state=state*1664525u+1013904223u;const U j=state%(i+1);const std::int16_t t=porsche::scene_noise_perm_00619c30[i];porsche::scene_noise_perm_00619c30[i]=porsche::scene_noise_perm_00619c30[j];porsche::scene_noise_perm_00619c30[j]=t;}
+}
+static const U coordinates[24][3]={
+ {0x00000000,0x00000000,0x00000000},{0x3f800000,0x3f800000,0x3f800000},
+ {0xbf800000,0xbf000000,0xbe800000},{0x461c4000,0x461c4000,0x461c4000},
+ {0x461c3fff,0x00000001,0x80000001},{0x3f000000,0x3f400000,0x3f800001},
+ {0x4b000000,0xcb000000,0x4a000000},{0x7f800000,0x3f800000,0xbf800000},
+ {0x7fc00000,0x3f800000,0x3f800000},{0x00000001,0x80000001,0x007fffff},
+ {0xc61c4000,0x461c4000,0x00000000},{0x3e99999a,0x3e99999b,0x3e99999c},
+ {0x42c80000,0xc2c80000,0x42480000},{0x3f7fffff,0x3f800001,0xbf7fffff},
+ {0x41200000,0x40a00000,0xc1200000},{0x80000000,0x80000000,0x80000000},
+ {0x3dcccccd,0xbdcccccd,0x3f000001},{0x4f000000,0xcf000000,0x4e800000},
+ {0x007fffff,0x00800000,0x807fffff},{0xbf000001,0x3effffff,0x00000002},
+ {0x3f000000,0x00000000,0xbf000000},{0x44bb8000,0xc4bb8000,0x44bb8000},
+ {0x7f7fffff,0xff7fffff,0x7f800001},{0x3e800000,0xbe800000,0x3e000000},
+};
+static void run(B* original){
+ ++cases;
+ setup();
+ R a=invoke(reinterpret_cast<Fn>(original),coordinates[scenario][0],coordinates[scenario][1],coordinates[scenario][2]);
+ setup();
+ R b=invoke(porsche::sky_noise_kernel_0044f2f0,coordinates[scenario][0],coordinates[scenario][1],coordinates[scenario][2]);
+ require(a.cw==b.cw,"x87 control");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 raw");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_0044F2F0@};
+ static const B offset[]={@BODY_005B2760@},smooth[]={@BODY_005B2600@},one[]={@BODY_005B24A8@},half[]={@BODY_005B23F0@};
+ require(!std::memcmp(offset,&porsche::sky_noise_offset_005b2760,4)&&!std::memcmp(smooth,&porsche::sky_select_three_005b2600,4)&&
+  !std::memcmp(one,&_DAT_005b24a8,4)&&!std::memcmp(half,&porsche::render_surface_half_005b23f0,4),"scalars");
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,original,sizeof original);
+ call(page,0x44f2f0,0x02f,0x5a0f98,code(porsche::audio_stream_ftol_005a0f98));
+ call(page,0x44f2f0,0x03e,0x5a0f98,code(porsche::audio_stream_ftol_005a0f98));
+ call(page,0x44f2f0,0x04d,0x5a0f98,code(porsche::audio_stream_ftol_005a0f98));
+ data(page,0x009,0x5b2760,addr(&porsche::sky_noise_offset_005b2760));
+ data(page,0x013,0x5b2760,addr(&porsche::sky_noise_offset_005b2760));
+ data(page,0x025,0x5b2760,addr(&porsche::sky_noise_offset_005b2760));
+ data(page,0x077,0x5b2600,addr(&porsche::sky_select_three_005b2600));
+ data(page,0x093,0x5b2600,addr(&porsche::sky_select_three_005b2600));
+ data(page,0x0b3,0x5b2600,addr(&porsche::sky_select_three_005b2600));
+ data(page,0x0c5,0x5b24a8,addr(&_DAT_005b24a8));
+ data(page,0x0d3,0x5b24a8,addr(&_DAT_005b24a8));
+ data(page,0x0e1,0x5b24a8,addr(&_DAT_005b24a8));
+ data(page,0x144,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x154,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x172,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x18a,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x196,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x19e,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x1a9,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x1b6,0x619810,addr(porsche::scene_noise_gradient_00619804+3));
+ data(page,0x1bd,0x619804,addr(porsche::scene_noise_gradient_00619804));
+ data(page,0x1d7,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ data(page,0x1e8,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x1f9,0x619804,addr(porsche::scene_noise_gradient_00619804));
+ data(page,0x216,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ data(page,0x231,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x238,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x24a,0x619804,addr(porsche::scene_noise_gradient_00619804));
+ data(page,0x251,0x619810,addr(porsche::scene_noise_gradient_00619804+3));
+ data(page,0x258,0x619804,addr(porsche::scene_noise_gradient_00619804));
+ data(page,0x274,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ data(page,0x29f,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ data(page,0x2c1,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x2d4,0x619810,addr(porsche::scene_noise_gradient_00619804+3));
+ data(page,0x2db,0x619804,addr(porsche::scene_noise_gradient_00619804));
+ data(page,0x2f7,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ data(page,0x30c,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x31b,0x619804,addr(porsche::scene_noise_gradient_00619804));
+ data(page,0x33a,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ data(page,0x351,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x358,0x619c30,addr(porsche::scene_noise_perm_00619c30));
+ data(page,0x36e,0x619804,addr(porsche::scene_noise_gradient_00619804));
+ data(page,0x375,0x619804,addr(porsche::scene_noise_gradient_00619804));
+ data(page,0x39a,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ data(page,0x3c7,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<24;++scenario)run(page);}
+ __asm{fnclex
+ fldcw saved_cw}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}
