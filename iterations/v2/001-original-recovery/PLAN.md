@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted sky constructor parent (2026-12-04)
+
+- [Run935](runs/935-sky-constructor-parent/README.md) proves the sky object constructor `0045adf0` (1140B) as a literal 382-instruction transcription with 29 branch targets and 50 bound calls: 64 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 6/6 controls, attempt025 authoritative. Whole 64 KiB arena, ordered endpoint log, x87 raw/status/control and nonvolatile registers agree. Sole caller `0045d961`, `RET 16`; registry has no owner and no new storage.
+- Boundary: all 19 direct callees are logged fixture endpoints in this packet; each keeps its own earlier accepted proof domain. The parent's own control flow, field stores/reads, loop bounds and pointer arithmetic are proved exactly.
+- Next concrete step: replace controlled endpoints with real child compositions where the graph is reachable, then admit the sky sources into the shared build.
+
 ### Accepted vertex pass driver (2026-12-04)
 
 - [Run934](runs/934-sky-vertex-pass-driver/README.md) proves driver `0045f0a0` (189B) as a literal 66-instruction transcription with 4 branch targets: 96 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 6/6 controls, attempt017 authoritative. Whole-arena, ordered child log, PRNG state, x87 raw/status/control and nonvolatile registers agree. Registry has no owner; no new storage.
