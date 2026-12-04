@@ -1,0 +1,70 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_interpolation_leaves_932.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B object[64],saved[64];
+static U scenario,operation,cases;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u operation=%u\n",x,cases,scenario,operation);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1;};
+using Fn=void(__fastcall*)(void*,void*,U);
+static R invoke(Fn f,U factor){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi}
+ f(object,reinterpret_cast<void*>(0x13572468u),factor);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1,"nonvolatile");
+ return r;
+}
+static const U factors[8]={0x00000000,0x3f800000,0xbf800000,0x3f000000,0x7f800000,0x7fc00000,0x00000001,0x42c80000};
+static void setup(){
+ for(U i=0;i<sizeof object;++i)object[i]=B(i*53+scenario*7+operation*11+1);
+ put(object+0,0x3f800000u+scenario*0x00100001u);
+ put(object+4,0x40000000u-scenario*0x00080001u);
+ put(object+8,0xbf000000u+scenario*0x00040001u);
+ put(object+0xc,0x40400000u+scenario*0x00020001u);
+ put(object+0x10,0xdeadbeefu);put(object+0x14,0xdeadbeefu);
+}
+static void run(B* original){
+ ++cases;
+ setup();
+ R a=invoke(reinterpret_cast<Fn>(original),factors[scenario]);
+ std::memcpy(saved,object,sizeof object);
+ setup();
+ R b=invoke(operation?porsche::sky_interpolate_xy_0045f180:porsche::sky_interpolate_x_0045f160,factors[scenario]);
+ require(!std::memcmp(saved,object,sizeof object),"object/unknown state");
+ require(a.cw==b.cw,"x87 control");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B x[]={@BODY_0045F160@},xy[]={@BODY_0045F180@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,x,sizeof x);std::memcpy(page+0x100,xy,sizeof xy);
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(operation=0;operation<2;++operation)for(scenario=0;scenario<8;++scenario)run(operation?page+0x100:page);}
+ __asm{fnclex
+ fldcw saved_cw}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}

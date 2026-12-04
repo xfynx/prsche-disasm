@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Accepted interpolation leaves (2026-12-04)
+
+- [Run932](runs/932-vertex-interpolation-leaves/README.md) proves `0045f160` (17B) and `0045f180` (33B): 128 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 6/6 controls, attempt001 authoritative. Both are `RET 4` interpolation helpers called only from `0045f0a0`; registry has no owner and no new storage is introduced.
+- Next concrete step: `0045ed40` (308B) and then the `0045f0a0` caller graph.
+
 ### Accepted vertex-parameter continuation (2026-12-04)
 
 - [Run931](runs/931-sky-vertex-parameters/README.md) proves parameter pass `0045f1b0` (523B) as a literal 154-instruction transcription with 12 branch targets: 96 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 10/10 controls, attempt003 authoritative. Whole-arena, x87 raw/status/control and nonvolatile registers agree. Sole caller `0045e9d0`; `RET 4`. Registry has no owner; 16 new readonly bytes (`005b3f34/38/3c`, double `005b2bc0`).
