@@ -1,0 +1,105 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_vertex_ring_update_930.hpp"
+#include "render_seed_prng_638.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[32768],saved[32768];static B* const self=arena+8192;
+static U scenario,cases;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+template<class F>static U code(F f){return static_cast<U>(reinterpret_cast<std::uintptr_t>(f));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-addr(p+off+5));}
+static void data(B* p,U off,U expected,U target){require(read32(p+off)==expected,"data relocation identity");put(p+off,target);}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1;B live0[10],live1[10];};
+using Fn=void(__fastcall*)(void*,void*,U);
+static R invoke(Fn f,U column){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ f(self,reinterpret_cast<void*>(0x13572468u),column);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile");
+ return r;
+}
+struct Shape{U gate,c130,c134,count60,p64s,p64,ptr5c,count68,ptr6c,f84,f90,column,prng;};
+// All regions stay inside the 32 KiB arena; self-relative pointers alias the
+// ring, the rolling counters and the emitted column area.
+static const Shape shapes[14]={
+ {0,0,0, 0,0,0x4000, 0x5000,0,0x6000, 0x3f800000,0x3f800000, 0, 1},
+ {1,0,0, 0,0,0x4000, 0x5000,0,0x6000, 0x3f800000,0x3f800000, 0, 2},
+ {1,0x1e,0, 2,0,0x4000, 0x5000,1,0x6000, 0x40000000,0x3f800000, 1, 3},
+ {1,0x21,0, 3,0,0x4000, 0x5000,2,0x6000, 0x3f800000,0x40400000, 5, 4},
+ {1,0x1f,0, 1,1,0x138, 0x5000,1,0x6000, 0x3f800000,0x3f000000, 3, 5},
+ {1,0,4, 2,0,0x4000, 0x5000,4,0x6000, 0xbf800000,0x3f800000, 0, 6},
+ {1,0,0x20, 4,0,0x4000, 0x5000,1,0x6000, 0x3f800000,0x7f800000, 2, 7},
+ {1,0x10,8, 0,0,0x4000, 0x5000,3,0x6000, 0x3f800000,0x3f800000, 7, 8},
+ {1,0,4, 3,0,0x4000, 0x5000,3,0x7000, 0x3f800000,0x3f800000, 0, 9},
+ {1,0,0, 0,0,0x4000, 0x7000,0,0x6000, 0x3f800000,0x3f800000, 0, 10},
+ {1,0x40,2, 2,0,0x4000, 0x5000,2,0x6000, 0x00000000,0x3f800000, 1, 11},
+ {1,0x21,0x10, 5,0,0x4000, 0x5000,5,0x6000, 0x3dcccccd,0x41200000, 9, 12},
+ {1,0xffffffff,0, 2,0,0x4000, 0x5000,2,0x6000, 0x7fc00000,0x80000000, 0xffffffff, 13},
+ {1,0x1e,4, 8,0,0x4000, 0x5000,8,0x6000, 0x3f800001,0x3f800000, 4, 14},
+};
+static void setup(){
+ const Shape& s=shapes[scenario];
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*37+scenario*11+3);
+ for(U i=0;i<13;++i){const U bits=0x3e800000u+i*0x01111111u+scenario*0x00010001u;std::memcpy(self+0x138+i*4,&bits,4);}
+ put(self+0x16c,scenario*3);
+ self[0x74]=static_cast<B>(s.gate);
+ put(self+0x130,s.c130);put(self+0x134,s.c134);
+ put(self+0x58,s.count60);put(self+0x60,s.count60);put(self+0x64,s.p64s?addr(self+s.p64):addr(arena+s.p64));
+ put(self+0x5c,addr(arena+s.ptr5c));put(self+0x68,s.count68);put(self+0x6c,addr(arena+s.ptr6c));
+ put(self+0x84,s.f84);put(self+0x90,s.f90);
+ for(U i=0;i<6;++i)porsche::render_seed_prng_state_005de910[i]=0x12345678u*(i+1)+scenario*0x9e3779b9u;
+}
+static void run(B* original){
+ ++cases;
+ setup();
+ R a=invoke(reinterpret_cast<Fn>(original),shapes[scenario].column);
+ std::memcpy(saved,arena,sizeof arena);
+ U saved_prng[6];std::memcpy(saved_prng,porsche::render_seed_prng_state_005de910,sizeof saved_prng);
+ setup();
+ R b=invoke(porsche::sky_vertex_ring_update_0045ee80,shapes[scenario].column);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+ require(!std::memcmp(saved_prng,porsche::render_seed_prng_state_005de910,sizeof saved_prng),"prng state");
+ require(a.cw==b.cw,"x87 control");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 raw");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_0045EE80@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,original,sizeof original);
+ call(page,0x45ee80,0x21,0x5561d0,code(porsche::rand_unit_005561d0));
+ data(page,0x77,0x5b3f30,addr(&porsche::sky_vertex_inv30_005b3f30));
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<14;++scenario)run(page);}
+ __asm{fnclex
+ fldcw saved_cw}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}

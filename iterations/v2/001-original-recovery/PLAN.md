@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted ring-update continuation (2026-12-04)
+
+- [Run930](runs/930-sky-vertex-ring-update/README.md) proves ring update `0045ee80` (541B) as a literal 172-instruction transcription with 16 branch targets: 112 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 10/10 controls, attempt010 authoritative. Whole-arena, PRNG state, x87 raw/status/control and nonvolatile registers agree. Callers `0045f127`/`0045f462`; `RET 4`. Registry has no owner; the only new storage is 4 readonly bytes at `005b3f30`.
+- Bound provider: Run913 `005561d0` rand unit plus the full Run638 PRNG. No other child.
+- Next concrete step: recover `0045f1b0` (523B parameter setter) and the `0045f0a0` caller graph, then compose the vertex constructor batch.
+
 ### Accepted vertex-reset continuation (2026-12-04)
 
 - [Run929](runs/929-sky-vertex-reset/README.md) proves vertex reset `0045f3c0` (172B) as a literal 66-instruction transcription with 7 original branch targets: 96 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 10/10 controls, attempt008 authoritative. Whole-arena, ordered child-call log, final PRNG state, x87 raw/status/control and nonvolatile registers agree. Registry has no owner; no new storage.
