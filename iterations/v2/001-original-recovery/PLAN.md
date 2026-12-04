@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted vertex pass driver (2026-12-04)
+
+- [Run934](runs/934-sky-vertex-pass-driver/README.md) proves driver `0045f0a0` (189B) as a literal 66-instruction transcription with 4 branch targets: 96 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 6/6 controls, attempt017 authoritative. Whole-arena, ordered child log, PRNG state, x87 raw/status/control and nonvolatile registers agree. Registry has no owner; no new storage.
+- Composition: all six calls bind real recovered providers (Run932 `0045f180`/`0045f160`, Run933 `0045ed40`, Run930 `0045ee80`, Run927 `0045ec40`), with `005a1f55` inside the column pass still a controlled endpoint.
+- No direct indexed caller exists for `0045f0a0`; indirect reachability stays open. Next concrete step: compose the whole vertex-constructor graph and make it reachable from `0045adf0` before shared admission.
+
 ### Accepted column-pass continuation (2026-12-04)
 
 - [Run933](runs/933-sky-vertex-column-pass/README.md) proves column pass `0045ed40` (308B) as a literal 103-instruction transcription with 7 branch targets: 96 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 10/10 controls, attempt006 authoritative. Whole-arena, ordered child log, x87 raw/status/control and nonvolatile registers agree. Sole caller `0045f11f`; `RET 8`; aligned frame. Registry has no owner; no new storage.

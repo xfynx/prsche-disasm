@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-04. The latest audited shared build is [Run914](iterations/v2/001-original-recovery/runs/914-trig-extended-abi-integration/README.md). The latest standalone continuation is [Run933](iterations/v2/001-original-recovery/runs/933-sky-vertex-column-pass/README.md).
+Updated 2026-12-04. The latest audited shared build is [Run914](iterations/v2/001-original-recovery/runs/914-trig-extended-abi-integration/README.md). The latest standalone continuation is [Run934](iterations/v2/001-original-recovery/runs/934-sky-vertex-pass-driver/README.md).
 
 ## Original binary analysis
 
