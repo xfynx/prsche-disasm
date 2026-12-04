@@ -1,0 +1,117 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_vertex_parameters_931.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[32768],saved[32768];static B* const self=arena+8192;static B* const parameters=arena+0x4000;
+static U scenario,cases;
+static unsigned short test_cw;
+float _DAT_005b24a8=1.0f;
+namespace porsche{
+const float rectangle_zero_005b23f8=0.0f;
+const std::uint32_t audio_coded_quarter_005b2468=0x3e800000u;
+}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+template<class F>static U code(F f){return static_cast<U>(reinterpret_cast<std::uintptr_t>(f));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void data(B* p,U off,U expected,U target){require(read32(p+off)==expected,"data relocation identity");put(p+off,target);}
+static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-addr(p+off+5));}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1;B live0[10],live1[10];};
+using Fn=void(__fastcall*)(void*,void*,const void*);
+static R invoke(Fn f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ f(self,reinterpret_cast<void*>(0x13572468u),parameters);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile");
+ return r;
+}
+// Columns: count, f73, window offset, +0x7c, +0x88, arg0, arg1, arg2.
+static const U shapes[12][8]={
+ {0,0,0x6000, 0x3f800000,0x40000000, 0x3f800000,0x00000000,0x00000000},
+ {1,1,0x6000, 0x3f800000,0x40000000, 0x3f800000,0x40000000,0x40400000},
+ {2,2,0x6100, 0xbf800000,0x3f000000, 0x3f000000,0x3f800000,0x41200000},
+ {3,3,0x6200, 0x40400000,0xc0000000, 0x00000000,0x3f800000,0xbf800000},
+ {1,7,0x6000, 0x7f800000,0x7fc00000, 0x7f800000,0x00000001,0x80000001},
+ {2,0,0x6300, 0x3f800000,0x3f800000, 0x3dcccccd,0x42c80000,0xc2c80000},
+ {3,1,0x6400, 0x80000000,0x00000000, 0x3f7fffff,0x3f800001,0xbf7fffff},
+ {0,5,0x6000, 0x42c80000,0x41200000, 0x3e99999a,0x3e99999b,0x3e99999c},
+ {1,2,0x6500, 0x3e800000,0x3f400000, 0x4b000000,0xcb000000,0x4a000000},
+ {2,9,0x6600, 0x007fffff,0x00800000, 0x807fffff,0x00000000,0x80000000},
+ {3,4,0x6700, 0x3f000000,0xbf000000, 0x7f7fffff,0xff7fffff,0x7f800001},
+ {1,6,0x6000, 0x4f000000,0xcf000000, 0x4e800000,0x3f800000,0x3f80000f},
+};
+static void setup(){
+ const U* s=shapes[scenario];
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*41+scenario*17+9);
+ put(self+0x20,s[0]);
+ self[0x73]=static_cast<B>(s[1]);self[0x74]=0;
+ put(self+0x7c,s[3]);put(self+0x88,s[4]);
+ U* arg=reinterpret_cast<U*>(parameters);
+ for(U i=0;i<32;++i)arg[i]=0x3f000000u+i*0x01010101u+scenario;
+ arg[0]=s[5];arg[1]=s[6];arg[2]=s[7];
+ for(U k=0;k<s[0];++k){arg[2*k+3]=addr(arena+s[2]+k*0x100);arg[2*k+4]=0x3f000000u+k;}
+}
+static void run(B* original){
+ ++cases;
+ setup();
+ R a=invoke(reinterpret_cast<Fn>(original));
+ std::memcpy(saved,arena,sizeof arena);
+ setup();
+ R b=invoke(porsche::sky_vertex_parameters_0045f1b0);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+ require(a.cw==b.cw,"x87 control");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 raw");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_0045F1B0@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,original,sizeof original);
+ call(page,0x45f1b0,0x79,0x5327f0,code(porsche::math_fcos_tau_005327f0));
+ call(page,0x45f1b0,0x85,0x5327e0,code(porsche::math_fsin_tau_005327e0));
+ call(page,0x45f1b0,0x97,0x5327e0,code(porsche::math_fsin_tau_005327e0));
+ call(page,0x45f1b0,0xa3,0x5327f0,code(porsche::math_fcos_tau_005327f0));
+ data(page,0x4c,0x5b24a8,addr(&_DAT_005b24a8));
+ data(page,0x58,0x5b24a8,addr(&_DAT_005b24a8));
+ data(page,0x65,0x5b3f3c,addr(&porsche::sky_vertex_neg_inv360_005b3f3c));
+ data(page,0xb2,0x5b3f38,addr(&porsche::sky_vertex_quarter_milli_005b3f38));
+ data(page,0xc3,0x5b3f38,addr(&porsche::sky_vertex_quarter_milli_005b3f38));
+ data(page,0xd4,0x5b2468,addr(&porsche::audio_coded_quarter_005b2468));
+ data(page,0x112,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ data(page,0x11f,0x5b24a8,addr(&_DAT_005b24a8));
+ data(page,0x145,0x5b3f34,addr(&porsche::sky_vertex_inv180_005b3f34));
+ data(page,0x173,0x5b24a8,addr(&_DAT_005b24a8));
+ data(page,0x183,0x5b24a8,addr(&_DAT_005b24a8));
+ data(page,0x197,0x5b2bc0,addr(&porsche::sky_vertex_hundredth_005b2bc0));
+ data(page,0x1a7,0x5b2bc0,addr(&porsche::sky_vertex_hundredth_005b2bc0));
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<12;++scenario)run(page);}
+ __asm{fnclex
+ fldcw saved_cw}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}

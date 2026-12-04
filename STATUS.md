@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-04. The latest audited shared build is [Run914](iterations/v2/001-original-recovery/runs/914-trig-extended-abi-integration/README.md). The latest standalone continuation is [Run930](iterations/v2/001-original-recovery/runs/930-sky-vertex-ring-update/README.md).
+Updated 2026-12-04. The latest audited shared build is [Run914](iterations/v2/001-original-recovery/runs/914-trig-extended-abi-integration/README.md). The latest standalone continuation is [Run931](iterations/v2/001-original-recovery/runs/931-sky-vertex-parameters/README.md).
 
 ## Original binary analysis
 

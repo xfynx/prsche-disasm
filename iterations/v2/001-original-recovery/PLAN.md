@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted vertex-parameter continuation (2026-12-04)
+
+- [Run931](runs/931-sky-vertex-parameters/README.md) proves parameter pass `0045f1b0` (523B) as a literal 154-instruction transcription with 12 branch targets: 96 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 10/10 controls, attempt003 authoritative. Whole-arena, x87 raw/status/control and nonvolatile registers agree. Sole caller `0045e9d0`; `RET 4`. Registry has no owner; 16 new readonly bytes (`005b3f34/38/3c`, double `005b2bc0`).
+- Bound providers: Run913 `005327f0`/`005327e0` trig, and the Run382/Run552/Run221 scalars. No unproved child.
+- Next concrete step: the `0045f0a0` caller graph (five children, two now proved) and the remaining `0045adf0` constructor dependencies.
+
 ### Accepted ring-update continuation (2026-12-04)
 
 - [Run930](runs/930-sky-vertex-ring-update/README.md) proves ring update `0045ee80` (541B) as a literal 172-instruction transcription with 16 branch targets: 112 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 10/10 controls, attempt010 authoritative. Whole-arena, PRNG state, x87 raw/status/control and nonvolatile registers agree. Callers `0045f127`/`0045f462`; `RET 4`. Registry has no owner; the only new storage is 4 readonly bytes at `005b3f30`.
