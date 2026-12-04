@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted vertex-reset continuation (2026-12-04)
+
+- [Run929](runs/929-sky-vertex-reset/README.md) proves vertex reset `0045f3c0` (172B) as a literal 66-instruction transcription with 7 original branch targets: 96 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 10/10 controls, attempt008 authoritative. Whole-arena, ordered child-call log, final PRNG state, x87 raw/status/control and nonvolatile registers agree. Registry has no owner; no new storage.
+- Bound providers: Run913 `005561d0` rand unit plus the full Run638 PRNG. The child `0045ee80` (541B, `RET 4`) is a controlled fixture endpoint, not a proved body.
+- Next concrete step: recover `0045ee80` and the `0045f1b0` parameter setter, then admit the `0045f0a0` caller.
+
 ### Accepted noise-kernel continuation (2026-12-04)
 
 - [Run928](runs/928-sky-noise-kernel/README.md) proves noise evaluator `0044f2f0` (997B) as a literal 276-instruction transcription: 192 original/C++ comparisons at `/Od` and `/O2` across four x87 precision/rounding modes, 10/10 material controls, attempt012 authoritative (attempt011 was the first PASS before canonical data bindings). Nominal ST0, x87 status/control word, stack balance and nonvolatile registers match bit-for-bit. Registry/closure have no owner; Run732's tables and the Run917/Run511/Run221 scalars are reused, and the only new storage is 4 readonly bytes at `005b2760`.
