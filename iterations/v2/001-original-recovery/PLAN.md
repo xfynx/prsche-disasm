@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted column-pass continuation (2026-12-04)
+
+- [Run933](runs/933-sky-vertex-column-pass/README.md) proves column pass `0045ed40` (308B) as a literal 103-instruction transcription with 7 branch targets: 96 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 10/10 controls, attempt006 authoritative. Whole-arena, ordered child log, x87 raw/status/control and nonvolatile registers agree. Sole caller `0045f11f`; `RET 8`; aligned frame. Registry has no owner; no new storage.
+- Bound providers: Run221 `_DAT_005b24a8`, Run382 `rectangle_zero_005b23f8`; the `005a1f55` child (207B) is a controlled double-argument endpoint.
+- Next concrete step: recover `005a1f55`, then compose `0045f0a0` (all five children then proved).
+
 ### Accepted interpolation leaves (2026-12-04)
 
 - [Run932](runs/932-vertex-interpolation-leaves/README.md) proves `0045f160` (17B) and `0045f180` (33B): 128 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 6/6 controls, attempt001 authoritative. Both are `RET 4` interpolation helpers called only from `0045f0a0`; registry has no owner and no new storage is introduced.
