@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Partial: effect B constructor (2026-12-04)
+
+- [Run957](runs/957-sky-effect-b-ctor/README.md) is **PARTIAL**, not accepted: `0045b5a0` (1,594B) is a complete one-to-one transcription (502/502 instructions, 44 branch targets, instruction audit PASS) but has **no native differential proof** after 53 preserved attempts, so it is not admitted to the shared build.
+- The blocker is the nested pointer-object graph the parent consumes from its five stack words; a bounded fixture has not yet been constructed. Next concrete step: prove it with all children as logged endpoints and safe argument values (Run935's accepted approach), or recover the consuming helper graph first.
+
 ### Texture table typed, proved and owned (2026-12-04)
 
 - [Run954](runs/954-sky-texture-table-type/README.md) re-proves the leaf TU with the correct two-entry type for `005b3ef4` (256 comparisons, 7 controls).
