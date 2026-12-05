@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-04. The latest audited shared build is [Run914](iterations/v2/001-original-recovery/runs/914-trig-extended-abi-integration/README.md). The latest standalone continuation is [Run936](iterations/v2/001-original-recovery/runs/936-sky-small-leaves/README.md).
+Updated 2026-12-04. The latest audited shared build is [Run938](iterations/v2/001-original-recovery/runs/938-sky-vertex-admission/README.md) (529 sources, frontier unchanged at 36 names / 37 references, no EXE). The latest standalone continuation is [Run936](iterations/v2/001-original-recovery/runs/936-sky-small-leaves/README.md).
 
 ## Original binary analysis
 

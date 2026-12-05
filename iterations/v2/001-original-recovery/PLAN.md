@@ -4,6 +4,16 @@
 
 ## Next dependencies
 
+### Accepted constructor recomposition (2026-12-04)
+
+- [Run937](runs/937-sky-constructor-composed/README.md) recomposes `0045adf0` with four real Run936 children: 64 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 4/4 controls, attempt009 authoritative. Corrects Run935's two endpoint inaccuracies (`00460d40` returns a used int; `00460c60` forwards a text pointer). Remaining 15 callees stay endpoints; no registry/CMake/shared-build change.
+
+### Accepted sky vertex admission (2026-12-04)
+
+- [Run938](runs/938-sky-vertex-admission/README.md) admits eight accepted sky vertex TUs (Runs927-934) into the shared build on top of Run914. Configure attempt002, build attempt001: **529 sources**, frontier **unchanged at 36 unresolved names / 37 references**, no sky symbol on the frontier, no new or closed names, no EXE. Acceptance PASS: 1,208 native cases, 100 mutation controls, 1,311 source pins.
+- Meaning: the cluster compiles and links against existing canonical providers. Reachability from startup is not established; the frontier unchanged is a measurement, not a runtime acceptance.
+- Next concrete step: establish the upward caller chain for the sky parent `0045adf0` (caller `0045d961`) so the admitted objects become reachable.
+
 ### Accepted small sky leaves (2026-12-04)
 
 - [Run936](runs/936-sky-small-leaves/README.md) proves four bodies / 118B (`0045fae0`, `00460c60`, `00460d40`, `0045e640`): 256 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 8/8 controls, attempt020 authoritative. Whole-arena, ordered child log and returned values agree; registry has no owner and no new storage.
