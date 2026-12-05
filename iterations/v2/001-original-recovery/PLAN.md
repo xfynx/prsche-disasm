@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Accepted vertex tail (2026-12-04)
+
+- [Run942](runs/942-sky-vertex-tail/README.md) proves the 246B index mesh builder `0045f9e0` (103 instructions, 6 branch targets): 40 original/C++ comparisons, 8 controls, attempt009 authoritative. No calls, no absolute data, no new storage; registry has no owner.
+- Next concrete step: vtable slots `0045f470` and `0045f870`.
+
 ### Accepted vertex grid slot with index supplement (2026-12-04)
 
 - [Run941](runs/941-sky-vertex-grid-slot/README.md) proves `0045f790` (224B, **missing from the automatic index**, raw-CFG supplement) and `0045f630` (344B): 44 original/C++ comparisons at `/Od` and `/O2`, 8 material controls, attempt045 authoritative. Registry has no owner; no new storage (Run382/Run221/Run468 scalars reused).

@@ -1,0 +1,86 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_vertex_tail_942.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[65536],saved[65536];static B* const self=arena+8192;
+static U scenario,cases;
+static U regs_before[5],regs_after[5];
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+using Fn=void(__fastcall*)(void*,void*);
+struct R{unsigned short cw,sw;U before,after,b0,b1,p0,p1;B live0[10],live1[10];};
+static R invoke(Fn f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ f(self,nullptr);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.p0==r.p1,"nonvolatile");
+ return r;
+}
+// dimension, width, row base, column base, count a, count b, output offset
+static const U shapes[10][7]={
+ {0,0,0,0,0,0,0x3000},
+ {1,1,0,0,1,1,0x3000},
+ {2,2,0,0,2,2,0x3000},
+ {3,3,0,0,3,3,0x3000},
+ {4,4,1,1,2,2,0x3000},
+ {2,3,1,0,1,2,0x3000},
+ {3,2,0,1,2,1,0x3000},
+ {2,16,0,0,3,1,0x3000},
+ {5,1,0,0,1,1,0x3000},
+ {1,5,0,0,1,1,0x3000},
+};
+static void setup(){
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*73+scenario*37+11);
+ put(self+0x18,addr(arena+shapes[scenario][6]));
+ put(self+0x1c,shapes[scenario][0]);
+ put(self+0x40,shapes[scenario][1]);
+ put(self+0x44,shapes[scenario][2]);
+ put(self+0x48,shapes[scenario][3]);
+ put(self+0x68,shapes[scenario][4]);
+ put(self+0x6c,shapes[scenario][5]);
+ self[0x4c]=0;
+}
+static void run(B* original){
+ ++cases;
+ setup();
+ R a=invoke(reinterpret_cast<Fn>(original));
+ std::memcpy(saved,arena,sizeof arena);
+ setup();
+ R b=invoke(porsche::sky_vertex_tail_0045f9e0);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+ require(a.cw==b.cw,"x87 control");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 raw");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_0045F9E0@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,original,sizeof original);
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x0b7f};
+ for(U m=0;m<2;++m){test_cw=modes[m];for(scenario=0;scenario<10;++scenario)run(page);}
+ __asm{fnclex
+ fldcw saved_cw}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}
