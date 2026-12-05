@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Second sky admission (2026-12-04)
+
+- [Run944](runs/944-sky-cluster-admission-2/README.md): Run941/942/943 admitted. **532 sources**, frontier unchanged at 36/37, no EXE.
+
 ### Parent bound and admitted (2026-12-04)
 
 - [Run945](runs/945-sky-parent-binding/README.md): canonical-name wrapper for `0045adf0`, 64 original/C++ comparisons, 3/3 controls, attempt005 authoritative.
