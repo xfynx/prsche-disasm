@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Accepted base destructor (2026-12-04)
+
+- [Run940](runs/940-sky-vertex-base-destructor/README.md) proves `0045f5f0` (59B, vtable `005b3f44` slot): 16 original/C++ comparisons, 4/4 controls, attempt003 authoritative; 20-instruction literal transcription with canonical `0059f050`. No registry/CMake/shared-build change.
+- Next concrete step: remaining vtable slots (`0045f470`, `0045f630`, `0045f870`, `0045f9e0`, and the unindexed `0045f790` gap between `0045f787` and `0045f870`) and the indirect dispatcher.
+
 ### Accepted vertex destructor and reachability finding (2026-12-04)
 
 - [Run939](runs/939-sky-column-child/README.md) proves the vertex deleting destructor `0045ebe0` (86B, second slot of vtable `005b3f28`): 16 original/C++ comparisons, 4/4 controls, attempt010 authoritative. Frees five owned pointers through canonical `0059f050`, resets vptr to base `005b3f1c`, conditionally frees self. No registry/CMake/shared-build change.
