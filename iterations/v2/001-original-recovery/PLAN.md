@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Leaf signatures admitted (2026-12-04)
+
+- [Run948](runs/948-sky-leaf-admission/README.md): Run947 admitted. **535 sources**; **4 names closed** (`00460c60`, `0045e640`, `00460d40`, `0045fae0`) and 1 newly exposed (`?sky_texture_vtable_005b3ef4@porsche@@3QBQBXB`); frontier 52/53 -> **49/50**, no EXE.
+- Next concrete step: align the `005b3ef4` vtable identity (const pointer array) and the remaining exposed providers.
+
 ### Original signatures for accepted leaves (2026-12-04)
 
 - [Run947](runs/947-sky-leaf-signatures/README.md) re-proves Run936's four leaves with the original mangled signatures decoded from Run946's linker diagnostics (`YIIPAX0@Z`, `YIXPAX0I@Z`, `YIPAXPAX00I@Z`, ...): 256 comparisons, 7 controls, attempt014 authoritative. Run936 stays frozen.
