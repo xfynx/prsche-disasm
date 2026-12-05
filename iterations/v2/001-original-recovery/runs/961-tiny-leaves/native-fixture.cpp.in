@@ -1,0 +1,186 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "tiny_leaves_961.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[65536],saved[65536];static B* const self=arena+8192;
+static U scenario,operation,cases;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(std::uintptr_t(const_cast<void*>(p)));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u operation=%u\n",x,cases,scenario,operation);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw;U before,after,b0,b1,p0,p1;B live0[10],live1[10];U eax,edx;};
+// Each operation is a self-contained wrapper with its own capture.
+static R r_clear(void*(__fastcall* f)(void*,void*),void* self_){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ void* v=f(self_,nullptr);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ mov r.eax,eax
+ mov r.edx,edx
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ r.eax=addr(v);return r;
+}
+static R r_lookup_a(U(__fastcall* f)(void*,void*,U),void* self_,U index){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ U v=f(self_,nullptr,index);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ r.eax=v;return r;
+}
+static R r_lookup_b(void(__fastcall* f)(void*,void*,U),void* self_,U index){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ f(self_,nullptr,index);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ return r;
+}
+static R r_tree(U(__fastcall* f)(void*,void*,void*),void* self_,void* other){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ U v=f(self_,nullptr,other);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ r.eax=v;return r;
+}
+static R r_array(U(__cdecl* f)(U,U),void* self_,U index){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ U v=f(addr(self_),index);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ r.eax=v;return r;
+}
+static R r_pop(void(__cdecl* f)(void*),void* context){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ f(context);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ return r;
+}
+using Fn0=void*(__fastcall*)(void*,void*);
+using Fn3=U(__fastcall*)(void*,void*,U);
+using Fn3v=void(__fastcall*)(void*,void*,U);
+using FnTree=U(__fastcall*)(void*,void*,void*);
+using FnC=void(__cdecl*)(void*);
+static void setup(){
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*113+scenario*53+operation*23+11);
+ for(U k=0;k<0x1800;k+=4)put(self+k,0x11111111u+k);
+ put(self+0x2d4,addr(arena+0x5000));put(self+0x2d8,addr(arena+0x5400));
+ put(self,addr(arena+0x6000));put(arena+0x6000+0x38,scenario+0x100);
+ put(arena+0x6000,addr(arena+0x6400));
+ put(arena+0x7000,addr(arena+0x7000+0x800));
+}
+static void compare(const R& a,const R& b){
+ require(a.eax==b.eax,"eax");
+ require(a.cw==b.cw,"x87 control");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 raw");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+}
+static void run(B* original){
+ ++cases;setup();
+ R a,b;
+ const U index=scenario%16;
+ switch(operation){
+  case 0: a=r_clear(reinterpret_cast<Fn0>(original),self); std::memcpy(saved,arena,sizeof arena); setup(); b=r_clear(porsche::tiny_clear_004408b0,self); break;
+  case 1: a=r_lookup_a(reinterpret_cast<Fn3>(original),self,index); std::memcpy(saved,arena,sizeof arena); setup(); b=r_lookup_a(porsche::tiny_lookup_a_00443660,self,index); break;
+  case 2: a=r_lookup_b(reinterpret_cast<Fn3v>(original),self,index); std::memcpy(saved,arena,sizeof arena); setup(); b=r_lookup_b(porsche::tiny_lookup_b_00443690,self,index); break;
+  case 3: a=r_tree(reinterpret_cast<FnTree>(original),self,arena+0x6800); std::memcpy(saved,arena,sizeof arena); setup(); b=r_tree(porsche::tiny_tree_add_004e2b20,self,arena+0x6800); break;
+  case 4: a=r_array(reinterpret_cast<U(__cdecl*)(U,U)>(original),self,index); std::memcpy(saved,arena,sizeof arena); setup(); b=r_array(porsche::tiny_slot_array_005240d0,self,index); break;
+  default: a=r_pop(reinterpret_cast<FnC>(original),arena+0x7000); std::memcpy(saved,arena,sizeof arena); setup(); b=r_pop(porsche::tiny_stack_pop_005a4b5d,arena+0x7000); break;
+ }
+ compare(a,b);
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B c0[]={@BODY_004408B0@},c1[]={@BODY_00443660@},c2[]={@BODY_00443690@},
+                c3[]={@BODY_004E2B20@},c4[]={@BODY_005240D0@},c5[]={@BODY_005A4B5D@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,c0,sizeof c0);std::memcpy(page+0x100,c1,sizeof c1);std::memcpy(page+0x200,c2,sizeof c2);
+ std::memcpy(page+0x300,c3,sizeof c3);std::memcpy(page+0x400,c4,sizeof c4);std::memcpy(page+0x500,c5,sizeof c5);
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x0b7f};
+ for(U m=0;m<2;++m){test_cw=modes[m];for(operation=0;operation<6;++operation)for(scenario=0;scenario<8;++scenario)run(page+operation*0x100);}
+ __asm{fnclex
+ fldcw saved_cw}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}

@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted tiny leaves batch (2026-12-04)
+
+- [Run961](runs/961-tiny-leaves/README.md) proves six 16-byte call-free, data-free leaves (`004408b0`, `00443660`, `00443690`, `004e2b20`, `005240d0`, `005a4b5d`): 192 original/C++ comparisons at `/Od` and `/O2`, 6/6 controls, attempt011 authoritative. Registry has no owner; no new storage.
+- The same scan lists 440 small unowned call-free leaves, so this batch is a repeatable pattern.
+- Next concrete step: continue this batch pattern with the remaining small leaves.
+
 ### Accepted startup simulation boundary (2026-12-04)
 
 - [Run959](runs/959-sky-sim-boundary/README.md) proves `00414f80` (101B) as a literal 24-instruction transcription with 14 bound calls: 32 original/C++ comparisons at `/Od` and `/O2`, 5/5 controls, attempt011 authoritative. Whole-arena, ordered call log (with stack arguments), x87 raw/status/control and stack balance agree. Registry has no owner; no new storage.
