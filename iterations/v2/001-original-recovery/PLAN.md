@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Texture vtable slots (2026-12-04)
+
+- [Run952](runs/952-sky-texture-vtable-slots/README.md) proves `0045e660` (32B, deleting destructor shared by `005b3ee8`/`005b3ef4`) and `005258a0` (3B `RET 4` no-op): 32 comparisons, 4/4 controls, attempt006 authoritative. No registry/CMake/shared-build change.
+- Next concrete step: the remaining `005b3ef4` consumers and a real table definition once every slot body is owned.
+
 ### Noise vtable slot 1 (2026-12-04)
 
 - [Run951](runs/951-sky-noise-update/README.md) proves `0045e7e0` (214B, **missing from the index**, raw-CFG supplement, vtable `005b3f08` slot 1): 32 comparisons, 4/4 controls, attempt022 authoritative. Both noise vtable slots are now proved (slot 0 = Run950).

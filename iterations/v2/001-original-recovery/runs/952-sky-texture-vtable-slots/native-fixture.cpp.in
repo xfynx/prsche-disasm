@@ -1,0 +1,59 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_texture_vtable_slots_952.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[32768],saved[32768];static B* const self=arena+8192;
+static U scenario,operation,cases,log_count;
+static U log_words[64],saved_log[64],saved_count;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u operation=%u\n",x,cases,scenario,operation);std::fflush(stdout);ExitProcess(10);}}
+static void event(U tag,U a=0){require(log_count+2<=64,"log");log_words[log_count++]=tag;log_words[log_count++]=a;}
+static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-(addr(p)+off+5));}
+namespace porsche{
+void __cdecl startup_network_free_0059f050(void* block){event(0x59f050,addr(block));}
+}
+#define CAPTURE0 __asm{ mov regs_before[0],esp } __asm{ mov regs_before[4],esi }
+#define CAPTURE1 __asm{ mov regs_after[0],esp } __asm{ mov regs_after[4],esi } \
+ require(regs_before[4]==regs_after[4],"preserved esi");
+static U regs_before[2],regs_after[2];
+using FnD=void*(__fastcall*)(void*,void*,U);
+using FnN=void(__fastcall*)(void*,void*,U);
+static void* callD(FnD f,U a){CAPTURE0 void* r=f(self,nullptr,a);CAPTURE1 return r;}
+static void callN(FnN f,U a){CAPTURE0 f(self,nullptr,a);CAPTURE1}
+static void setup(){
+ log_count=0;std::memset(log_words,0,sizeof log_words);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*97+scenario*43+operation*19+5);
+ put(self,scenario%2?0x5b3ef4u:0x5b3ee8u);put(self+4,0x12345678u);put(self+8,0x9abcdef0u);
+}
+static const U flags[8]={0,1,2,3,0xffffffff,0x80000000,0xfffffffe,0x01000001};
+static void run(B* original){
+ ++cases;setup();
+ if(operation==0){
+  void* o=callD(reinterpret_cast<FnD>(original),flags[scenario]);
+  std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_log,log_words,sizeof log_words);saved_count=log_count;
+  setup();
+  void* c=callD(porsche::sky_texture_dtor_0045e660,flags[scenario]);
+  require(o==c&&o==self,"returned self");
+ }else{
+  callN(reinterpret_cast<FnN>(original),flags[scenario]);
+  std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_log,log_words,sizeof log_words);saved_count=log_count;
+  setup();
+  callN(porsche::sky_texture_noop_005258a0,flags[scenario]);
+ }
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+ require(saved_count==log_count&&!std::memcmp(saved_log,log_words,sizeof log_words),"ordered frees");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B dtor[]={@BODY_0045E660@},noop[]={@BODY_005258A0@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,dtor,sizeof dtor);std::memcpy(page+0x100,noop,sizeof noop);
+ call(page,0x45e660,0x12,0x59f050,addr(porsche::startup_network_free_0059f050));
+ for(operation=0;operation<2;++operation)for(scenario=0;scenario<8;++scenario)run(operation?page+0x100:page);
+ std::printf("PASS cases=%u\n",cases);return 0;
+}
