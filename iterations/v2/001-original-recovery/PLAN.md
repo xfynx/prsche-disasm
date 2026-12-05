@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted small sky leaves (2026-12-04)
+
+- [Run936](runs/936-sky-small-leaves/README.md) proves four bodies / 118B (`0045fae0`, `00460c60`, `00460d40`, `0045e640`): 256 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 8/8 controls, attempt020 authoritative. Whole-arena, ordered child log and returned values agree; registry has no owner and no new storage.
+- Bound providers: Run786 `00460b50` and Run537 `00556690` as controlled canonical endpoints; existing `005b3ef4` vtable identity.
+- Next concrete step: remaining sky leaves/virtuals, then a shared-build admission batch.
+
 ### Accepted sky constructor parent (2026-12-04)
 
 - [Run935](runs/935-sky-constructor-parent/README.md) proves the sky object constructor `0045adf0` (1140B) as a literal 382-instruction transcription with 29 branch targets and 50 bound calls: 64 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 6/6 controls, attempt025 authoritative. Whole 64 KiB arena, ordered endpoint log, x87 raw/status/control and nonvolatile registers agree. Sole caller `0045d961`, `RET 16`; registry has no owner and no new storage.
