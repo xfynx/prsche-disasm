@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Accepted vertex slots (2026-12-04)
+
+- [Run943](runs/943-sky-vertex-slots/README.md) proves `0045f470` (383B) and `0045f870` (356B): 64 original/C++ comparisons at `/Od` and `/O2`, 4 material controls, attempt021 authoritative. Registry has no owner; 4 new readonly bytes at `005b3f4c`. Run913 trig, Run931/Run221 scalars and Run942 tail are bound.
+- Next concrete step: remaining sky vtable slots and the indirect dispatcher; then a second shared-build admission of the extended cluster.
+
 ### Accepted vertex tail (2026-12-04)
 
 - [Run942](runs/942-sky-vertex-tail/README.md) proves the 246B index mesh builder `0045f9e0` (103 instructions, 6 branch targets): 40 original/C++ comparisons, 8 controls, attempt009 authoritative. No calls, no absolute data, no new storage; registry has no owner.
