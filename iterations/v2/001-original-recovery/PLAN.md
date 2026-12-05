@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Accepted startup simulation boundary (2026-12-04)
+
+- [Run959](runs/959-sky-sim-boundary/README.md) proves `00414f80` (101B) as a literal 24-instruction transcription with 14 bound calls: 32 original/C++ comparisons at `/Od` and `/O2`, 5/5 controls, attempt011 authoritative. Whole-arena, ordered call log (with stack arguments), x87 raw/status/control and stack balance agree. Registry has no owner; no new storage.
+- Next concrete step: the rest of the startup-path `application_sim_boundary` group (`004690f0` 200B, `004a8a80` 247B, `004af5c0` 410B).
+
 ### Partial: effect B constructor (2026-12-04)
 
 - [Run957](runs/957-sky-effect-b-ctor/README.md) is **PARTIAL**, not accepted: `0045b5a0` (1,594B) is a complete one-to-one transcription (502/502 instructions, 44 branch targets, instruction audit PASS) but has **no native differential proof** after 53 preserved attempts, so it is not admitted to the shared build.

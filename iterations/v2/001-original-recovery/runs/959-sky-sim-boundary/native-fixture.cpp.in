@@ -1,0 +1,98 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_sim_boundary_959.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[32768],saved[32768];static B* const self=arena+8192;
+static U scenario,cases,log_count;
+static U log_words[128],saved_log[128],saved_count;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void event(U tag,U a=0){require(log_count+2<=128,"log");log_words[log_count++]=tag;log_words[log_count++]=a;}
+static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-(addr(p)+off+5));}
+static void dataw(B* p,U off,U expected,U target){require(read32(p+off)==expected,"data relocation identity");put(p+off,target);}
+namespace porsche{
+// Logged endpoints. Each records its identity and one argument word; a few
+// mutate fixture state so the caller's reads are observable in the arena.
+void __cdecl child_00415e70(void){event(0x415e70);}
+void __cdecl child_00414cb0(U first,U second,U third){event(0x414cb0,first);event(0x414cb1,second);event(0x414cb2,third);}
+void __cdecl child_00406b40(void){event(0x406b40);}
+void __cdecl child_00412190(void){event(0x412190);}
+void __cdecl child_004066d0(void){event(0x4066d0);}
+void __cdecl child_00411470(void){event(0x411470);}
+void __cdecl child_00516950(void){event(0x516950);}
+void __cdecl child_00443b50(void){event(0x443b50);}
+void __cdecl child_00406af0(void){event(0x406af0);}
+void __cdecl child_004030d0(void){event(0x4030d0);}
+void __cdecl child_00414c20(U first){event(0x414c20,first);}
+}
+struct R{unsigned short cw,sw;U before,after;B live0[10],live1[10];};
+static R invoke(void(*f)()){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp}
+ f();
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ return r;
+}
+static void setup(){
+ log_count=0;std::memset(log_words,0,sizeof log_words);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*103+scenario*41+7);
+ porsche::data_0606acc=0x1000+scenario;
+ porsche::data_0606ad0=0x2000+scenario;
+}
+static void run(B* original){
+ ++cases;setup();
+ R a=invoke(reinterpret_cast<void(*)()>(original));
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_log,log_words,sizeof log_words);saved_count=log_count;
+ setup();
+ R b=invoke(porsche::sky_sim_boundary_00414f80);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+ require(saved_count==log_count&&!std::memcmp(saved_log,log_words,sizeof log_words),"ordered calls");
+ require(a.cw==b.cw,"x87 control");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 raw");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_00414F80@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,original,sizeof original);
+ call(page,0x414f80,0x00,0x00415e70,addr(porsche::child_00415e70));
+ call(page,0x414f80,0x12,0x00414cb0,addr(porsche::child_00414cb0));
+ call(page,0x414f80,0x17,0x00406b40,addr(porsche::child_00406b40));
+ call(page,0x414f80,0x1c,0x00412190,addr(porsche::child_00412190));
+ call(page,0x414f80,0x21,0x004066d0,addr(porsche::child_004066d0));
+ call(page,0x414f80,0x26,0x00411470,addr(porsche::child_00411470));
+ call(page,0x414f80,0x2b,0x00516950,addr(porsche::child_00516950));
+ call(page,0x414f80,0x30,0x00443b50,addr(porsche::child_00443b50));
+ call(page,0x414f80,0x35,0x00406af0,addr(porsche::child_00406af0));
+ call(page,0x414f80,0x3a,0x004030d0,addr(porsche::child_004030d0));
+ call(page,0x414f80,0x3f,0x00516950,addr(porsche::child_00516950));
+ call(page,0x414f80,0x44,0x00516950,addr(porsche::child_00516950));
+ call(page,0x414f80,0x50,0x00414c20,addr(porsche::child_00414c20));
+ call(page,0x414f80,0x5c,0x00414c20,addr(porsche::child_00414c20));
+ dataw(page,0x06,0x606acc,addr(&porsche::data_0606acc));
+ dataw(page,0x4b,0x606ad0,addr(&porsche::data_0606ad0));
+ dataw(page,0x57,0x606acc,addr(&porsche::data_0606acc));
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x0b7f};
+ for(U m=0;m<2;++m){test_cw=modes[m];for(scenario=0;scenario<8;++scenario)run(page);}
+ __asm{fnclex
+ fldcw saved_cw}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}
