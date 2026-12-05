@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Original signatures for accepted leaves (2026-12-04)
+
+- [Run947](runs/947-sky-leaf-signatures/README.md) re-proves Run936's four leaves with the original mangled signatures decoded from Run946's linker diagnostics (`YIIPAX0@Z`, `YIXPAX0I@Z`, `YIPAXPAX00I@Z`, ...): 256 comparisons, 7 controls, attempt014 authoritative. Run936 stays frozen.
+- Next concrete step: apply the same signature alignment to the remaining 13 exposed providers, then re-admit and expect those names to close.
+
 ### Second sky admission (2026-12-04)
 
 - [Run944](runs/944-sky-cluster-admission-2/README.md): Run941/942/943 admitted. **532 sources**, frontier unchanged at 36/37, no EXE.
