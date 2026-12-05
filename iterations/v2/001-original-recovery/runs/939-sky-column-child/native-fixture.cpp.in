@@ -1,0 +1,67 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_vertex_destructor_939.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[32768],saved[32768];static B* const self=arena+8192;
+static U scenario,cases,log_count;
+static U log_words[128],saved_log[128],saved_count;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void event(U tag,U a=0){require(log_count+2<=128,"log");log_words[log_count++]=tag;log_words[log_count++]=a;}
+static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-(addr(p)+off+5));}
+static void dataw(B* p,U off,U expected,U target){require(read32(p+off)==expected,"data relocation identity");put(p+off,target);}
+namespace porsche{
+const void* const sky_vertex_vtable_005b3f28[2]={};
+const void* const sky_vertex_base_vtable_005b3f1c[5]={};
+void __cdecl startup_network_free_0059f050(void* block){event(0x59f050,addr(block));}
+}
+using Fn=void*(__fastcall*)(void*,void*,U);
+static void setup(){
+ log_count=0;std::memset(log_words,0,sizeof log_words);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*67+scenario*29+5);
+ put(self,0x5b3f28);
+ put(self+0x04,addr(arena+0x1000));
+ put(self+0x18,addr(arena+0x1100));
+ put(self+0x5c,addr(arena+0x1200));
+ put(self+0x64,addr(arena+0x1300));
+ put(self+0x6c,addr(arena+0x1400));
+ put(self+0x7c,0x12345678u);
+ put(self+0x18,scenario==0?0:addr(arena+0x1100));
+ put(self+0x5c,scenario==1?0:addr(arena+0x1200));
+ put(self+0x64,scenario==2?0:addr(arena+0x1300));
+ put(self+0x6c,scenario==3?0:addr(arena+0x1400));
+ put(self+0x04,scenario==4?0:addr(arena+0x1000));
+}
+static const U flags[8]={0,1,2,3,0xffffffff,0x80000000,0xfffffffe,0x01000001};
+static void run(B* original){
+ ++cases;
+ setup();
+ void* o=reinterpret_cast<Fn>(original)(self,nullptr,flags[scenario]);
+ std::memcpy(saved,arena,sizeof arena);
+ std::memcpy(saved_log,log_words,sizeof log_words);
+ saved_count=log_count;
+ setup();
+ void* c=porsche::sky_vertex_dtor_0045ebe0(self,nullptr,flags[scenario]);
+ require(o==c&&o==self,"returned self");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+ require(saved_count==log_count&&!std::memcmp(saved_log,log_words,sizeof log_words),"ordered frees");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_0045EBE0@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,original,sizeof original);
+ call(page,0x45ebe0,0x0d,0x59f050,addr(porsche::startup_network_free_0059f050));
+ call(page,0x45ebe0,0x16,0x59f050,addr(porsche::startup_network_free_0059f050));
+ call(page,0x45ebe0,0x1f,0x59f050,addr(porsche::startup_network_free_0059f050));
+ call(page,0x45ebe0,0x28,0x59f050,addr(porsche::startup_network_free_0059f050));
+ call(page,0x45ebe0,0x31,0x59f050,addr(porsche::startup_network_free_0059f050));
+ call(page,0x45ebe0,0x48,0x59f050,addr(porsche::startup_network_free_0059f050));
+ for(scenario=0;scenario<8;++scenario)run(page);
+ std::printf("PASS cases=%u\n",cases);return 0;
+}

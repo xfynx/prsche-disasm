@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted vertex destructor and reachability finding (2026-12-04)
+
+- [Run939](runs/939-sky-column-child/README.md) proves the vertex deleting destructor `0045ebe0` (86B, second slot of vtable `005b3f28`): 16 original/C++ comparisons, 4/4 controls, attempt010 authoritative. Frees five owned pointers through canonical `0059f050`, resets vptr to base `005b3f1c`, conditionally frees self. No registry/CMake/shared-build change.
+- Reachability: the vtable `005b3f28` (stored by Run924's constructor) holds `0045f0a0` (Run934) as slot 0 and `0045ebe0` here, so both are virtual methods of the vertex object. Actual indirect call sites remain open.
+- Upward chain (Ghidra ownership): `0045adf0` <- `0045d800` <- `0045dbd0` <- `0045dd00` <- `004690a0` <- `00414eb0` <- `004b6a50` (app_main) <- `004b6710` <- `005a2d1a` (startup), so the sky constructor is startup-reachable.
+
 ### Accepted constructor recomposition (2026-12-04)
 
 - [Run937](runs/937-sky-constructor-composed/README.md) recomposes `0045adf0` with four real Run936 children: 64 original/C++ comparisons at `/Od` and `/O2` over four x87 modes, 4/4 controls, attempt009 authoritative. Corrects Run935's two endpoint inaccuracies (`00460d40` returns a used int; `00460c60` forwards a text pointer). Remaining 15 callees stay endpoints; no registry/CMake/shared-build change.
