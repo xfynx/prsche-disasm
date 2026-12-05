@@ -1,0 +1,102 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_noise_update_951.hpp"
+#include "sky_noise_source_923.hpp"
+#include "render_surface_init_511.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[32768],saved[32768];static B* const self=arena+8192;
+static U scenario,cases,log_count;
+namespace porsche{const float sky_noise_coordinates_005b25f0=0.3f;const float sky_noise_amplitude_005b3f00=0.8f;const float sky_noise_bias_005b3efc=127.5f;const float render_surface_half_005b23f0=0.5f;}
+float _DAT_005b24a8=1.0f;
+static U log_words[64],saved_log[64],saved_count;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void event(U tag,U a=0){require(log_count+2<=64,"log");log_words[log_count++]=tag;log_words[log_count++]=a;}
+static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-(addr(p)+off+5));}
+static void dataw(B* p,U off,U expected,U target){require(read32(p+off)==expected,"data relocation identity");put(p+off,target);}
+namespace porsche{
+// Controlled endpoints for the canonical noise kernel and conversion.
+void __cdecl sky_noise_live_0044f2f0(float a,float b,float c){
+ U bits[3];std::memcpy(&bits[0],&a,4);std::memcpy(&bits[1],&b,4);std::memcpy(&bits[2],&c,4);
+ event(0x44f2f0,bits[0]^bits[1]^bits[2]);
+ __asm fld dword ptr a
+ __asm fadd dword ptr b
+ __asm fmul dword ptr c
+}
+std::int64_t __cdecl audio_stream_ftol_005a0f98(){
+ std::int64_t result;
+ __asm fistp qword ptr result
+ return result;
+}
+}
+struct R{unsigned short cw,sw;U before,after,s0,s1;B live0[10],live1[10];};
+using Fn=void(__fastcall*)(void*,void*,U);
+static R invoke(Fn f,U parameter){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.s0,esi}
+ f(self,reinterpret_cast<void*>(0x13572468u),parameter);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.s1,esi
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.s0==r.s1,"preserved esi");
+ return r;
+}
+static void setup(){
+ log_count=0;std::memset(log_words,0,sizeof log_words);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*89+scenario*17+7);
+ put(self+4,scenario%4);
+ put(self+8,addr(arena+0x2800));
+ put(self+0xc,scenario==4?0u:0x3f000000u+scenario*0x00100001u);
+ for(U k=0;k<13;++k)put(self+0x138+k*4,0x3f000000u+k*0x01111111u);
+ put(self+0x16c,scenario%13);
+ put(self+0x130,scenario*3);put(self+0x134,0);
+}
+static void run(B* original){
+ ++cases;setup();
+ R a=invoke(reinterpret_cast<Fn>(original),scenario+1);
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_log,log_words,sizeof log_words);saved_count=log_count;
+ setup();
+ R b=invoke(porsche::sky_noise_update_0045e7e0,scenario+1);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+ require(saved_count==log_count&&!std::memcmp(saved_log,log_words,sizeof log_words),"ordered calls");
+ require(a.cw==b.cw,"x87 control");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 raw");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_0045E7E0@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,original,sizeof original);
+ call(page,0x45e7e0,0x6f,0x44f2f0,addr(porsche::sky_noise_live_0044f2f0));
+ call(page,0x45e7e0,0x89,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ dataw(page,0x00c,0x5b3f10,addr(&porsche::sky_noise_limit_005b3f10));
+ dataw(page,0x046,0x5b25f0,addr(&porsche::sky_noise_coordinates_005b25f0));
+ dataw(page,0x068,0x5b25f0,addr(&porsche::sky_noise_coordinates_005b25f0));
+ dataw(page,0x076,0x5b3f00,addr(&porsche::sky_noise_amplitude_005b3f00));
+ dataw(page,0x07f,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x085,0x5b3efc,addr(&porsche::sky_noise_bias_005b3efc));
+ dataw(page,0x09d,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x0b8,0x5b24a8,addr(&_DAT_005b24a8));
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x0b7f};
+ for(U m=0;m<2;++m){test_cw=modes[m];for(scenario=0;scenario<8;++scenario)run(page);}
+ __asm{fnclex
+ fldcw saved_cw}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}
