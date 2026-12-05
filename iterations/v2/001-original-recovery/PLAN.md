@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Noise source admitted (2026-12-04)
+
+- [Run949](runs/949-sky-noise-source-admission/README.md): Run923 constructor admitted through an exact ABI-preserving kernel binding, and the unowned Run917 scalar `005b2600` defined in the same TU. **537 sources**; **2 names closed** (`0045e680`, `005b2600`) and `?sky_noise_vtable_005b3f08@porsche@@3QBQBXB` newly exposed; frontier **49/51**, no EXE.
+- Next concrete step: the `005b3f08`/`005b3ef4` vtable identities need their slot bodies (`0045e7a0`/`0045e7e0`, `0045e660`/`005258a0`) proved before real host-pointer tables can exist.
+
 ### Leaf signatures admitted (2026-12-04)
 
 - [Run948](runs/948-sky-leaf-admission/README.md): Run947 admitted. **535 sources**; **4 names closed** (`00460c60`, `0045e640`, `00460d40`, `0045fae0`) and 1 newly exposed (`?sky_texture_vtable_005b3ef4@porsche@@3QBQBXB`); frontier 52/53 -> **49/50**, no EXE.
