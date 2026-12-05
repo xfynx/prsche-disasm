@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Noise vtable slot 0 (2026-12-04)
+
+- [Run950](runs/950-sky-noise-deleting-dtor/README.md) proves `0045e7a0` (50B, vtable `005b3f08` slot 0): 16 comparisons, 3/3 controls, attempt005 authoritative; literal 17-instruction transcription with canonical `0059f050`. No registry/CMake/shared-build change.
+- Next concrete step: slot 1 `0045e7e0` (unindexed; needs a raw-CFG supplement) and the `005b3ef4` slots.
+
 ### Noise source admitted (2026-12-04)
 
 - [Run949](runs/949-sky-noise-source-admission/README.md): Run923 constructor admitted through an exact ABI-preserving kernel binding, and the unowned Run917 scalar `005b2600` defined in the same TU. **537 sources**; **2 names closed** (`0045e680`, `005b2600`) and `?sky_noise_vtable_005b3f08@porsche@@3QBQBXB` newly exposed; frontier **49/51**, no EXE.
