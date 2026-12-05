@@ -4,6 +4,13 @@
 
 ## Next dependencies
 
+### Texture table typed, proved and owned (2026-12-04)
+
+- [Run954](runs/954-sky-texture-table-type/README.md) re-proves the leaf TU with the correct two-entry type for `005b3ef4` (256 comparisons, 7 controls).
+- [Run955](runs/955-texture-table-admission/README.md): corrected TU replaces the frozen `[6]` consumer one-for-one; frontier unchanged 48/50, no EXE.
+- [Run956](runs/956-sky-texture-vtable-owner/README.md): the const object needed an `extern` declaration for external linkage (Run953's definition was silently discarded); now **closed**, **542 sources**, frontier 47/49, no EXE.
+- Next concrete step: the large sky constructors `0045b5a0` (1,594B) and `0045bf80` (1,778B).
+
 ### Noise vtable defined (2026-12-04)
 
 - [Run953](runs/953-sky-vtable-definitions/README.md): noise vtable `005b3f08` defined from its two proved slots and **closed**; Runs950-952 admitted. **541 sources**, frontier 49/50 -> **48/50**, no new name, no EXE.
