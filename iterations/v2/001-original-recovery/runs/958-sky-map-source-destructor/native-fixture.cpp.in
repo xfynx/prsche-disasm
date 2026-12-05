@@ -1,0 +1,81 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_map_source_destructor_958.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[32768],saved[32768];static B* const self=arena+8192;
+static U scenario,cases,log_count;
+static U log_words[256],saved_log[256],saved_count;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void event(U tag,U a=0){require(log_count+2<=256,"log");log_words[log_count++]=tag;log_words[log_count++]=a;}
+static LONG WINAPI fault_handler(EXCEPTION_POINTERS* info){const CONTEXT* c=info->ContextRecord;const U at=addr(info->ExceptionRecord->ExceptionAddress);std::printf("fault %08x eax %08x esi %08x edi %08x v0 %08x v1 %08x\n",at,c->Eax,c->Esi,c->Edi,reinterpret_cast<U*>(fake_vtable)[0],reinterpret_cast<U*>(fake_vtable)[1]);std::fflush(stdout);ExitProcess(3);return 0;}
+static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-(addr(p)+off+5));}
+namespace porsche{
+// Controlled endpoints. The virtual endpoint has ECX=object, one stack word and
+// callee cleanup, matching the original indirect call.
+void __fastcall virtual_endpoint(void* s,void*,U flag){event(0x900000,addr(s));event(0x900001,flag);}
+std::uint32_t __cdecl application_release_0059f050(void* address){event(0x59f050,addr(address));return 0;}
+void __fastcall scene_child_00468960(void* s,void*){event(0x468960,addr(s));}
+void __fastcall sky_release_a_00460eb0(void* s,void*){event(0x460eb0,addr(s));}
+void __fastcall sky_release_b_0045df20(void* s,void*){event(0x45df20,addr(s));}
+}
+static U fake_vtable[2];
+static void setup(){
+ log_count=0;std::memset(log_words,0,sizeof log_words);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*101+scenario*37+9);
+ put(reinterpret_cast<B*>(fake_vtable),addr(porsche::virtual_endpoint));put(reinterpret_cast<B*>(fake_vtable)+4,addr(porsche::virtual_endpoint));
+ put(self,0x5b3eb8);
+ put(self+0x68,20);
+ for(U k=0;k<15;++k){
+  B* slot=self+0x2c+k*4;
+  if((k+scenario)%3==0){put(slot,0);continue;}
+  B* child=arena+0x2000+k*0x20;
+  put(child,addr(fake_vtable));
+  put(slot,addr(child));
+ }
+ for(U k=0;k<3;++k){
+  B* slot=self+0x88+k*4;
+  if((k+scenario)%2==0){put(slot,0);continue;}
+  put(slot,addr(arena+0x3000+k*0x20));
+ }
+ put(self+0xf8,scenario&1?0:addr(arena+0x4000));
+ put(self+0x74,scenario&2?0:addr(arena+0x4100));
+ put(self+0x6c,scenario&4?0:addr(arena+0x4200));
+ put(self+0x70,scenario&1?addr(arena+0x4300):0);
+ for(U k=0;k<4;++k){
+  B* slot=self+0x78+k*4;
+  if((k*7+scenario)%3==0){put(slot,0);continue;}
+  B* child=arena+0x5000+k*0x20;
+  put(child,addr(fake_vtable));
+  put(slot,addr(child));
+ }
+}
+static void run(B* original){
+ ++cases;std::printf("case %u scenario %u\n",cases,scenario);std::fflush(stdout);setup();
+ reinterpret_cast<void(__fastcall*)(void*,void*)>(original)(self,nullptr);
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_log,log_words,sizeof log_words);saved_count=log_count;
+ setup();
+ porsche::sky_map_source_dtor_0045c6a0(self,nullptr);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+ require(saved_count==log_count&&!std::memcmp(saved_log,log_words,sizeof log_words),"ordered calls");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_0045C6A0@};
+ AddVectoredExceptionHandler(1,fault_handler);
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,original,sizeof original);
+ call(page,0x45c6a0,0x28,0x59f050,addr(porsche::application_release_0059f050));
+ call(page,0x45c6a0,0x56,0x468960,addr(porsche::scene_child_00468960));
+ call(page,0x45c6a0,0x82,0x460eb0,addr(porsche::sky_release_a_00460eb0));
+ call(page,0x45c6a0,0x99,0x460eb0,addr(porsche::sky_release_a_00460eb0));
+ call(page,0x45c6a0,0xb0,0x45df20,addr(porsche::sky_release_b_0045df20));
+ std::printf("ve=%08x v0=%08x v1=%08x exe=%08x\n",addr(porsche::virtual_endpoint),reinterpret_cast<U*>(fake_vtable)[0],reinterpret_cast<U*>(fake_vtable)[1],addr(GetModuleHandleA(0)));std::fflush(stdout);
+ for(scenario=0;scenario<8;++scenario)run(page);
+ std::printf("PASS cases=%u\n",cases);return 0;
+}
