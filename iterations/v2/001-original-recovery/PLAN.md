@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted tiny leaves batch 4 (2026-12-04)
+
+- [Run964](runs/964-tiny-leaves-4/README.md) proves eight 17-byte leaves (two flag tests, a tree add, five vector-count helpers over distinct fields): 256 original/C++ comparisons at `/Od` and `/O2`, 8/8 controls, attempt020 authoritative. No calls, no absolute data, no new storage.
+
 ### Accepted tiny leaves batch 3 (2026-12-04)
 
 - [Run963](runs/963-tiny-leaves-3/README.md) proves six 17-byte leaves (`00438190`, `004381f0`, `00438210`, `004c7b70`, `004c7c90`, `004c7d50`): 192 original/C++ comparisons at `/Od` and `/O2`, 8/8 controls, attempt001 authoritative (first attempt). No calls, no absolute data, no new storage.
