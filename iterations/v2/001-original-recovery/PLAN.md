@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Accepted vertex grid slot with index supplement (2026-12-04)
+
+- [Run941](runs/941-sky-vertex-grid-slot/README.md) proves `0045f790` (224B, **missing from the automatic index**, raw-CFG supplement) and `0045f630` (344B): 44 original/C++ comparisons at `/Od` and `/O2`, 8 material controls, attempt045 authoritative. Registry has no owner; no new storage (Run382/Run221/Run468 scalars reused).
+- Bounded: apply domain limited to three scenarios because a fourth reaches original code requiring live caller state; tail `0045f9e0` (246B) is a controlled endpoint.
+- Next concrete step: `0045f9e0`, then vtable slots `0045f470`/`0045f870`.
+
 ### Accepted base destructor (2026-12-04)
 
 - [Run940](runs/940-sky-vertex-base-destructor/README.md) proves `0045f5f0` (59B, vtable `005b3f44` slot): 16 original/C++ comparisons, 4/4 controls, attempt003 authoritative; 20-instruction literal transcription with canonical `0059f050`. No registry/CMake/shared-build change.
