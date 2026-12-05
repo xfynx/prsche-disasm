@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Noise vtable defined (2026-12-04)
+
+- [Run953](runs/953-sky-vtable-definitions/README.md): noise vtable `005b3f08` defined from its two proved slots and **closed**; Runs950-952 admitted. **541 sources**, frontier 49/50 -> **48/50**, no new name, no EXE.
+- Found: `005b3ef4` remains open because its frozen consumer declares `[6]` while the original table is two pointer slots followed by separately owned data; a corrected consumer TU is needed. Also found that earlier destructor packets used a convenience name for the canonical release `application_release_0059f050`; a faithful binding is now provided.
+- Next concrete step: corrected `005b3ef4` consumer with the real table type, then the remaining large sky constructors `0045b5a0`/`0045bf80`.
+
 ### Texture vtable slots (2026-12-04)
 
 - [Run952](runs/952-sky-texture-vtable-slots/README.md) proves `0045e660` (32B, deleting destructor shared by `005b3ee8`/`005b3ef4`) and `005258a0` (3B `RET 4` no-op): 32 comparisons, 4/4 controls, attempt006 authoritative. No registry/CMake/shared-build change.
