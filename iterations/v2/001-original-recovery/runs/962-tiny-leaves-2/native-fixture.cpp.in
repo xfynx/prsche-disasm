@@ -1,0 +1,214 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "tiny_leaves_2_962.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[65536],saved[65536];static B* const self=arena+8192;
+static U scenario,operation,cases;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(std::uintptr_t(const_cast<void*>(p)));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u operation=%u\n",x,cases,scenario,operation);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw;U before,after,b0,b1,p0,p1,result;B live0[10],live1[10];};
+using Fn1=U(__cdecl*)(void*);
+using Fn2=void(__fastcall*)(void*,void*,U);
+using Fn4=void(__fastcall*)(void*,void*,U,U);
+using FnSelf=void*(__fastcall*)(void*,void*);
+static R run_pop(Fn1 f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ r.result=f(arena+0x7000);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.p0==r.p1,"preserved ebx/ebp");
+ return r;
+}
+static R run_branch(Fn1 f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ r.result=f(arena+0x6800);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.p0==r.p1,"preserved ebx/ebp");
+ return r;
+}
+static R run_pair_a(Fn2 f,U v){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ f(self,nullptr,v);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.p0==r.p1,"preserved ebx/ebp");
+ return r;
+}
+static R run_pair_b(Fn4 f,U a,U b){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ f(self,nullptr,a,b);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.p0==r.p1,"preserved ebx/ebp");
+ return r;
+}
+static R run_pair_c(Fn4 f,U a,U b){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ f(self,nullptr,a,b);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.p0==r.p1,"preserved ebx/ebp");
+ return r;
+}
+static R run_vptr(FnSelf f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ r.result=addr(f(self,nullptr));
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.p0==r.p1,"preserved ebx/ebp");
+ return r;
+}
+static R run_float(Fn2 f,U index){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.p0,ebp}
+ f(self,nullptr,index);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.p0==r.p1,"preserved ebx/ebp");
+ return r;
+}
+static void setup(){
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*127+scenario*59+operation*29+13);
+ for(U k=0;k<0x1800;k+=4)put(self+k,0x11111111u+k);
+ put(arena+0x7000,addr(arena+0x7400));put(arena+0x7400,scenario+0x100);put(arena+0x7004,0x22222222u);put(arena+0x7008,addr(arena+0x7408));put(arena+0x7408,0x55555555u);
+ put(arena+0x6800,0x33333333u);put(arena+0x6808,scenario%2?7u:3u);put(arena+0x6818,0x44444444u+scenario);
+}
+static void compare(const R& a,const R& b){
+ require(a.result==b.result,"result");
+ require(a.cw==b.cw,"x87 control");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 raw");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+}
+static void case_one(B* original){
+ ++cases;setup();
+ R a,b;const U index=scenario%8;const U v=scenario*7+3;
+ switch(operation){
+  case 0: a=run_pop(reinterpret_cast<Fn1>(original)); std::memcpy(saved,arena,sizeof arena); setup(); b=run_pop(porsche::tiny_pop_004a55d0); break;
+  case 1: a=run_branch(reinterpret_cast<Fn1>(original)); std::memcpy(saved,arena,sizeof arena); setup(); b=run_branch(porsche::tiny_branch_0040ac80); break;
+  case 2: a=run_pair_a(reinterpret_cast<Fn2>(original),v); std::memcpy(saved,arena,sizeof arena); setup(); b=run_pair_a(porsche::tiny_pair_a_0040cb40,v); break;
+  case 3: a=run_pair_b(reinterpret_cast<Fn4>(original),v,index); std::memcpy(saved,arena,sizeof arena); setup(); b=run_pair_b(porsche::tiny_pair_b_004367c0,v,index); break;
+  case 4: a=run_pair_c(reinterpret_cast<Fn4>(original),v,index); std::memcpy(saved,arena,sizeof arena); setup(); b=run_pair_c(porsche::tiny_pair_c_00436840,v,index); break;
+  case 5: a=run_vptr(reinterpret_cast<FnSelf>(original)); std::memcpy(saved,arena,sizeof arena); setup(); b=run_vptr(porsche::tiny_vptr_004377f0); break;
+  default: a=run_float(reinterpret_cast<Fn2>(original),index); std::memcpy(saved,arena,sizeof arena); setup(); b=run_float(porsche::tiny_float_index_004380b0,index); break;
+ }
+ compare(a,b);
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B c0[]={@BODY_004A55D0@},c1[]={@BODY_0040AC80@},c2[]={@BODY_0040CB40@},c3[]={@BODY_004367C0@},
+                c4[]={@BODY_00436840@},c5[]={@BODY_004377F0@},c6[]={@BODY_004380B0@};
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"allocation");
+ std::memcpy(page,c0,sizeof c0);std::memcpy(page+0x100,c1,sizeof c1);std::memcpy(page+0x200,c2,sizeof c2);std::memcpy(page+0x300,c3,sizeof c3);
+ std::memcpy(page+0x400,c4,sizeof c4);std::memcpy(page+0x500,c5,sizeof c5);std::memcpy(page+0x600,c6,sizeof c6);
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x0b7f};
+ for(U m=0;m<2;++m){test_cw=modes[m];for(operation=0;operation<7;++operation)for(scenario=0;scenario<8;++scenario)case_one(page+operation*0x100);}
+ __asm{fnclex
+ fldcw saved_cw}
+ std::printf("PASS cases=%u\n",cases);return 0;
+}

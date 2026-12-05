@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Accepted tiny leaves batch 2 (2026-12-04)
+
+- [Run962](runs/962-tiny-leaves-2/README.md) proves seven leaves / 118B (`004a55d0`, `0040ac80`, `0040cb40`, `004367c0`, `00436840`, `004377f0`, `004380b0`): 224 original/C++ comparisons at `/Od` and `/O2`, 8/8 controls, attempt011 authoritative. No calls, no absolute data, no new storage.
+- Next concrete step: continue the batches; 440 small unowned leaves were identified by the scan.
+
 ### Accepted tiny leaves batch (2026-12-04)
 
 - [Run961](runs/961-tiny-leaves/README.md) proves six 16-byte call-free, data-free leaves (`004408b0`, `00443660`, `00443690`, `004e2b20`, `005240d0`, `005a4b5d`): 192 original/C++ comparisons at `/Od` and `/O2`, 6/6 controls, attempt011 authoritative. Registry has no owner; no new storage.
