@@ -14,4 +14,4 @@ PARTIAL packet for `0045c6a0..0045c782` (227B) from Porsche.exe SHA-256 `ddd748f
 
 ## Next step
 
-Debug the fixture's vtable transport (the fault shows a virtual call whose slot value is not the controlled endpoint) before claiming any proof.
+The virtual call in the original is a multi-level indirection (`slot -> object -> vtable -> method`); the fixture transport went through attempts 001-027 without a PASS, and the exact object graph still needs a careful bounded design before claiming any proof. Attempts are preserved in the local experiment directory; no PASS receipt exists.

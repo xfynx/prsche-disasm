@@ -5,7 +5,7 @@
 #include <cstring>
 #include "sky_map_source_destructor_958.hpp"
 using U=std::uint32_t;using B=unsigned char;
-static B arena[32768],saved[32768];static B* const self=arena+8192;
+static B arena[32768],saved[32768];static B* const self=arena+0x1000;
 static U scenario,cases,log_count;
 static U log_words[256],saved_log[256],saved_count;
 static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
@@ -13,7 +13,8 @@ static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
 static void put(void* p,U v){std::memcpy(p,&v,4);}
 static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
 static void event(U tag,U a=0){require(log_count+2<=256,"log");log_words[log_count++]=tag;log_words[log_count++]=a;}
-static LONG WINAPI fault_handler(EXCEPTION_POINTERS* info){const CONTEXT* c=info->ContextRecord;const U at=addr(info->ExceptionRecord->ExceptionAddress);std::printf("fault %08x eax %08x esi %08x edi %08x v0 %08x v1 %08x\n",at,c->Eax,c->Esi,c->Edi,reinterpret_cast<U*>(fake_vtable)[0],reinterpret_cast<U*>(fake_vtable)[1]);std::fflush(stdout);ExitProcess(3);return 0;}
+static U fake_vtable[2];static U fake_vtable2[2];
+static LONG WINAPI fault_handler(EXCEPTION_POINTERS* info){const CONTEXT* c=info->ContextRecord;const U at=addr(info->ExceptionRecord->ExceptionAddress);const U v0=reinterpret_cast<U*>(fake_vtable)[0];const U v1=reinterpret_cast<U*>(fake_vtable)[1];std::printf("fault %08x eax %08x esi %08x edi %08x v0 %08x v1 %08x\n",at,c->Eax,c->Esi,c->Edi,v0,v1);std::fflush(stdout);ExitProcess(3);return 0;}
 static void call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+read32(p+off+1)==expected,"call identity");put(p+off+1,target-(addr(p)+off+5));}
 namespace porsche{
 // Controlled endpoints. The virtual endpoint has ECX=object, one stack word and
@@ -24,19 +25,23 @@ void __fastcall scene_child_00468960(void* s,void*){event(0x468960,addr(s));}
 void __fastcall sky_release_a_00460eb0(void* s,void*){event(0x460eb0,addr(s));}
 void __fastcall sky_release_b_0045df20(void* s,void*){event(0x45df20,addr(s));}
 }
-static U fake_vtable[2];
 static void setup(){
  log_count=0;std::memset(log_words,0,sizeof log_words);
  for(U i=0;i<sizeof arena;++i)arena[i]=B(i*101+scenario*37+9);
- put(reinterpret_cast<B*>(fake_vtable),addr(porsche::virtual_endpoint));put(reinterpret_cast<B*>(fake_vtable)+4,addr(porsche::virtual_endpoint));
+ // The original reads [[object]] and calls +4 of the result: three levels.
+ put(reinterpret_cast<B*>(fake_vtable),addr(fake_vtable2));put(reinterpret_cast<B*>(fake_vtable)+4,addr(porsche::virtual_endpoint));
+ put(reinterpret_cast<B*>(fake_vtable2),addr(porsche::virtual_endpoint));put(reinterpret_cast<B*>(fake_vtable2)+4,addr(porsche::virtual_endpoint));
  put(self,0x5b3eb8);
  put(self+0x68,20);
+ // Objects in 0x2000..0x7fff all carry one vtable address V; V's two slots are
+ // the controlled endpoint, which only logs and never dereferences. The
+ // receiver sits at 0x1000, outside the object region.
+ for(U k=0;k<0x6000;k+=4)put(arena+0x2000+k,addr(arena+0x8000));
+ put(arena+0x8000,addr(porsche::virtual_endpoint));put(arena+0x8004,addr(porsche::virtual_endpoint));
  for(U k=0;k<15;++k){
   B* slot=self+0x2c+k*4;
   if((k+scenario)%3==0){put(slot,0);continue;}
-  B* child=arena+0x2000+k*0x20;
-  put(child,addr(fake_vtable));
-  put(slot,addr(child));
+  put(slot,addr(arena+0x2000+k*0x20));
  }
  for(U k=0;k<3;++k){
   B* slot=self+0x88+k*4;
@@ -50,9 +55,7 @@ static void setup(){
  for(U k=0;k<4;++k){
   B* slot=self+0x78+k*4;
   if((k*7+scenario)%3==0){put(slot,0);continue;}
-  B* child=arena+0x5000+k*0x20;
-  put(child,addr(fake_vtable));
-  put(slot,addr(child));
+  put(slot,addr(arena+0x5000+k*0x20));
  }
 }
 static void run(B* original){
