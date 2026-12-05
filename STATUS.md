@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-04. The latest audited shared build is [Run938](iterations/v2/001-original-recovery/runs/938-sky-vertex-admission/README.md) (529 sources, frontier unchanged at 36 names / 37 references, no EXE). The latest standalone continuation is [Run936](iterations/v2/001-original-recovery/runs/936-sky-small-leaves/README.md).
+Updated 2026-12-04. The latest shared build is [Run946](iterations/v2/001-original-recovery/runs/946-sky-parent-admission/README.md) (534 sources; the sky parent name closed and 17 child providers exposed; frontier 52 names / 53 references, no EXE). The latest standalone continuation is [Run936](iterations/v2/001-original-recovery/runs/936-sky-small-leaves/README.md).
 
 ## Original binary analysis
 

@@ -4,6 +4,12 @@
 
 ## Next dependencies
 
+### Parent bound and admitted (2026-12-04)
+
+- [Run945](runs/945-sky-parent-binding/README.md): canonical-name wrapper for `0045adf0`, 64 original/C++ comparisons, 3/3 controls, attempt005 authoritative.
+- [Run946](runs/946-sky-parent-admission/README.md): parent + binding admitted. **534 sources**; the canonical parent name is **closed** and **17 child providers are exposed**; frontier 36/37 -> **52 names / 53 references**. This is an information gain: the parent is startup-reachable, so those providers were already required.
+- Next concrete step: align recovered declarations with the original mangled signatures (Ghidra declaration export) so the exposed names bind to accepted bodies.
+
 ### Accepted vertex slots (2026-12-04)
 
 - [Run943](runs/943-sky-vertex-slots/README.md) proves `0045f470` (383B) and `0045f870` (356B): 64 original/C++ comparisons at `/Od` and `/O2`, 4 material controls, attempt021 authoritative. Registry has no owner; 4 new readonly bytes at `005b3f4c`. Run913 trig, Run931/Run221 scalars and Run942 tail are bound.
