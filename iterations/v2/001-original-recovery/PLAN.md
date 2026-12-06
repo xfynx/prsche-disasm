@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted network options frontier (standalone, 2026-12-07)
+
+- [Run977](runs/977-network-options-frontier/README.md) recovers and natively proves `005607d0` (108B, `?network_option_present_005607d0@porsche@@YAIPBD@Z`) and `00560a90` (164B, `?network_option_integer_00560a90@porsche@@YAIPBD@Z`) matching the exact Run956 linker symbols referenced by `network_constructor.obj` (`0048fc80`): 9,216 sequences / 36,864 calls / 92,160 checks across `/Od` and `/O2`, 8/8 material mutations, attempt002 authoritative (attempt001 preserved). Remains standalone until the 8 extern state views (`006a5b30`, `006a5bb4`, `006abe3c`, `006b4aa0`/`006b4ae0`, `005df6b0`, `005df710`, `005e1cf0`) and transitive UDP/WSOCK32/IPX slot callees are owned.
+
 ### Accepted tiny leaves batch 14 (2026-12-07)
 
 - [Run974](runs/974-tiny-leaves-14/README.md) proves seven 23-byte leaves (`00478670` indexed table lookup, `004d63a0` aligned span check returning `al`, `004e0dc0` two-field store, `004e2b70` tree sum, `004e39d0` triple field init, `00514a90` test-and-clear flag returning `al`, `0052e5a0` ASCII digit check): 224 original/C++ comparisons at `/Od` and `/O2`, 9/9 material controls, attempt004 authoritative (attempts 001-003 preserved). Originally drafted eighth leaf `00529a20` was dropped because it is already `native-differential-verified` in `application_context_base.cpp`. No calls, no absolute data, no new storage.
