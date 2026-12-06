@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted tiny leaves batch 11 (2026-12-04)
+
+- [Run971](runs/971-tiny-leaves-11/README.md) proves ten leaves 20-21B (16-dword copy, range test, six type-token writers, nine-dword copy, three-field store): 320 original/C++ comparisons at `/Od` and `/O2`, 9/9 controls, attempt012 authoritative. Two ABI corrections came from the raw bodies (`RET 4` callee-clean, `RET 0x24` nine arguments). No calls, no absolute data, no new storage.
+
 ### Accepted tiny leaves batch 10 (2026-12-04)
 
 - [Run970](runs/970-tiny-leaves-10/README.md) proves eight leaves 19-20B (field clear/init, swap, two bit-count loops, indexed byte/float stores, pair store): 256 original/C++ comparisons at `/Od` and `/O2`, 9/9 controls, attempt006 authoritative. No calls, no absolute data, no new storage.
