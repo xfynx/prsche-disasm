@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted startup and sim frontier (standalone, 2026-12-07)
+
+- [Run976](runs/976-startup-sim-frontier/README.md) recovers and natively proves four compact startup-path frontier functions matching the exact Run956 linker symbols: `004058a0` (97B, `?session_extension_b_tick_004058a0@porsche@@YIXPAX0@Z`), `00471b70` (198B, `?startup_sequence_call_00471b70@porsche@@YAXXZ`), `004690f0` (200B, `?application_sim_boundary_004690f0@porsche@@YAXXZ`), and `00414db0` (242B, `?startup_sequence_call_00414db0@porsche@@YAXXZ`): 76 original/C++ comparisons across `/Od` and `/O2`, 10/10 material mutations, attempt001 authoritative. Zero `functions.json` / `body_ranges` or Run956 closure storage overlaps; unrecovered callees remain typed external boundaries.
+
 ### Accepted network options frontier (standalone, 2026-12-07)
 
 - [Run977](runs/977-network-options-frontier/README.md) recovers and natively proves `005607d0` (108B, `?network_option_present_005607d0@porsche@@YAIPBD@Z`) and `00560a90` (164B, `?network_option_integer_00560a90@porsche@@YAIPBD@Z`) matching the exact Run956 linker symbols referenced by `network_constructor.obj` (`0048fc80`): 9,216 sequences / 36,864 calls / 92,160 checks across `/Od` and `/O2`, 8/8 material mutations, attempt002 authoritative (attempt001 preserved). Remains standalone until the 8 extern state views (`006a5b30`, `006a5bb4`, `006abe3c`, `006b4aa0`/`006b4ae0`, `005df6b0`, `005df710`, `005e1cf0`) and transitive UDP/WSOCK32/IPX slot callees are owned.
