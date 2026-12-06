@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted tiny leaves batch 10 (2026-12-04)
+
+- [Run970](runs/970-tiny-leaves-10/README.md) proves eight leaves 19-20B (field clear/init, swap, two bit-count loops, indexed byte/float stores, pair store): 256 original/C++ comparisons at `/Od` and `/O2`, 9/9 controls, attempt006 authoritative. No calls, no absolute data, no new storage.
+
 ### Accepted tiny leaves batch 9 (2026-12-04)
 
 - [Run969](runs/969-tiny-leaves-9/README.md) proves six 19-byte leaves (mask/or, stride-8 copy, nested triple load, bounded strlen, indirect store, RGB packing): 192 original/C++ comparisons at `/Od` and `/O2`, 8/8 controls, attempt014 authoritative. No calls, no absolute data, no new storage.
