@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted tiny leaves batch 14 (2026-12-07)
+
+- [Run974](runs/974-tiny-leaves-14/README.md) proves seven 23-byte leaves (`00478670` indexed table lookup, `004d63a0` aligned span check returning `al`, `004e0dc0` two-field store, `004e2b70` tree sum, `004e39d0` triple field init, `00514a90` test-and-clear flag returning `al`, `0052e5a0` ASCII digit check): 224 original/C++ comparisons at `/Od` and `/O2`, 9/9 material controls, attempt004 authoritative (attempts 001-003 preserved). Originally drafted eighth leaf `00529a20` was dropped because it is already `native-differential-verified` in `application_context_base.cpp`. No calls, no absolute data, no new storage.
+
 ### Accepted tiny leaves batch 13 (2026-12-04)
 
 - [Run973](runs/973-tiny-leaves-13/README.md) proves ten leaves 21-23B (x87 exp helper, two indirect stores, slot compare, tree sum, conditional word store, NaN check, conditional copy, two-field store, nine-dword copy): 320 original/C++ comparisons at `/Od` and `/O2`, 11/11 controls, attempt017 authoritative. The x87 helper's object bytes equal the original. No calls, no absolute data, no new storage.
