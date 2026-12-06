@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted tiny leaves batch 13 (2026-12-04)
+
+- [Run973](runs/973-tiny-leaves-13/README.md) proves ten leaves 21-23B (x87 exp helper, two indirect stores, slot compare, tree sum, conditional word store, NaN check, conditional copy, two-field store, nine-dword copy): 320 original/C++ comparisons at `/Od` and `/O2`, 11/11 controls, attempt017 authoritative. The x87 helper's object bytes equal the original. No calls, no absolute data, no new storage.
+
 ### Accepted tiny leaves batch 12 (2026-12-04)
 
 - [Run972](runs/972-tiny-leaves-12/README.md) proves eight leaves 21-22B (push through a slot, indexed float store, two byte swaps, word+byte and two-word copies, two indirect stores): 256 original/C++ comparisons at `/Od` and `/O2`, 8/8 controls, attempt024 authoritative. No calls, no absolute data, no new storage.
