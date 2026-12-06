@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted tiny leaves batch 5 (2026-12-04)
+
+- [Run965](runs/965-tiny-leaves-5/README.md) proves seven leaves (flag RMW, equality test, not/inc branch, conditional byte store, three two-word copies): 224 original/C++ comparisons at `/Od` and `/O2`, 8/8 controls, attempt012 authoritative. No calls, no absolute data, no new storage.
+
 ### Accepted tiny leaves batch 4 (2026-12-04)
 
 - [Run964](runs/964-tiny-leaves-4/README.md) proves eight 17-byte leaves (two flag tests, a tree add, five vector-count helpers over distinct fields): 256 original/C++ comparisons at `/Od` and `/O2`, 8/8 controls, attempt020 authoritative. No calls, no absolute data, no new storage.
