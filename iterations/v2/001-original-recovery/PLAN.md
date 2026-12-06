@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted tiny leaves batch 6 (2026-12-04)
+
+- [Run966](runs/966-tiny-leaves-6/README.md) proves six 18-byte leaves (flag value, pair store, vptr token, index check, field copy, double-indirect load): 192 original/C++ comparisons at `/Od` and `/O2`, 8/8 controls, attempt007 authoritative. No calls, no absolute data, no new storage.
+
 ### Accepted tiny leaves batch 5 (2026-12-04)
 
 - [Run965](runs/965-tiny-leaves-5/README.md) proves seven leaves (flag RMW, equality test, not/inc branch, conditional byte store, three two-word copies): 224 original/C++ comparisons at `/Od` and `/O2`, 8/8 controls, attempt012 authoritative. No calls, no absolute data, no new storage.
