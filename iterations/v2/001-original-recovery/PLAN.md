@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted splash stretch-blitter cluster (standalone, 2026-12-08)
+
+- [Run989](runs/989-splash-stretch-blitter/README.md) recovers and natively proves the zero-callee `0058ad90..0058b8d9` stretch-blit cluster (`0058b800`, `0058ad90`, `0058adae`, `0058b063`, `0058b1e5`, `0058b22f`, plus `original-index-supplement.json` entries for unindexed `0058b3af` `814B` and `0058b68d` `369B`) and `.bss`/`.data` owners (`render_stretch_x_offsets_006b3020[1552]`, `005e1e48`, `005e1e44`): 94 original/C++ comparisons across `/Od` and `/O2`, 14/14 material mutations, attempt003 authoritative (attempts 001-002 preserved). Closes all 9 transitive externals required for zero-exposure admission of `Run987` + `Run989` in Run993.
+
 ### Accepted compact frontier trio (standalone, 2026-12-08)
 
 - [Run986](runs/986-compact-frontier-trio/README.md) recovers and natively proves three compact Run983 frontier functions across separate subsystem TUs: `005897c0` (`235B`, `?audio_voice_backend_start_005897c0@porsche@@YAHIIIIIIPBX00@Z`), `00459b50` (`341B`, `?scene_flare_final_effect_ctor_00459b50@porsche@@YIPAXPAX000@Z`), and `0055a930` (`368B`, `?transform_vector_dispatch_0055a930@porsche@@YAIIHPBMPAM@Z`): 82 original/C++ comparisons across `/Od` and `/O2` (`8+10+23` per variant), 12/12 material mutations, attempt005 authoritative (attempts 001-004 preserved). Zero `functions.json` / `body_ranges` or Run983 closure storage overlaps; transitive callees (`00589fe0`; `0045aaa0`+`00459d20`..`00459d30`; 26 transform kernels) remain typed external boundaries.

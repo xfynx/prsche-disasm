@@ -1,0 +1,514 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "splash_stretch_blitter_989.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+
+namespace porsche {
+std::uint32_t window_shutdown_config_005de620[12]{};
+std::uint32_t render_depthconv_palette_scratch_006bda20[256]{};
+} // namespace porsche
+
+namespace {
+
+constexpr std::size_t kBufBytes = 8192u;
+constexpr std::size_t kGuardBytes = 64u;
+constexpr std::size_t kTableLen = 1552u;
+
+static U g_case = 0u;
+static U g_cases = 0u;
+
+static U orig_cfg[12]{};
+static U orig_pal[256]{};
+static const void* orig_src_5e1e48 = nullptr;
+static const I* orig_x_offsets_5e1e44 = nullptr;
+
+alignas(16) static B orig_dst_buf[kBufBytes]{};
+alignas(16) static B cpp_dst_buf[kBufBytes]{};
+alignas(16) static B shared_src_buf[kBufBytes]{};
+alignas(16) static I orig_table[kTableLen]{};
+
+using SpanBuildFn = void(__cdecl*)(I*, I, I, I, I, I, I);
+using SetSourceFn = void(__cdecl*)(const void*, const I*);
+using ScanlineFn = void(__cdecl*)(I, I, I);
+using EmmsFn = void(__cdecl*)();
+
+static SpanBuildFn g_orig_58b800 = nullptr;
+static SetSourceFn g_orig_58ad90 = nullptr;
+static ScanlineFn g_orig_58adae = nullptr;
+static ScanlineFn g_orig_58b063 = nullptr;
+static ScanlineFn g_orig_58b1e5 = nullptr;
+static ScanlineFn g_orig_58b22f = nullptr;
+static ScanlineFn g_orig_58b3af = nullptr;
+static ScanlineFn g_orig_58b68d = nullptr;
+static EmmsFn g_emms = nullptr;
+
+static U addr32(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+static U read32(const void* p) {
+    U v = 0u;
+    std::memcpy(&v, p, sizeof(v));
+    return v;
+}
+
+static void put32(void* p, U v) {
+    std::memcpy(p, &v, sizeof(v));
+}
+
+static void require(bool ok, const char* label) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", label, g_case);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static void dataw(B* code, U off, U expected_va, U actual_addr) {
+    require(read32(code + off) == expected_va, "data-relocation");
+    put32(code + off, actual_addr);
+}
+
+static B* alloc_code(const B* bytes, std::size_t len) {
+    void* mem = VirtualAlloc(nullptr, len, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    require(mem != nullptr, "virtual-alloc");
+    std::memcpy(mem, bytes, len);
+    return static_cast<B*>(mem);
+}
+
+static void init_originals() {
+    static const B pe_58ad90[] = { @BODY_0058AD90@ };
+    static const B pe_58adae[] = { @BODY_0058ADAE@ };
+    static const B pe_58b063[] = { @BODY_0058B063@ };
+    static const B pe_58b1e5[] = { @BODY_0058B1E5@ };
+    static const B pe_58b22f[] = { @BODY_0058B22F@ };
+    static const B pe_58b3af_all[] = { @BODY_0058B3AF_ALL@ };
+    static const B pe_58b800[] = { @BODY_0058B800@ };
+    static const B emms_stub[] = { 0x0fu, 0x77u, 0xc3u };
+
+    const U va_5e1e48 = addr32(&orig_src_5e1e48);
+    const U va_5e1e44 = addr32(&orig_x_offsets_5e1e44);
+    const U va_5de62d = addr32(orig_cfg) + 0x0du;
+    const U va_5de64c = addr32(&orig_cfg[11]);
+    const U va_6bda20 = addr32(orig_pal);
+
+    B* c_58ad90 = alloc_code(pe_58ad90, sizeof(pe_58ad90));
+    dataw(c_58ad90, 0x009u, 0x005e1e48u, va_5e1e48);
+    dataw(c_58ad90, 0x00fu, 0x005e1e44u, va_5e1e44);
+    g_orig_58ad90 = reinterpret_cast<SetSourceFn>(c_58ad90);
+
+    B* c_58adae = alloc_code(pe_58adae, sizeof(pe_58adae));
+    dataw(c_58adae, 0x011u, 0x005e1e48u, va_5e1e48);
+    dataw(c_58adae, 0x017u, 0x005de64cu, va_5de64c);
+    dataw(c_58adae, 0x01du, 0x005e1e44u, va_5e1e44);
+    dataw(c_58adae, 0x025u, 0x005de62du, va_5de62d);
+    dataw(c_58adae, 0x08fu, 0x005de62du, va_5de62d);
+    g_orig_58adae = reinterpret_cast<ScanlineFn>(c_58adae);
+
+    B* c_58b063 = alloc_code(pe_58b063, sizeof(pe_58b063));
+    dataw(c_58b063, 0x012u, 0x005e1e44u, va_5e1e44);
+    dataw(c_58b063, 0x018u, 0x005e1e48u, va_5e1e48);
+    dataw(c_58b063, 0x01eu, 0x005de64cu, va_5de64c);
+    dataw(c_58b063, 0x027u, 0x005de62du, va_5de62d);
+    dataw(c_58b063, 0x14du, 0x005de62du, va_5de62d);
+    g_orig_58b063 = reinterpret_cast<ScanlineFn>(c_58b063);
+
+    B* c_58b1e5 = alloc_code(pe_58b1e5, sizeof(pe_58b1e5));
+    dataw(c_58b1e5, 0x012u, 0x005e1e44u, va_5e1e44);
+    dataw(c_58b1e5, 0x018u, 0x005e1e48u, va_5e1e48);
+    dataw(c_58b1e5, 0x01eu, 0x005de64cu, va_5de64c);
+    dataw(c_58b1e5, 0x035u, 0x006bda20u, va_6bda20);
+    g_orig_58b1e5 = reinterpret_cast<ScanlineFn>(c_58b1e5);
+
+    B* c_58b22f = alloc_code(pe_58b22f, sizeof(pe_58b22f));
+    dataw(c_58b22f, 0x012u, 0x005e1e44u, va_5e1e44);
+    dataw(c_58b22f, 0x018u, 0x005e1e48u, va_5e1e48);
+    dataw(c_58b22f, 0x01eu, 0x005de64cu, va_5de64c);
+    dataw(c_58b22f, 0x037u, 0x006bda20u, va_6bda20);
+    g_orig_58b22f = reinterpret_cast<ScanlineFn>(c_58b22f);
+
+    // Contiguous 0058b3af..0058b7fd (1103B) keeps all internal jumps intact for both
+    // 0058b3af (+0x000) and 0058b68d (+0x2de), including the shared >8bpp tail at 0058b7b3.
+    B* c_58b3af_all = alloc_code(pe_58b3af_all, sizeof(pe_58b3af_all));
+    dataw(c_58b3af_all, 0x012u, 0x005e1e44u, va_5e1e44);
+    dataw(c_58b3af_all, 0x018u, 0x005e1e48u, va_5e1e48);
+    dataw(c_58b3af_all, 0x01eu, 0x005de64cu, va_5de64c);
+    dataw(c_58b3af_all, 0x028u, 0x005de62du, va_5de62d);
+    dataw(c_58b3af_all, 0x167u, 0x005de62du, va_5de62d);
+    dataw(c_58b3af_all, 0x2ecu, 0x005e1e44u, va_5e1e44);
+    dataw(c_58b3af_all, 0x2f2u, 0x005e1e48u, va_5e1e48);
+    dataw(c_58b3af_all, 0x2f8u, 0x005de64cu, va_5de64c);
+    dataw(c_58b3af_all, 0x302u, 0x005de62du, va_5de62d);
+    dataw(c_58b3af_all, 0x40au, 0x005de62du, va_5de62d);
+    g_orig_58b3af = reinterpret_cast<ScanlineFn>(c_58b3af_all);
+    g_orig_58b68d = reinterpret_cast<ScanlineFn>(c_58b3af_all + (0x0058b68du - 0x0058b3afu));
+
+    B* c_58b800 = alloc_code(pe_58b800, sizeof(pe_58b800));
+    g_orig_58b800 = reinterpret_cast<SpanBuildFn>(c_58b800);
+
+    B* c_emms = alloc_code(emms_stub, sizeof(emms_stub));
+    g_emms = reinterpret_cast<EmmsFn>(c_emms);
+
+    FlushInstructionCache(GetCurrentProcess(), nullptr, 0);
+}
+
+static void prepare_buffers(B dst_bpp) {
+    std::memset(orig_cfg, 0, sizeof(orig_cfg));
+    std::memset(porsche::window_shutdown_config_005de620, 0, sizeof(porsche::window_shutdown_config_005de620));
+
+    const U cfg3 = static_cast<U>(dst_bpp) << 8u;
+    orig_cfg[3] = cfg3;
+    porsche::window_shutdown_config_005de620[3] = cfg3;
+
+    orig_cfg[11] = addr32(orig_dst_buf + kGuardBytes);
+    porsche::window_shutdown_config_005de620[11] = addr32(cpp_dst_buf + kGuardBytes);
+
+    for (std::size_t i = 0u; i < kBufBytes; ++i) {
+        const B pat = static_cast<B>((i * 37u + 13u) & 0xffu);
+        orig_dst_buf[i] = pat;
+        cpp_dst_buf[i] = pat;
+        shared_src_buf[i] = static_cast<B>((i * 53u + 7u) & 0xffu);
+    }
+
+    // Place explicit key sentinels across source bytes/words/dwords.
+    for (std::size_t i = 0u; i < kBufBytes; i += 16u) {
+        shared_src_buf[i + 2u] = 0xffu;
+        shared_src_buf[i + 5u] = 0x00u;
+        shared_src_buf[i + 6u] = 0x00u;
+        shared_src_buf[i + 8u] = 0x00u;
+        shared_src_buf[i + 9u] = 0x00u;
+        shared_src_buf[i + 10u] = 0x00u;
+        shared_src_buf[i + 11u] = 0x00u;
+        shared_src_buf[i + 13u] = 0xfeu;
+    }
+
+    for (std::size_t i = 0u; i < 256u; ++i) {
+        const U lo = static_cast<U>((i * 0x137u + 0x21u) & 0xffffu);
+        const U hi = static_cast<U>(((i ^ 0x5au) * 0x241u + 0x11u) & 0xffffu);
+        const U val = lo | (hi << 16u);
+        orig_pal[i] = val;
+        porsche::render_depthconv_palette_scratch_006bda20[i] = val;
+    }
+
+    for (std::size_t i = 0u; i < kTableLen; ++i) {
+        const I sentinel = static_cast<I>(0x5a5a0000u ^ static_cast<U>(i));
+        orig_table[i] = sentinel;
+        porsche::render_stretch_x_offsets_006b3020[i] = sentinel;
+    }
+
+    orig_src_5e1e48 = nullptr;
+    orig_x_offsets_5e1e44 = nullptr;
+    porsche::render_scanline_src_pixels_005e1e48 = nullptr;
+    porsche::render_scanline_x_offsets_005e1e44 = nullptr;
+}
+
+static void check_buffers_equal() {
+    require(std::memcmp(orig_dst_buf, cpp_dst_buf, kBufBytes) == 0, "dst-buffer");
+    require(std::memcmp(orig_table, porsche::render_stretch_x_offsets_006b3020, sizeof(orig_table)) == 0,
+            "table-buffer");
+    require(orig_src_5e1e48 == porsche::render_scanline_src_pixels_005e1e48, "src-ptr-5e1e48");
+    const std::ptrdiff_t orig_off =
+        (orig_x_offsets_5e1e44 == orig_table) ? 1 :
+        ((orig_x_offsets_5e1e44 == nullptr) ? 0 : -1);
+    const std::ptrdiff_t cpp_off =
+        (porsche::render_scanline_x_offsets_005e1e44 == porsche::render_stretch_x_offsets_006b3020) ? 1 :
+        ((porsche::render_scanline_x_offsets_005e1e44 == nullptr) ? 0 : -2);
+    if (orig_off >= 0 && cpp_off >= 0) {
+        require(orig_off == cpp_off, "x-offsets-5e1e44-role");
+    } else {
+        require(orig_x_offsets_5e1e44 == porsche::render_scanline_x_offsets_005e1e44,
+                "x-offsets-5e1e44-ptr");
+    }
+}
+
+template <typename Fn>
+static void run_case(U id, B dst_bpp, Fn&& fn) {
+    g_case = id;
+    prepare_buffers(dst_bpp);
+    fn(true);
+    fn(false);
+    check_buffers_equal();
+    ++g_cases;
+}
+
+static void seed_x_offsets(std::size_t count, I base_off, I step) {
+    for (std::size_t i = 0u; i < count; ++i) {
+        const I v = base_off + static_cast<I>(i) * step;
+        orig_table[i] = v;
+        porsche::render_stretch_x_offsets_006b3020[i] = v;
+    }
+}
+
+static void run_scanline_pair(
+    ScanlineFn orig_fn, ScanlineFn cpp_fn, bool uses_mmx,
+    I dst_offset, I src_offset, I width, std::size_t x_count, I x_base, I x_step) {
+    seed_x_offsets(x_count, x_base, x_step);
+    const void* src_base = shared_src_buf + 512u;
+    g_orig_58ad90(src_base, orig_table);
+    porsche::render_scanline_set_source_0058ad90(src_base, porsche::render_stretch_x_offsets_006b3020);
+    orig_fn(dst_offset, src_offset, width);
+    if (uses_mmx) {
+        g_emms();
+    }
+    cpp_fn(dst_offset, src_offset, width);
+}
+
+} // namespace
+
+int main() {
+    // Assert production initial state before fixture resets.
+    require(porsche::render_scanline_src_pixels_005e1e48 == nullptr, "initial-5e1e48");
+    require(porsche::render_scanline_x_offsets_005e1e44 == nullptr, "initial-5e1e44");
+    for (std::size_t i = 0u; i < kTableLen; ++i) {
+        require(porsche::render_stretch_x_offsets_006b3020[i] == 0, "initial-6b3020");
+    }
+
+    // Verify 006b3020 aligned to 16-byte boundaries in both buffers for deterministic MMX/P6 alignment tests.
+    require((addr32(orig_dst_buf + kGuardBytes) & 15u) == 0u, "orig-dst-align16");
+    require((addr32(cpp_dst_buf + kGuardBytes) & 15u) == 0u, "cpp-dst-align16");
+
+    init_originals();
+
+    // 1-3: 0058b800 early-out for width <= 0.
+    for (U idx = 0u; idx < 3u; ++idx) {
+        const I widths[3] = { 0, -1, -9 };
+        run_case(1u + idx, 8u, [&](bool orig) {
+            const I w = widths[idx];
+            if (orig) g_orig_58b800(orig_table, 0x12345, -0x20000, 0x8000, 0x4000, 256, w);
+            else porsche::render_stretch_span_table_build_0058b800(
+                porsche::render_stretch_x_offsets_006b3020, 0x12345, -0x20000, 0x8000, 0x4000, 256, w);
+        });
+    }
+
+    // 4-9: 0058b800 power-of-2 pitch (0, 1, 16, 256) with odd/even widths and negative fixed coords.
+    run_case(4u, 8u, [](bool orig) {
+        if (orig) g_orig_58b800(orig_table, 0x00018000, 0x00028000, 0x00014000, 0x0000c000, 1, 7);
+        else porsche::render_stretch_span_table_build_0058b800(
+            porsche::render_stretch_x_offsets_006b3020, 0x00018000, 0x00028000, 0x00014000, 0x0000c000, 1, 7);
+    });
+    run_case(5u, 8u, [](bool orig) {
+        if (orig) g_orig_58b800(orig_table, -0x00034000, -0x00018000, -0x00018000, 0x00012000, 16, 13);
+        else porsche::render_stretch_span_table_build_0058b800(
+            porsche::render_stretch_x_offsets_006b3020, -0x00034000, -0x00018000, -0x00018000, 0x00012000, 16, 13);
+    });
+    run_case(6u, 8u, [](bool orig) {
+        if (orig) g_orig_58b800(orig_table, 0x00008000, 0, 0x00028000, 0, 256, 10);
+        else porsche::render_stretch_span_table_build_0058b800(
+            porsche::render_stretch_x_offsets_006b3020, 0x00008000, 0, 0x00028000, 0, 256, 10);
+    });
+    run_case(7u, 8u, [](bool orig) {
+        if (orig) g_orig_58b800(orig_table, 0x00010000, 0x00020000, 0x00008000, 0x00010000, 0, 5);
+        else porsche::render_stretch_span_table_build_0058b800(
+            porsche::render_stretch_x_offsets_006b3020, 0x00010000, 0x00020000, 0x00008000, 0x00010000, 0, 5);
+    });
+
+    // 8-10: 0058b800 non-power-of-2 pitch (3, 17, 640) with odd/even widths and negative fixed coords.
+    run_case(8u, 8u, [](bool orig) {
+        if (orig) g_orig_58b800(orig_table, -0x00010001, -0x00028000, 0x0000c000, -0x00014000, 17, 1);
+        else porsche::render_stretch_span_table_build_0058b800(
+            porsche::render_stretch_x_offsets_006b3020, -0x00010001, -0x00028000, 0x0000c000, -0x00014000, 17, 1);
+    });
+    run_case(9u, 8u, [](bool orig) {
+        if (orig) g_orig_58b800(orig_table, 0x00040000, -0x00010000, -0x00009999, 0x00011111, 3, 9);
+        else porsche::render_stretch_span_table_build_0058b800(
+            porsche::render_stretch_x_offsets_006b3020, 0x00040000, -0x00010000, -0x00009999, 0x00011111, 3, 9);
+    });
+    run_case(10u, 8u, [](bool orig) {
+        if (orig) g_orig_58b800(orig_table, 0x00008000, 0x00038000, 0x00018000, 0x00024000, 640, 16);
+        else porsche::render_stretch_span_table_build_0058b800(
+            porsche::render_stretch_x_offsets_006b3020, 0x00008000, 0x00038000, 0x00018000, 0x00024000, 640, 16);
+    });
+
+    // 11: 0058ad90 direct state assignment (non-table pointers so exact pointer equality is checked).
+    run_case(11u, 8u, [](bool orig) {
+        const void* p = shared_src_buf + 123u;
+        const I* xo = reinterpret_cast<const I*>(shared_src_buf + 256u);
+        if (orig) g_orig_58ad90(p, xo);
+        else porsche::render_scanline_set_source_0058ad90(p, xo);
+    });
+
+    // 12-18: 0058adae (keyed) across <=8bpp (including signed int8 -1), 9..16bpp, >16bpp, and width <= 0.
+    run_case(12u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58adae, porsche::render_scanline_stretch_keyed_0058adae, false, 16, 32, 0, 8u, 0, 1);
+    });
+    run_case(13u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58adae, porsche::render_scanline_stretch_keyed_0058adae, false, 3, 16, 13, 20u, -2, 2);
+    });
+    run_case(14u, 0xffu, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58adae, porsche::render_scanline_stretch_keyed_0058adae, false, 5, 16, 11, 20u, 0, 1);
+    });
+    run_case(15u, 15u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58adae, porsche::render_scanline_stretch_keyed_0058adae, false, 8, 32, 9, 16u, 0, 1);
+    });
+    run_case(16u, 16u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58adae, porsche::render_scanline_stretch_keyed_0058adae, false, 10, 32, 7, 16u, 1, 2);
+    });
+    run_case(17u, 24u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58adae, porsche::render_scanline_stretch_keyed_0058adae, false, 12, 64, 6, 12u, 0, 1);
+    });
+    run_case(18u, 32u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58adae, porsche::render_scanline_stretch_keyed_0058adae, false, 4, 64, 5, 12u, -1, 1);
+    });
+
+    // 19-25: 0058b063 (opaque) across <=8bpp (aligned + unaligned, <16 and >=16), signed -1, 16bpp, 32bpp, width<=0.
+    run_case(19u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b063, porsche::render_scanline_stretch_opaque_0058b063, false, 0, 16, -2, 8u, 0, 1);
+    });
+    run_case(20u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b063, porsche::render_scanline_stretch_opaque_0058b063, false, 0, 16, 35, 40u, 0, 1);
+    });
+    run_case(21u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b063, porsche::render_scanline_stretch_opaque_0058b063, false, 3, 16, 23, 32u, 1, 2);
+    });
+    run_case(22u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b063, porsche::render_scanline_stretch_opaque_0058b063, false, 1, 16, 7, 16u, 0, 1);
+    });
+    run_case(23u, 0xffu, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b063, porsche::render_scanline_stretch_opaque_0058b063, false, 0, 16, 17, 24u, 0, 1);
+    });
+    run_case(24u, 16u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b063, porsche::render_scanline_stretch_opaque_0058b063, false, 6, 32, 9, 16u, 0, 1);
+    });
+    run_case(25u, 32u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b063, porsche::render_scanline_stretch_opaque_0058b063, false, 8, 64, 7, 16u, 0, 1);
+    });
+
+    // 26-29: 0058b1e5 (pal8->16 opaque) and 0058b22f (pal8->16 keyed).
+    run_case(26u, 16u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b1e5, porsche::render_scanline_stretch_pal8_to_16_opaque_0058b1e5, false, 0, 16, 0, 8u, 0, 1);
+    });
+    run_case(27u, 15u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b1e5, porsche::render_scanline_stretch_pal8_to_16_opaque_0058b1e5, false, 4, 16, 17, 24u, 0, 1);
+    });
+    run_case(28u, 16u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b22f, porsche::render_scanline_stretch_pal8_to_16_keyed_0058b22f, false, 0, 16, -1, 8u, 0, 1);
+    });
+    run_case(29u, 16u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b22f, porsche::render_scanline_stretch_pal8_to_16_keyed_0058b22f, false, 6, 16, 19, 24u, 0, 1);
+    });
+
+    // 30-37: 0058b3af (MMX opaque) across aligned/unaligned <=8bpp (small & large widths), signed -1, and shared >8bpp tail.
+    run_case(30u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b3af, porsche::render_scanline_stretch_opaque_mmx_0058b3af, true, 0, 16, 0, 8u, 0, 1);
+    });
+    run_case(31u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b3af, porsche::render_scanline_stretch_opaque_mmx_0058b3af, true, 0, 16, 23, 32u, 0, 1);
+    });
+    run_case(32u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b3af, porsche::render_scanline_stretch_opaque_mmx_0058b3af, true, 5, 16, 19, 32u, 0, 1);
+    });
+    // 33-34: 0058b3af small unaligned widths (offset 1 width 2 and offset 4 width 2) + signed -1.
+    run_case(33u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b3af, porsche::render_scanline_stretch_opaque_mmx_0058b3af, true, 1, 16, 2, 16u, 0, 1);
+    });
+    run_case(34u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b3af, porsche::render_scanline_stretch_opaque_mmx_0058b3af, true, 4, 16, 2, 16u, 0, 1);
+    });
+    run_case(35u, 0xffu, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b3af, porsche::render_scanline_stretch_opaque_mmx_0058b3af, true, 4, 16, 11, 20u, 1, 1);
+    });
+    run_case(36u, 15u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b3af, porsche::render_scanline_stretch_opaque_mmx_0058b3af, true, 2, 32, 0, 8u, 0, 1);
+    });
+    run_case(37u, 16u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b3af, porsche::render_scanline_stretch_opaque_mmx_0058b3af, true, 6, 32, 9, 16u, 0, 1);
+    });
+    run_case(38u, 32u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b3af, porsche::render_scanline_stretch_opaque_mmx_0058b3af, true, 12, 64, 5, 12u, 0, 1);
+    });
+
+    // 39-46: 0058b68d (P6 opaque) across aligned/unaligned <=8bpp (small & large widths), signed -1, and shared >8bpp tail.
+    run_case(39u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b68d, porsche::render_scanline_stretch_opaque_p6_0058b68d, false, 0, 16, 0, 8u, 0, 1);
+    });
+    run_case(40u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b68d, porsche::render_scanline_stretch_opaque_p6_0058b68d, false, 0, 16, 21, 32u, 0, 1);
+    });
+    run_case(41u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b68d, porsche::render_scanline_stretch_opaque_p6_0058b68d, false, 3, 16, 17, 24u, 0, 1);
+    });
+    run_case(42u, 8u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b68d, porsche::render_scanline_stretch_opaque_p6_0058b68d, false, 1, 16, 1, 16u, 0, 1);
+    });
+    run_case(43u, 0xffu, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b68d, porsche::render_scanline_stretch_opaque_p6_0058b68d, false, 2, 16, 10, 16u, 1, 1);
+    });
+    run_case(44u, 16u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b68d, porsche::render_scanline_stretch_opaque_p6_0058b68d, false, 4, 32, 0, 8u, 0, 1);
+    });
+    run_case(45u, 16u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b68d, porsche::render_scanline_stretch_opaque_p6_0058b68d, false, 4, 32, 11, 16u, 0, 1);
+    });
+    run_case(46u, 32u, [](bool orig) {
+        if (!orig) return;
+        run_scanline_pair(g_orig_58b68d, porsche::render_scanline_stretch_opaque_p6_0058b68d, false, 8, 64, 7, 16u, 0, 1);
+    });
+
+    // 47: End-to-end 00562810/00563440-style span build + set_source + multi-scanline blit pipeline.
+    run_case(47u, 16u, [](bool orig) {
+        if (orig) {
+            g_orig_58b800(orig_table, 0x00018000, 0, 0x0000c000, 0, 32, 11);
+            g_orig_58ad90(shared_src_buf + 64u, orig_table);
+            g_orig_58b22f(16, 0, 11);
+            g_orig_58b1e5(64, 64, 11);
+            g_orig_58b3af(128, 128, 11);
+            g_emms();
+            g_orig_58b68d(192, 192, 11);
+        } else {
+            porsche::render_stretch_span_table_build_0058b800(
+                porsche::render_stretch_x_offsets_006b3020, 0x00018000, 0, 0x0000c000, 0, 32, 11);
+            porsche::render_scanline_set_source_0058ad90(
+                shared_src_buf + 64u, porsche::render_stretch_x_offsets_006b3020);
+            porsche::render_scanline_stretch_pal8_to_16_keyed_0058b22f(16, 0, 11);
+            porsche::render_scanline_stretch_pal8_to_16_opaque_0058b1e5(64, 64, 11);
+            porsche::render_scanline_stretch_opaque_mmx_0058b3af(128, 128, 11);
+            porsche::render_scanline_stretch_opaque_p6_0058b68d(192, 192, 11);
+        }
+    });
+
+    std::printf("PASS cases=%u\n", g_cases);
+    return 0;
+}
