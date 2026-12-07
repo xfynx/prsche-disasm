@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sky frontier shared admission (2026-12-07)
+
+- [Run978](runs/978-sky-frontier-admission/README.md): admits the five zero-exposure TUs (`sky_inbuild_bindings_975.cpp`, `sky_number_925.cpp`, `sky_map_parameters_911.cpp`, `sky_grid_921.cpp`, `sky_grid_binding_975.cpp`) on top of [Run956](runs/956-sky-texture-vtable-owner/README.md). **547 compiled sources** (542 -> 547), **7 closed names / 8 references** (`005379f0`, `00537a40`, `00460c70`, `00460c80`, `005a21b8`, `00460ec0`, `00460d70`), **0 new names**, frontier 47/49 -> **40 unresolved names / 41 references**, zero compile/LNK2005 errors, no EXE.
+
 ### Accepted sky frontier ABI bindings (standalone, 2026-12-07)
 
 - [Run975](runs/975-sky-frontier-bindings/README.md) proves 10 ABI-preserving canonical-name bindings across 5 TUs (`005379f0`, `00537a40`, `00460c70`, `00460c80` naked `jmp` preserving `EAX`, transitive `0045f1b0` `void*`->`const void*`, `0045e8e0`, `0045dd90`, `0045e110`, `00460d70`, `00414f80`) and audits the 4 exact-name providers (`005a21b8`, `00460ec0`, `00468310`, `00468630`) against Run956: 576 original/C++ comparisons across `/Od` and `/O2`, 12/12 material mutations, attempt002 authoritative (attempt001 preserved). Establishes immediate zero-exposure admission for 7 symbols and documents vtable/scalar-dedup prerequisites for `0045e8e0`, `00468310`/`00468630`, `0045dd90`/`0045e110`, and `00414f80`.
