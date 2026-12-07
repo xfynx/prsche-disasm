@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sky-block scalar deduplication (standalone, 2026-12-07)
+
+- [Run980](runs/980-sky-block-scalar-dedup/README.md) provides `sky_noise_live_binding_980.cpp` as a one-for-one replacement for frozen Run949's `sky_noise_live_binding_949.cpp` (preserving `sky_noise_live_0044f2f0` -> `sky_noise_kernel_0044f2f0` and omitting the duplicate `sky_select_three_005b2600` so `sky_select_blend_920.cpp` is sole owner): 192 original/C++ comparisons across `/Od` and `/O2`, 5/5 material mutations, attempt001 authoritative. Audited the 6-TU sky-block admission closure (`919`+`975`+`916`+`918`+`920`+`980`) against Run956/Run978 excluding `949` with 0 `LNK2005` and 0 `LNK2019`, ready to close `0045dd90` and `0045e110` with zero new externals in Run983.
+
 ### Accepted sky frontier shared admission (2026-12-07)
 
 - [Run978](runs/978-sky-frontier-admission/README.md): admits the five zero-exposure TUs (`sky_inbuild_bindings_975.cpp`, `sky_number_925.cpp`, `sky_map_parameters_911.cpp`, `sky_grid_921.cpp`, `sky_grid_binding_975.cpp`) on top of [Run956](runs/956-sky-texture-vtable-owner/README.md). **547 compiled sources** (542 -> 547), **7 closed names / 8 references** (`005379f0`, `00537a40`, `00460c70`, `00460c80`, `005a21b8`, `00460ec0`, `00460d70`), **0 new names**, frontier 47/49 -> **40 unresolved names / 41 references**, zero compile/LNK2005 errors, no EXE.
