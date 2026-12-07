@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted flare final effect closure (standalone, 2026-12-08)
+
+- [Run990](runs/990-flare-final-effect-closure/README.md) recovers and natively proves the remaining children of `00459b50` (`00459d20` `3B` supplemented, `00459cb0` `109B`, `0045aae0` `7B`, `0045a1a0` `215B`, `00459d30` `1,136B`), external-linkage `scene_flare_vtable_005b3e70[4]` with slot 2 `0045aac0` (`32B` supplemented), and the three missing sky-row setters (`00468710` `44B`, `00468740` `60B`, `00468780` `60B`): 132 original/C++ comparisons across `/Od` and `/O2`, 14/14 material mutations, attempt004 authoritative (attempts 001-003 preserved). Audited with Run900 + Run912 + Run986 (`scene_flare_final_effect_986.cpp`) against Run988 with zero `LNK2005` and zero new externals for Run993 admission.
+
 ### Accepted splash stretch-blitter cluster (standalone, 2026-12-08)
 
 - [Run989](runs/989-splash-stretch-blitter/README.md) recovers and natively proves the zero-callee `0058ad90..0058b8d9` stretch-blit cluster (`0058b800`, `0058ad90`, `0058adae`, `0058b063`, `0058b1e5`, `0058b22f`, plus `original-index-supplement.json` entries for unindexed `0058b3af` `814B` and `0058b68d` `369B`) and `.bss`/`.data` owners (`render_stretch_x_offsets_006b3020[1552]`, `005e1e48`, `005e1e44`): 94 original/C++ comparisons across `/Od` and `/O2`, 14/14 material mutations, attempt003 authoritative (attempts 001-002 preserved). Closes all 9 transitive externals required for zero-exposure admission of `Run987` + `Run989` in Run993.
