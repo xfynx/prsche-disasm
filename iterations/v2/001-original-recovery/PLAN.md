@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted simulation boundaries closure (standalone, 2026-12-07)
+
+- [Run985](runs/985-sim-boundaries-closure/README.md) recovers and natively proves `0046d9b0` (`6B`), `004ac170` (`27B`), `004aea80` (`64B`), and `004b0a20` (`708B`, `?application_sim_boundary_004b0a20@porsche@@YAXXZ`) closing Run981's callees and matching the exact Run983 linker symbol: 72 original/C++ comparisons across `/Od` and `/O2`, 15/15 material mutations, attempt003 authoritative (attempts 001-002 preserved). Zero `functions.json` / `body_ranges` or Run983 closure storage overlaps; 6 unrecovered direct callees (`004ae9d0`, `00566430`, `004a5400`, `004af7c0`, `004b08f0`, `004b0680`) remain typed boundaries before `Run981`+`Run985` shared admission.
+
 ### Accepted splash and setup draw frontier (standalone, 2026-12-07)
 
 - [Run987](runs/987-splash-draw-frontier/README.md) recovers and natively proves `00562810` (`853B`, `?splash_progress_draw_overlay_00562810@porsche@@YAXPAXHHHH@Z`) and `00563440` (`897B`, `?splash_progress_draw_tile_00563440@porsche@@YAXPBXHHHH@Z`, plus forwarding wrapper `?game_setup_draw_resource_00563440@porsche@@YAXPBXIIII@Z`) closing three Run983 linker symbols: 52 original/C++ comparisons across `/Od` and `/O2`, 12/12 material mutations, attempt003 authoritative (attempts 001-002 preserved). Keeps unowned `006b3020` and the `0058ad90..0058b8d9` stretch-blit cluster strictly external.
