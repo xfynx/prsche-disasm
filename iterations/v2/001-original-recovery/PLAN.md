@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sky vertex and row vtables (standalone, 2026-12-07)
+
+- [Run979](runs/979-sky-vertex-row-vtables/README.md) recovers the three missing vtable slot bodies (`0045e8c0` 32B, `0044c380` 30B, `0053f1b0` 125B, with `original-index-supplement.json` for unindexed `0045e8c0`/`0053f1b0`) and defines extern-linkage host vtables `005b3f1c`, `005b3f28` (with `/alternatename` aliases for Run939's `const` symbols), and `005b3c94`: 48 original/C++ comparisons across `/Od` and `/O2`, 10/10 material mutations, attempt005 authoritative (attempts 001-004 preserved). Zero `functions.json` / `body_ranges` or Run956 closure overlaps; unblocks zero-exposure admission of `0045e8e0`, `00468310`, and `00468630` in Run983.
+
 ### Accepted simulation boundaries frontier (standalone, 2026-12-07)
 
 - [Run981](runs/981-sim-boundaries-frontier/README.md) recovers and natively proves `004af5c0` (410B, `?application_sim_boundary_004af5c0@porsche@@YAXXZ`) and `004a8660` (568B, `?application_sim_boundary_004a8660@porsche@@YAXXZ`) matching the exact Run956 linker symbols: 44 original/C++ comparisons across `/Od` and `/O2`, 11/11 material mutations, attempt002 authoritative (attempt001 preserved). Zero `functions.json` / `body_ranges` or Run956 closure storage overlaps; unrecovered callees (`0046d9b0`, `004ac170`, `004b0a20`, `004aea80`) remain typed external boundaries.

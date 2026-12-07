@@ -1,0 +1,331 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "porsche/application_alloc.hpp"
+#include "porsche/network_vtables.hpp"
+#include "render_driver_515.hpp"
+#include "scene_root_finish_secondary_destroy_711.hpp"
+#include "sky_rows_926.hpp"
+#include "sky_vertex_924.hpp"
+#include "sky_vertex_pass_driver_934.hpp"
+#include "sky_vertex_row_slots_979.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = unsigned char;
+
+static B arena[32768], saved_arena[32768];
+static B ctx_buf[0x1182c], saved_ctx[0x1182c];
+static B* const self = arena + 8192;
+static U scenario, operation, cases, log_count;
+static U log_words[128], saved_log[128], saved_count;
+static U regs_before[5], regs_after[5];
+
+static U addr(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static U read32(const void* p) {
+    U v = 0;
+    std::memcpy(&v, p, 4);
+    return v;
+}
+static void put32(void* p, U v) {
+    std::memcpy(p, &v, 4);
+}
+static void require(bool b, const char* msg) {
+    if (!b) {
+        std::printf("divergence %s case=%u op=%u scenario=%u\n", msg, cases, operation, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static void event(U tag, U a = 0) {
+    require(log_count + 2 <= 128, "log overflow");
+    log_words[log_count++] = tag;
+    log_words[log_count++] = a;
+}
+static void relocate_call(B* p, U base, U off, U expected, U target) {
+    require(p[off] == 0xe8 && base + off + 5 + read32(p + off + 1) == expected, "call identity");
+    put32(p + off + 1, target - (addr(p) + off + 5));
+}
+static void relocate_data(B* p, U off, U expected, U target) {
+    require(read32(p + off) == expected, "data relocation identity");
+    put32(p + off, target);
+}
+
+namespace porsche {
+
+extern const void* const sky_vertex_vtable_005b3f28[2];
+
+void* render_driver_context_0069e0d4 = nullptr;
+
+std::uint32_t __cdecl application_release_0059f050(void* address) {
+    event(0x59f050, addr(address));
+    return 0u;
+}
+
+void __fastcall secondary_destroy_body_0053f120(void* s) {
+    event(0x53f120, addr(s));
+    put32(s, addr(sky_row_group_vtable_005b3c94));
+}
+
+[[noreturn]] void __fastcall network_purecall_005a1056(
+    void*, void*, U, const std::uint8_t*, U) {
+    ExitProcess(99);
+}
+
+void __fastcall sky_vertex_pass_driver_0045f0a0(
+    void* s, void*, const void*, float, U) {
+    event(0x45f0a0, addr(s));
+}
+
+void* __fastcall sky_vertex_dtor_0045ebe0(
+    void* s, void*, U) {
+    event(0x45ebe0, addr(s));
+    return s;
+}
+
+} // namespace porsche
+
+static void* __fastcall mock_pass_cb(void* pass, void*, void* slot1, void* slot2) {
+    event(0x53f900, addr(pass));
+    event(0x53f901, addr(slot1));
+    event(0x53f902, addr(slot2));
+    if (scenario == 7 && pass == arena + 0x4000) {
+        put32(self + 0x08, addr(arena + 0x6000));
+    }
+    return reinterpret_cast<void*>(static_cast<std::uintptr_t>(read32(static_cast<B*>(pass) + 0x08)));
+}
+
+static const void* mock_pass_vtable[1] = {
+    reinterpret_cast<const void*>(&mock_pass_cb),
+};
+
+using DtorFn = void* (__fastcall*)(void*, void*, U);
+using ApplyFn = void (__fastcall*)(void*, void*, void*, U, I);
+
+static void check_regs() {
+    require(regs_before[0] == regs_after[0], "esp balance");
+    require(regs_before[1] == regs_after[1], "ebx preserved");
+    require(regs_before[2] == regs_after[2], "esi preserved");
+    require(regs_before[3] == regs_after[3], "edi preserved");
+    require(regs_before[4] == regs_after[4], "ebp preserved");
+}
+
+static void* call_dtor(DtorFn fn, U flg) {
+    void* r = nullptr;
+    B* obj = self;
+    __asm {
+        mov regs_before[0], esp
+        mov regs_before[4], ebx
+        mov regs_before[8], esi
+        mov regs_before[12], edi
+        mov regs_before[16], ebp
+        push flg
+        mov ecx, obj
+        call fn
+        mov regs_after[0], esp
+        mov regs_after[4], ebx
+        mov regs_after[8], esi
+        mov regs_after[12], edi
+        mov regs_after[16], ebp
+        mov r, eax
+    }
+    check_regs();
+    return r;
+}
+
+static void call_apply(ApplyFn fn, void* table, U arg2, I cnt) {
+    B* obj = self;
+    __asm {
+        mov regs_before[0], esp
+        mov regs_before[4], ebx
+        mov regs_before[8], esi
+        mov regs_before[12], edi
+        mov regs_before[16], ebp
+        push cnt
+        push arg2
+        push table
+        mov ecx, obj
+        call fn
+        mov regs_after[0], esp
+        mov regs_after[4], ebx
+        mov regs_after[8], esi
+        mov regs_after[12], edi
+        mov regs_after[16], ebp
+    }
+    check_regs();
+}
+
+static const U flags_table[8] = {
+    0u, 1u, 2u, 3u, 0xffffffffu, 0x80000000u, 0xfffffffeu, 0x01000001u,
+};
+
+struct ApplyCase {
+    I count;
+    U arg2;
+    U node_count;
+};
+
+static const ApplyCase apply_cases[8] = {
+    { 0, 0x11223344u, 1u },
+    { -1, 0x22334455u, 1u },
+    { static_cast<I>(0x80000000u), 0x33445566u, 1u },
+    { 1, 0x44556677u, 0u },
+    { 7, 0x55667788u, 1u },
+    { 3, 0x66778899u, 3u },
+    { 0x7fffffff, 0xdeadbeefu, 2u },
+    { 5, 0x76543210u, 3u },
+};
+
+static void setup() {
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    for (U i = 0; i < sizeof arena; ++i) {
+        arena[i] = static_cast<B>(i * 73u + scenario * 37u + operation * 19u + 7u);
+    }
+    for (U i = 0; i < sizeof ctx_buf; ++i) {
+        ctx_buf[i] = static_cast<B>(i * 41u + scenario * 13u + 3u);
+    }
+    porsche::render_driver_context_0069e0d4 = ctx_buf;
+    put32(ctx_buf + 0x117e4, 0xabcd1234u + scenario);
+
+    if (operation == 0) {
+        put32(self, 0x12345678u);
+    } else if (operation == 1) {
+        put32(self, 0x9abcdef0u);
+        put32(self + 0x04, addr(arena + 0x1000));
+    } else {
+        const ApplyCase& ac = apply_cases[scenario];
+        put32(self, addr(porsche::sky_row_group_vtable_005b3c94));
+        put32(self + 0x08, 0xa5a5a5a5u);
+        if (ac.node_count == 0u) {
+            put32(self + 0x04, 0u);
+        } else {
+            put32(self + 0x04, addr(arena + 0x4000));
+            const U idx1_vals[3] = { 0u, 2u, 3u };
+            const U idx2_vals[3] = { 0u, 5u, 1u };
+            for (U n = 0; n < ac.node_count; ++n) {
+                B* node = arena + 0x4000 + n * 0x100;
+                put32(node + 0x00, addr(mock_pass_vtable));
+                put32(node + 0x08, (n + 1 < ac.node_count) ? addr(arena + 0x4000 + (n + 1) * 0x100) : 0u);
+                put32(node + 0x18, idx1_vals[n]);
+                put32(node + 0x1c, idx2_vals[n]);
+            }
+        }
+    }
+}
+
+static void check_vtables() {
+    require(porsche::sky_vertex_base_vtable_005b3f1c[0] ==
+        reinterpret_cast<const void*>(&porsche::network_purecall_005a1056), "vtable 005b3f1c slot 0");
+    require(porsche::sky_vertex_base_vtable_005b3f1c[1] ==
+        reinterpret_cast<const void*>(&porsche::sky_vertex_base_dtor_0045e8c0), "vtable 005b3f1c slot 1");
+    require(porsche::sky_vertex_dynamic_vtable_005b3f28[0] ==
+        reinterpret_cast<const void*>(&porsche::sky_vertex_pass_driver_0045f0a0), "vtable 005b3f28 slot 0");
+    require(porsche::sky_vertex_dynamic_vtable_005b3f28[1] ==
+        reinterpret_cast<const void*>(&porsche::sky_vertex_dtor_0045ebe0), "vtable 005b3f28 slot 1");
+    require(porsche::sky_vertex_vtable_005b3f28 == porsche::sky_vertex_dynamic_vtable_005b3f28,
+        "vtable 005b3f28 alias identity");
+    require(porsche::sky_vertex_vtable_005b3f28[0] ==
+        reinterpret_cast<const void*>(&porsche::sky_vertex_pass_driver_0045f0a0), "vtable 005b3f28 alias slot 0");
+    require(porsche::sky_vertex_vtable_005b3f28[1] ==
+        reinterpret_cast<const void*>(&porsche::sky_vertex_dtor_0045ebe0), "vtable 005b3f28 alias slot 1");
+    require(porsche::sky_row_group_vtable_005b3c94[0] ==
+        reinterpret_cast<const void*>(&porsche::sky_row_group_dtor_0044c380), "vtable 005b3c94 slot 0");
+    require(porsche::sky_row_group_vtable_005b3c94[1] ==
+        reinterpret_cast<const void*>(&porsche::sky_row_group_apply_0053f1b0), "vtable 005b3c94 slot 1");
+}
+
+static void run_case(B* orig_fn) {
+    ++cases;
+    setup();
+    if (operation == 0) {
+        void* o = call_dtor(reinterpret_cast<DtorFn>(orig_fn), flags_table[scenario]);
+        std::memcpy(saved_arena, arena, sizeof arena);
+        std::memcpy(saved_ctx, ctx_buf, sizeof ctx_buf);
+        std::memcpy(saved_log, log_words, sizeof log_words);
+        saved_count = log_count;
+
+        setup();
+        DtorFn cpp_fn = (scenario % 2u == 0u)
+            ? porsche::sky_vertex_base_dtor_0045e8c0
+            : reinterpret_cast<DtorFn>(const_cast<void*>(porsche::sky_vertex_base_vtable_005b3f1c[1]));
+        void* c = call_dtor(cpp_fn, flags_table[scenario]);
+        require(o == c && o == self, "base dtor return self");
+    } else if (operation == 1) {
+        void* o = call_dtor(reinterpret_cast<DtorFn>(orig_fn), flags_table[scenario]);
+        std::memcpy(saved_arena, arena, sizeof arena);
+        std::memcpy(saved_ctx, ctx_buf, sizeof ctx_buf);
+        std::memcpy(saved_log, log_words, sizeof log_words);
+        saved_count = log_count;
+
+        setup();
+        DtorFn cpp_fn = (scenario % 2u == 0u)
+            ? porsche::sky_row_group_dtor_0044c380
+            : reinterpret_cast<DtorFn>(const_cast<void*>(porsche::sky_row_group_vtable_005b3c94[0]));
+        void* c = call_dtor(cpp_fn, flags_table[scenario]);
+        require(o == c && o == self, "row dtor return self");
+    } else {
+        const ApplyCase& ac = apply_cases[scenario];
+        void* const tbl = arena + 0x5000;
+        call_apply(reinterpret_cast<ApplyFn>(orig_fn), tbl, ac.arg2, ac.count);
+        std::memcpy(saved_arena, arena, sizeof arena);
+        std::memcpy(saved_ctx, ctx_buf, sizeof ctx_buf);
+        std::memcpy(saved_log, log_words, sizeof log_words);
+        saved_count = log_count;
+
+        setup();
+        ApplyFn cpp_fn = (scenario % 2u == 0u)
+            ? porsche::sky_row_group_apply_0053f1b0
+            : reinterpret_cast<ApplyFn>(const_cast<void*>(porsche::sky_row_group_vtable_005b3c94[1]));
+        call_apply(cpp_fn, tbl, ac.arg2, ac.count);
+    }
+
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(!std::memcmp(saved_ctx, ctx_buf, sizeof ctx_buf), "context state");
+    require(saved_count == log_count && !std::memcmp(saved_log, log_words, sizeof log_words), "ordered log");
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    check_vtables();
+
+    static const B body_0045e8c0[] = {@BODY_0045E8C0@};
+    static const B body_0044c380[] = {@BODY_0044C380@};
+    static const B body_0053f1b0[] = {@BODY_0053F1B0@};
+
+    B* page = static_cast<B*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "page alloc");
+
+    B* fn0 = page;
+    B* fn1 = page + 0x100;
+    B* fn2 = page + 0x200;
+    std::memcpy(fn0, body_0045e8c0, sizeof body_0045e8c0);
+    std::memcpy(fn1, body_0044c380, sizeof body_0044c380);
+    std::memcpy(fn2, body_0053f1b0, sizeof body_0053f1b0);
+
+    // 0045e8c0: HIGHLOW 0x005b3f1c at +0x0b; CALL 0x59f050 at +0x12
+    relocate_data(fn0, 0x0b, 0x005b3f1cu, addr(porsche::sky_vertex_base_vtable_005b3f1c));
+    relocate_call(fn0, 0x45e8c0u, 0x12u, 0x59f050u, addr(porsche::application_release_0059f050));
+
+    // 0044c380: CALL 0x53f120 at +0x03; CALL 0x59f050 at +0x10
+    relocate_call(fn1, 0x44c380u, 0x03u, 0x53f120u, addr(porsche::secondary_destroy_body_0053f120));
+    relocate_call(fn1, 0x44c380u, 0x10u, 0x59f050u, addr(porsche::application_release_0059f050));
+
+    // 0053f1b0: HIGHLOW 0x0069e0d4 at +0x1f
+    relocate_data(fn2, 0x1f, 0x0069e0d4u, addr(&porsche::render_driver_context_0069e0d4));
+
+    B* origs[3] = { fn0, fn1, fn2 };
+    for (operation = 0; operation < 3; ++operation) {
+        for (scenario = 0; scenario < 8; ++scenario) {
+            run_case(origs[operation]);
+        }
+    }
+
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
