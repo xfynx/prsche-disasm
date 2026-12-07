@@ -1,0 +1,757 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <array>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "sim_boundaries_frontier_981.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+
+namespace {
+
+static U scenario = 0u;
+static U cases = 0u;
+static U side = 0u;
+static U log_count = 0u;
+static U log_words[512]{};
+static U saved_log[512]{};
+static U saved_count = 0u;
+static unsigned short test_cw = 0x037fu;
+
+// Shared 004af5c0 mock state.
+static B road_header[32]{};
+static B road_slices[256]{};
+static U vec_header[2]{};
+static U elem_ptrs_a[8]{};
+static U elem_ptrs_b[8]{};
+static B elem_poses[8][0x20]{};
+static U bank0_entries[16]{};
+static U clock_seq[16]{};
+static U clock_seq_len = 0u;
+static U clock_idx = 0u;
+static I mock_4a8570_seq[16]{};
+static U mock_4a8570_seq_len = 0u;
+static U mock_4a8570_idx = 0u;
+static U relocate_vec_on_4b0a20 = 0u;
+
+// Shared 004a8660 state buffers.
+static B orig_656000[0x870]{};
+static B orig_5d1690 = 0u;
+static B saved_arena[porsche::application_state_bytes]{};
+static B saved_orig_656000[0x870]{};
+static B saved_orig_5d1690 = 0u;
+
+static U addr32(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+static U read32(const void* p) {
+    U v = 0u;
+    std::memcpy(&v, p, sizeof(v));
+    return v;
+}
+
+static void put32(void* p, U v) {
+    std::memcpy(p, &v, sizeof(v));
+}
+
+static void put_f32(void* p, float f) {
+    std::memcpy(p, &f, sizeof(f));
+}
+
+static void put_i16(void* p, std::int16_t v) {
+    std::memcpy(p, &v, sizeof(v));
+}
+
+static void require(bool ok, const char* label) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u side=%u\n",
+                    label, cases, scenario, side);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static U hash_cstr(const char* s) {
+    if (s == nullptr) {
+        return 0u;
+    }
+    U h = 2166136261u;
+    for (std::size_t i = 0u; s[i] != '\0'; ++i) {
+        h ^= static_cast<B>(s[i]);
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static void event(U tag, U a = 0u, U b = 0u, U c = 0u, U d = 0u) {
+    require(log_count + 5u <= 512u, "log-capacity");
+    log_words[log_count++] = tag;
+    log_words[log_count++] = a;
+    log_words[log_count++] = b;
+    log_words[log_count++] = c;
+    log_words[log_count++] = d;
+}
+
+static void call_rel(B* code, U base_va, U off, U expected_target, U actual_target) {
+    require(code[off] == 0xe8u &&
+                base_va + off + 5u + read32(code + off + 1u) == expected_target,
+            "call-relocation");
+    put32(code + off + 1u, actual_target - (addr32(code) + off + 5u));
+}
+
+static void dataw(B* code, U off, U expected_va, U actual_addr) {
+    require(read32(code + off) == expected_va, "data-relocation");
+    put32(code + off, actual_addr);
+}
+
+} // namespace
+
+namespace porsche {
+
+// Canonical Run956 shared storage definitions for isolated native testing.
+ApplicationStateArena application_state_006573e8{};
+
+std::uint32_t& ApplicationStateArena::word(std::uint32_t va) {
+    return words_[(va - application_state_base_va) / sizeof(std::uint32_t)];
+}
+
+const std::uint32_t& ApplicationStateArena::word(std::uint32_t va) const {
+    return words_[(va - application_state_base_va) / sizeof(std::uint32_t)];
+}
+
+std::uint8_t* ApplicationStateArena::bytes() noexcept {
+    return reinterpret_cast<std::uint8_t*>(words_.data());
+}
+
+const std::uint8_t* ApplicationStateArena::bytes() const noexcept {
+    return reinterpret_cast<const std::uint8_t*>(words_.data());
+}
+
+std::uint32_t global_005e99f4 = 0u;
+std::uint32_t application_audio_active_005d1734 = 0u;
+std::array<std::uint32_t, 146> frame_services_records_00656180{};
+static std::uint8_t fixture_flags_00656868[2]{};
+std::uint8_t& frame_services_byte_00656868 = fixture_flags_00656868[0];
+std::uint8_t& frame_services_byte_00656869 = fixture_flags_00656868[1];
+std::uint32_t frame_services_word_005d14b0 = 0x50u;
+static std::array<std::uint32_t, 5> fixture_words_005d1740{0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu};
+std::array<std::uint32_t, 5>& frame_services_words_005d1740 = fixture_words_005d1740;
+
+const RttiTypeInfoTable rtti_type_info_table_005c18f8{nullptr, nullptr};
+RttiTypeDescriptor<17> rtti_scene_elem_desc_005cf908{
+    {&rtti_type_info_table_005c18f8.destructor, nullptr}, ".?AVCSceneElem@@"};
+
+const float rectangle_zero_005b23f8 = 0.0f;
+const std::uint32_t audio_coded_quarter_005b2468 = 0x3e800000u;
+void* track_road_data_00628bc0 = nullptr;
+std::uint32_t audio_music_track_count_0065737c = 0u;
+char* application_audio_path_prefix_0065b318 = nullptr;
+const char application_audio_replay_text_005cce90[7] = "replay";
+const char application_audio_spl_text_005d1a04[5] = ".spl";
+AudioQueueBank00657308 audio_queue_banks_00657308[5]{};
+SimAudioRecord00656528 application_audio_records_00656528[32]{};
+
+// Mock endpoints for 004af5c0.
+std::uint32_t __cdecl audio_probe_clock_0053c2e0() {
+    const U val = (clock_idx < clock_seq_len) ? clock_seq[clock_idx++] : 0x70000000u;
+    event(0x53c2e0u, val);
+    return val;
+}
+
+std::uint32_t* __cdecl scene_elem_vector_get_0046d9b0() {
+    event(0x46d9b0u, vec_header[0], vec_header[1]);
+    return vec_header;
+}
+
+int __cdecl formatter_stdio_printf_005a177b(const char* format, ...) {
+    event(0x5a177bu, addr32(format), hash_cstr(format));
+    return 1;
+}
+
+std::uint32_t __cdecl formatter_compare_005a134b(
+    std::uint32_t element,
+    std::uint32_t arg1,
+    const void* scene_rtti,
+    const void* audio_rtti,
+    std::uint32_t arg4) {
+    event(0x5a134bu, element, arg1, addr32(scene_rtti), addr32(audio_rtti));
+    require(arg4 == 0u, "rtti-arg4");
+    if ((element & 0xffff0000u) == 0x10000000u) {
+        return element & 0x0000ffffu;
+    }
+    return 0u;
+}
+
+void* __fastcall audio_elem_pose_004ac170(void* audio_elem, void* unused_edx) {
+    (void)unused_edx;
+    const U idx = addr32(audio_elem);
+    event(0x4ac170u, idx);
+    require(idx >= 1u && idx <= 8u, "pose-idx");
+    return elem_poses[idx - 1u];
+}
+
+std::int32_t __cdecl application_sim_boundary_004a8570(
+    std::int32_t first, std::int32_t second, std::int32_t flag) {
+    const I ret = (mock_4a8570_idx < mock_4a8570_seq_len)
+                      ? mock_4a8570_seq[mock_4a8570_idx++]
+                      : 0;
+    event(0x4a8570u, static_cast<U>(first), static_cast<U>(second),
+          static_cast<U>(flag), static_cast<U>(ret));
+    return ret;
+}
+
+void __cdecl application_sim_boundary_004b0a20() {
+    event(0x4b0a20u);
+    if (relocate_vec_on_4b0a20 != 0u) {
+        vec_header[0] = addr32(elem_ptrs_b);
+        vec_header[1] = addr32(elem_ptrs_b) + 4u;
+    }
+}
+
+std::uint32_t __cdecl timed_callbacks_005366e0(std::uint32_t arg) {
+    event(0x5366e0u, arg);
+    return 0u;
+}
+
+// Mock endpoints for 004a8660.
+std::uint32_t __cdecl resource_loadat_quiet_0059db50(
+    const char* name, void* buffer, std::uint32_t max_bytes) {
+    event(0x59db50u, hash_cstr(name), addr32(buffer), max_bytes);
+    return 1u;
+}
+
+void __cdecl sim_audio_pool_reset_004aea80() {
+    event(0x4aea80u);
+}
+
+} // namespace porsche
+
+namespace {
+
+struct X87State {
+    unsigned short cw;
+    unsigned short sw;
+    U esp_before;
+    U esp_after;
+    B live0[10];
+    B live1[10];
+};
+
+template <typename Fn>
+static X87State invoke_cdecl(Fn fn) {
+    X87State s{};
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov s.esp_before, esp
+    }
+    fn();
+    __asm {
+        fnstcw s.cw
+        fnstsw s.sw
+        mov s.esp_after, esp
+        fstp tbyte ptr s.live0
+        fstp tbyte ptr s.live1
+        fnclex
+    }
+    require(s.esp_before == s.esp_after, "cdecl-stack-balance");
+    return s;
+}
+
+static void check_x87(const X87State& a, const X87State& b) {
+    require(a.cw == b.cw, "x87-control");
+    require((a.sw & 0x383fu) == (b.sw & 0x383fu), "x87-status-top");
+    require(std::memcmp(a.live0, b.live0, 10u) == 0 &&
+                std::memcmp(a.live1, b.live1, 10u) == 0,
+            "x87-live-stack");
+}
+
+static void pin_initial_data_bytes() {
+    // Pin raw original .rdata / .data bytes before any setup or test run.
+    std::uint64_t bias_bits = 0u;
+    std::memcpy(&bias_bits, &porsche::sim_sound_distance_bias_005b4bb0, 8u);
+    require(bias_bits == 0x4059000000000000ull, "pin-005b4bb0");
+    require(std::memcmp(porsche::sim_sound_load_failed_text_005d1c38, "FAILED\n\0", 8u) == 0,
+            "pin-005d1c38");
+    require(std::memcmp(porsche::sim_sound_load_ok_text_005d1c40, "OK\n\0", 4u) == 0,
+            "pin-005d1c40");
+    require(std::memcmp(porsche::sim_sound_load_start_text_005d1c44,
+                        "Loading track sounds...\0", 24u) == 0,
+            "pin-005d1c44");
+    require(std::memcmp(porsche::rtti_audio_elem_desc_005cfde8.decorated_name,
+                        ".?AVCAudioElem@@\0", 17u) == 0,
+            "pin-005cfde8");
+    require(porsche::rtti_audio_elem_desc_005cfde8.prefix.cached_name == nullptr,
+            "pin-005cfde8-cached");
+    require(std::memcmp(porsche::sim_game_text_005d1a0c, "game\0", 5u) == 0, "pin-005d1a0c");
+    require(porsche::sim_audio_channel_limit_005d1690 == 4u, "pin-005d1690");
+    orig_5d1690 = 4u;
+}
+
+static void setup_af5c0(U scen) {
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof(log_words));
+    clock_idx = 0u;
+    mock_4a8570_idx = 0u;
+    relocate_vec_on_4b0a20 = 0u;
+
+    std::memset(road_header, 0, sizeof(road_header));
+    std::memset(road_slices, 0, sizeof(road_slices));
+    put32(road_header + 0x0cu, addr32(road_slices));
+    put_f32(road_slices + 0x04u, 100.0f);
+    put_f32(road_slices + 0x0cu, 200.0f);
+    porsche::track_road_data_00628bc0 = road_header;
+
+    std::memset(elem_poses, 0, sizeof(elem_poses));
+    std::memset(bank0_entries, 0, sizeof(bank0_entries));
+    porsche::audio_queue_banks_00657308[0].entries_08 = bank0_entries;
+    porsche::audio_music_track_count_0065737c = 4u;
+
+    // Default bank0 sizes: slot 0 -> 0, slot 1 -> 128, slot 2 -> -4, slot 3 -> 64
+    bank0_entries[0] = 100u; bank0_entries[1] = 0u;
+    bank0_entries[2] = 200u; bank0_entries[3] = 128u;
+    bank0_entries[4] = 300u; bank0_entries[5] = static_cast<U>(-4);
+    bank0_entries[6] = 400u; bank0_entries[7] = 64u;
+
+    if (scen == 0u) {
+        porsche::application_audio_active_005d1734 = 0u;
+        porsche::frame_services_words_005d1740[4] = 1u;
+    } else if (scen == 1u) {
+        porsche::application_audio_active_005d1734 = 1u;
+        porsche::frame_services_words_005d1740[4] = 0u;
+    } else if (scen == 2u) {
+        porsche::application_audio_active_005d1734 = 1u;
+        porsche::frame_services_words_005d1740[4] = 0x7fu;
+        vec_header[0] = addr32(elem_ptrs_a);
+        vec_header[1] = addr32(elem_ptrs_a);
+        clock_seq[0] = 1000u;
+        clock_seq[1] = 1000u + 0x280u;
+        clock_seq[2] = 1000u + 0x280u;
+        clock_seq_len = 3u;
+    } else if (scen == 3u) {
+        porsche::application_audio_active_005d1734 = 1u;
+        porsche::frame_services_words_005d1740[4] = 1u;
+        vec_header[0] = addr32(elem_ptrs_a);
+        vec_header[1] = addr32(elem_ptrs_a);
+        clock_seq[0] = 100u;
+        clock_seq[1] = 200u;
+        clock_seq[2] = 300u;
+        clock_seq_len = 3u;
+    } else if (scen == 4u) {
+        // 5 elements exercising RTTI skip, distance > threshold, |dx|>|dz| vs |dx|<=|dz|,
+        // slot bounds, size <= 0, and retry until non--1.
+        porsche::application_audio_active_005d1734 = 1u;
+        porsche::frame_services_words_005d1740[4] = 1u;
+        elem_ptrs_a[0] = 0x20000001u; // non-audio
+        elem_ptrs_a[1] = 0x10000001u; // pose 1: dx=-150, dz=40 -> |dx|>|dz|, dist=160 >= 150
+        elem_ptrs_a[2] = 0x10000002u; // pose 2: dx=20, dz=-80 -> |dx|<=|dz|, dist=85 < 150, slot=-1
+        elem_ptrs_a[3] = 0x10000003u; // pose 3: dx=10, dz=10 -> |dx|<=|dz|, dist=12.5 < 150, slot=4 (>= count)
+        elem_ptrs_a[4] = 0x10000004u; // pose 4: dx=-10, dz=2 -> |dx|>|dz|, dist=10.5 < 150, slot=1 (size=128)
+        vec_header[0] = addr32(elem_ptrs_a);
+        vec_header[1] = addr32(elem_ptrs_a) + 20u;
+
+        // Pose 1
+        put_f32(elem_poses[0] + 0x00u, -50.0f);
+        put_f32(elem_poses[0] + 0x08u, 240.0f);
+        put_f32(elem_poses[0] + 0x10u, 50.0f);
+        put_i16(elem_poses[0] + 0x0eu, 1);
+
+        // Pose 2
+        put_f32(elem_poses[1] + 0x00u, 120.0f);
+        put_f32(elem_poses[1] + 0x08u, 120.0f);
+        put_f32(elem_poses[1] + 0x10u, 50.0f);
+        put_i16(elem_poses[1] + 0x0eu, -1);
+
+        // Pose 3
+        put_f32(elem_poses[2] + 0x00u, 110.0f);
+        put_f32(elem_poses[2] + 0x08u, 210.0f);
+        put_f32(elem_poses[2] + 0x10u, 50.0f);
+        put_i16(elem_poses[2] + 0x0eu, 4);
+
+        // Pose 4
+        put_f32(elem_poses[3] + 0x00u, 90.0f);
+        put_f32(elem_poses[3] + 0x08u, 202.0f);
+        put_f32(elem_poses[3] + 0x10u, 50.0f);
+        put_i16(elem_poses[3] + 0x0eu, 1);
+
+        clock_seq[0] = 500u;
+        clock_seq[1] = 600u;
+        clock_seq[2] = 700u;
+        clock_seq[3] = 800u;
+        clock_seq_len = 4u;
+        mock_4a8570_seq[0] = -1;
+        mock_4a8570_seq[1] = 3;
+        mock_4a8570_seq_len = 2u;
+    } else if (scen == 5u) {
+        // Exact equality boundary dist == threshold (must NOT pass), size == 0 / size < 0,
+        // negative track_count, and vec[0] relocation across loop iterations.
+        porsche::application_audio_active_005d1734 = 1u;
+        porsche::frame_services_words_005d1740[4] = 1u;
+        elem_ptrs_a[0] = 0x10000001u; // pose 1: dx=0, dz=125, p[4]=25 -> dist=125 == 125 -> skip
+        elem_ptrs_a[1] = 0x10000002u; // pose 2: dx=20, dz=0, p[4]=0, slot=0 (size=0) -> skip
+        elem_ptrs_a[2] = 0x10000003u; // pose 3: dx=20, dz=0, p[4]=0, slot=2 (size=-4) -> skip
+        elem_ptrs_a[3] = 0x10000004u; // pose 4: dx=4, dz=2, dist=4.5 < 100, slot=3 (size=64) -> 4a8570=-1
+        elem_ptrs_b[0] = 0x10000005u; // pose 5 after vec[0] switch: dx=10, dz=4, dist=11 < 100, slot=3
+        elem_ptrs_b[1] = 0x10000005u;
+        elem_ptrs_b[2] = 0x10000005u;
+        elem_ptrs_b[3] = 0x10000005u;
+        vec_header[0] = addr32(elem_ptrs_a);
+        vec_header[1] = addr32(elem_ptrs_a) + 16u;
+        relocate_vec_on_4b0a20 = 1u;
+
+        put_f32(elem_poses[0] + 0x00u, 100.0f);
+        put_f32(elem_poses[0] + 0x08u, 325.0f);
+        put_f32(elem_poses[0] + 0x10u, 25.0f);
+        put_i16(elem_poses[0] + 0x0eu, 3);
+
+        put_f32(elem_poses[1] + 0x00u, 120.0f);
+        put_f32(elem_poses[1] + 0x08u, 200.0f);
+        put_f32(elem_poses[1] + 0x10u, 0.0f);
+        put_i16(elem_poses[1] + 0x0eu, 0);
+
+        put_f32(elem_poses[2] + 0x00u, 120.0f);
+        put_f32(elem_poses[2] + 0x08u, 200.0f);
+        put_f32(elem_poses[2] + 0x10u, 0.0f);
+        put_i16(elem_poses[2] + 0x0eu, 2);
+
+        put_f32(elem_poses[3] + 0x00u, 104.0f);
+        put_f32(elem_poses[3] + 0x08u, 202.0f);
+        put_f32(elem_poses[3] + 0x10u, 0.0f);
+        put_i16(elem_poses[3] + 0x0eu, 3);
+
+        put_f32(elem_poses[4] + 0x00u, 110.0f);
+        put_f32(elem_poses[4] + 0x08u, 204.0f);
+        put_f32(elem_poses[4] + 0x10u, 0.0f);
+        put_i16(elem_poses[4] + 0x0eu, 3);
+
+        clock_seq[0] = 10u;
+        clock_seq[1] = 20u;
+        clock_seq[2] = 649u;  // 10 + 0x280 = 650, still < deadline
+        clock_seq[3] = 650u;  // == deadline -> breaks!
+        clock_seq[4] = 650u;  // == deadline -> FAILED
+        clock_seq_len = 5u;
+        mock_4a8570_seq[0] = -1;
+        mock_4a8570_seq[1] = -1;
+        mock_4a8570_seq[2] = -1;
+        mock_4a8570_seq[3] = -1;
+        mock_4a8570_seq[4] = -1;
+        mock_4a8570_seq_len = 5u;
+    } else if (scen == 6u) {
+        // Quarter weight sensitivity: |dx| = 60, |dz| = 40 -> dist = 60 + 40*0.25 = 70 vs 60+20=80;
+        // threshold = -25 + 100 = 75. Original passes (70 < 75), 0.5 weight fails (80 >= 75)!
+        porsche::application_audio_active_005d1734 = 1u;
+        porsche::frame_services_words_005d1740[4] = 1u;
+        elem_ptrs_a[0] = 0x10000001u;
+        vec_header[0] = addr32(elem_ptrs_a);
+        vec_header[1] = addr32(elem_ptrs_a) + 4u;
+
+        put_f32(elem_poses[0] + 0x00u, 160.0f);
+        put_f32(elem_poses[0] + 0x08u, 240.0f);
+        put_f32(elem_poses[0] + 0x10u, -25.0f);
+        put_i16(elem_poses[0] + 0x0eu, 1);
+
+        clock_seq[0] = 0u;
+        clock_seq[1] = 0x27fu; // 639 < 640
+        clock_seq[2] = 0x27fu; // 639 < 640 -> OK (mutating +0x284 changes nothing here, scen 5 checks +0x280 vs +0x284? Wait: let's add 0x280 exact!)
+        clock_seq_len = 3u;
+        mock_4a8570_seq[0] = 1;
+        mock_4a8570_seq_len = 1u;
+    }
+}
+
+static void init_656000_pair(B fill) {
+    std::memset(orig_656000, fill, sizeof(orig_656000));
+    orig_5d1690 = fill;
+
+    porsche::sim_audio_channel_limit_005d1690 = fill;
+    porsche::sim_audio_word_00656000 = 0x01010101u * fill;
+    porsche::sim_audio_word_00656004 = 0x01010101u * fill;
+    porsche::sim_audio_word_00656028 = 0x01010101u * fill;
+    porsche::sim_audio_word_00656034 = static_cast<I>(0x01010101u * fill);
+    std::memset(porsche::sim_audio_words_00656038, fill, sizeof(porsche::sim_audio_words_00656038));
+    std::memset(porsche::sim_audio_slots_00656058, fill, sizeof(porsche::sim_audio_slots_00656058));
+    std::memset(porsche::sim_audio_limits_00656158, fill, sizeof(porsche::sim_audio_limits_00656158));
+    porsche::frame_services_records_00656180.fill(0x01010101u * fill);
+    std::memset(porsche::sim_audio_flags_006563c8, fill, sizeof(porsche::sim_audio_flags_006563c8));
+    porsche::sim_audio_word_00656420 = 0x01010101u * fill;
+    std::memset(porsche::sim_audio_words_0065642c, fill, sizeof(porsche::sim_audio_words_0065642c));
+    std::memset(porsche::sim_audio_handles_0065644c, fill, sizeof(porsche::sim_audio_handles_0065644c));
+    porsche::sim_audio_handle_0065648c = static_cast<I>(0x01010101u * fill);
+    porsche::sim_audio_word_00656490 = 0x01010101u * fill;
+    porsche::sim_audio_word_00656494 = 0x01010101u * fill;
+    porsche::sim_audio_word_00656498 = 0x01010101u * fill;
+    porsche::sim_audio_volume_00656524 = 0x01010101u * fill;
+    std::memset(porsche::application_audio_records_00656528, fill,
+                sizeof(porsche::application_audio_records_00656528));
+    porsche::sim_audio_word_00656828 = 0x01010101u * fill;
+    porsche::sim_audio_word_0065682c = 0x01010101u * fill;
+    porsche::sim_audio_word_00656834 = static_cast<I>(0x01010101u * fill);
+    porsche::sim_audio_word_00656838 = 0x01010101u * fill;
+    porsche::sim_audio_word_0065683c = 0x01010101u * fill;
+    porsche::sim_audio_byte_00656840 = fill;
+    porsche::sim_audio_word_00656848 = 0x01010101u * fill;
+    porsche::sim_audio_byte_00656859 = fill;
+    porsche::sim_audio_byte_0065685a = fill;
+    porsche::sim_audio_word_0065685c = 0x01010101u * fill;
+    porsche::frame_services_byte_00656868 = fill;
+    porsche::frame_services_byte_00656869 = fill;
+}
+
+static void sync_cpp_656000_into(B* buf) {
+    // Reconstruct the 00656000..0065686f layout from C++ symbols (gaps keep their prior values).
+    put32(buf + 0x000u, porsche::sim_audio_word_00656000);
+    put32(buf + 0x004u, porsche::sim_audio_word_00656004);
+    put32(buf + 0x028u, porsche::sim_audio_word_00656028);
+    put32(buf + 0x034u, static_cast<U>(porsche::sim_audio_word_00656034));
+    std::memcpy(buf + 0x038u, porsche::sim_audio_words_00656038, 32u);
+    std::memcpy(buf + 0x058u, porsche::sim_audio_slots_00656058, 8u * 0x20u);
+    std::memcpy(buf + 0x158u, porsche::sim_audio_limits_00656158, 32u);
+    std::memcpy(buf + 0x180u, porsche::frame_services_records_00656180.data(), 146u * 4u);
+    std::memcpy(buf + 0x3c8u, porsche::sim_audio_flags_006563c8, 32u);
+    put32(buf + 0x420u, porsche::sim_audio_word_00656420);
+    std::memcpy(buf + 0x42cu, porsche::sim_audio_words_0065642c, 32u);
+    std::memcpy(buf + 0x44cu, porsche::sim_audio_handles_0065644c, 13u * 4u);
+    put32(buf + 0x48cu, static_cast<U>(porsche::sim_audio_handle_0065648c));
+    put32(buf + 0x490u, porsche::sim_audio_word_00656490);
+    put32(buf + 0x494u, porsche::sim_audio_word_00656494);
+    put32(buf + 0x498u, porsche::sim_audio_word_00656498);
+    put32(buf + 0x524u, porsche::sim_audio_volume_00656524);
+    std::memcpy(buf + 0x528u, porsche::application_audio_records_00656528, 32u * 0x18u);
+    put32(buf + 0x828u, porsche::sim_audio_word_00656828);
+    put32(buf + 0x82cu, porsche::sim_audio_word_0065682c);
+    put32(buf + 0x834u, static_cast<U>(porsche::sim_audio_word_00656834));
+    put32(buf + 0x838u, porsche::sim_audio_word_00656838);
+    put32(buf + 0x83cu, porsche::sim_audio_word_0065683c);
+    buf[0x840u] = porsche::sim_audio_byte_00656840;
+    put32(buf + 0x848u, porsche::sim_audio_word_00656848);
+    buf[0x859u] = porsche::sim_audio_byte_00656859;
+    buf[0x85au] = porsche::sim_audio_byte_0065685a;
+    put32(buf + 0x85cu, porsche::sim_audio_word_0065685c);
+    buf[0x868u] = porsche::frame_services_byte_00656868;
+    buf[0x869u] = porsche::frame_services_byte_00656869;
+}
+
+static void setup_a8660(U scen) {
+    static char prefix_a[] = "AUDIO\\";
+    static char prefix_b[] = "SAVED\\SUB\\";
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof(log_words));
+
+    for (std::size_t i = 0u; i < porsche::application_state_bytes; ++i) {
+        porsche::application_state_006573e8.bytes()[i] =
+            static_cast<B>((i * 37u + scen * 13u + 5u) & 0xffu);
+    }
+    init_656000_pair(static_cast<B>(0xa5u ^ (scen * 0x11u)));
+
+    porsche::frame_services_words_005d1740[1] = 0x12345678u + scen;
+    porsche::application_state_006573e8.word(0x00657430u) = 0x9abcdef0u ^ scen;
+    porsche::application_state_006573e8.word(0x00657ca4u) = 0x11223344u;
+
+    if (scen == 0u) {
+        porsche::application_state_006573e8.word(0x00657c94u) = 2u;
+        porsche::global_005e99f4 = 0u;
+        porsche::application_audio_active_005d1734 = 1u;
+        porsche::application_audio_path_prefix_0065b318 = prefix_a;
+    } else if (scen == 1u) {
+        porsche::application_state_006573e8.word(0x00657c94u) = 0u;
+        porsche::global_005e99f4 = 1u;
+        porsche::application_audio_active_005d1734 = 0u;
+        porsche::application_audio_path_prefix_0065b318 = prefix_a;
+    } else if (scen == 2u) {
+        porsche::application_state_006573e8.word(0x00657c94u) = 0u;
+        porsche::global_005e99f4 = 2u;
+        porsche::application_audio_active_005d1734 = 2u;
+        porsche::application_audio_path_prefix_0065b318 = prefix_b;
+    } else if (scen == 3u) {
+        porsche::application_state_006573e8.word(0x00657c94u) = 0u;
+        porsche::global_005e99f4 = 0xffffffffu; // signed < 2 -> "game.spl"
+        porsche::application_audio_active_005d1734 = 1u;
+        porsche::application_audio_path_prefix_0065b318 = prefix_b;
+    }
+}
+
+} // namespace
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    pin_initial_data_bytes();
+    require(addr32(orig_656000) + sizeof(orig_656000) < 0x80000000u, "low-2gb");
+
+    static const B body_4af5c0[] = {@BODY_004AF5C0@};
+    static const B body_4a8660[] = {@BODY_004A8660@};
+
+    B* const page = static_cast<B*>(
+        VirtualAlloc(nullptr, 4096u, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "page-alloc");
+
+    B* const orig_4af5c0 = page + 0x000u;
+    B* const orig_4a8660 = page + 0x200u;
+    std::memcpy(orig_4af5c0, body_4af5c0, sizeof(body_4af5c0));
+    std::memcpy(orig_4a8660, body_4a8660, sizeof(body_4a8660));
+
+    // Relocate 004af5c0.
+    dataw(orig_4af5c0, 0x001u, 0x005d1734u, addr32(&porsche::application_audio_active_005d1734));
+    dataw(orig_4af5c0, 0x011u, 0x005d1750u, addr32(&porsche::frame_services_words_005d1740[4]));
+    dataw(orig_4af5c0, 0x01eu, 0x00628bc0u, addr32(&porsche::track_road_data_00628bc0));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x037u, 0x0053c2e0u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_probe_clock_0053c2e0)));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x048u, 0x0046d9b0u,
+             addr32(reinterpret_cast<const void*>(&porsche::scene_elem_vector_get_0046d9b0)));
+    dataw(orig_4af5c0, 0x050u, 0x005d1c44u, addr32(porsche::sim_sound_load_start_text_005d1c44));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x05eu, 0x005a177bu,
+             addr32(reinterpret_cast<const void*>(&porsche::formatter_stdio_printf_005a177b)));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x066u, 0x0053c2e0u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_probe_clock_0053c2e0)));
+    dataw(orig_4af5c0, 0x084u, 0x005cfde8u, addr32(&porsche::rtti_audio_elem_desc_005cfde8));
+    dataw(orig_4af5c0, 0x089u, 0x005cf908u, addr32(&porsche::rtti_scene_elem_desc_005cf908));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x093u, 0x005a134bu,
+             addr32(reinterpret_cast<const void*>(&porsche::formatter_compare_005a134b)));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x0a5u, 0x004ac170u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_elem_pose_004ac170)));
+    dataw(orig_4af5c0, 0x0b4u, 0x005b23f8u, addr32(&porsche::rectangle_zero_005b23f8));
+    dataw(orig_4af5c0, 0x0cau, 0x005b23f8u, addr32(&porsche::rectangle_zero_005b23f8));
+    dataw(orig_4af5c0, 0x0e4u, 0x005b2468u, addr32(&porsche::audio_coded_quarter_005b2468));
+    dataw(orig_4af5c0, 0x0f0u, 0x005b2468u, addr32(&porsche::audio_coded_quarter_005b2468));
+    dataw(orig_4af5c0, 0x0ffu, 0x005b4bb0u, addr32(&porsche::sim_sound_distance_bias_005b4bb0));
+    dataw(orig_4af5c0, 0x11bu, 0x0065737cu, addr32(&porsche::audio_music_track_count_0065737c));
+    dataw(orig_4af5c0, 0x123u, 0x00657310u,
+          addr32(&porsche::audio_queue_banks_00657308[0].entries_08));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x134u, 0x004a8570u,
+             addr32(reinterpret_cast<const void*>(&porsche::application_sim_boundary_004a8570)));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x14cu, 0x004b0a20u,
+             addr32(reinterpret_cast<const void*>(&porsche::application_sim_boundary_004b0a20)));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x153u, 0x005366e0u,
+             addr32(reinterpret_cast<const void*>(&porsche::timed_callbacks_005366e0)));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x167u, 0x0053c2e0u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_probe_clock_0053c2e0)));
+    dataw(orig_4af5c0, 0x175u, 0x005d1c40u, addr32(porsche::sim_sound_load_ok_text_005d1c40));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x179u, 0x005a177bu,
+             addr32(reinterpret_cast<const void*>(&porsche::formatter_stdio_printf_005a177b)));
+    dataw(orig_4af5c0, 0x188u, 0x005d1c38u, addr32(porsche::sim_sound_load_failed_text_005d1c38));
+    call_rel(orig_4af5c0, 0x004af5c0u, 0x18cu, 0x005a177bu,
+             addr32(reinterpret_cast<const void*>(&porsche::formatter_stdio_printf_005a177b)));
+
+    // Relocate 004a8660.
+    dataw(orig_4a8660, 0x001u, 0x00657c94u,
+          addr32(porsche::application_state_006573e8.bytes() + (0x00657c94u - 0x006573e8u)));
+    dataw(orig_4a8660, 0x01eu, 0x0065b318u, addr32(&porsche::application_audio_path_prefix_0065b318));
+    dataw(orig_4a8660, 0x042u, 0x005e99f4u, addr32(&porsche::global_005e99f4));
+    dataw(orig_4a8660, 0x04fu, 0x005d1a0cu, addr32(porsche::sim_game_text_005d1a0c));
+    dataw(orig_4a8660, 0x056u, 0x005cce90u, addr32(porsche::application_audio_replay_text_005cce90));
+    dataw(orig_4a8660, 0x082u, 0x005d14b0u, addr32(&porsche::frame_services_word_005d14b0));
+    dataw(orig_4a8660, 0x089u, 0x005d1a04u, addr32(porsche::application_audio_spl_text_005d1a04));
+    call_rel(orig_4a8660, 0x004a8660u, 0x0b3u, 0x0059db50u,
+             addr32(reinterpret_cast<const void*>(&porsche::resource_loadat_quiet_0059db50)));
+    dataw(orig_4a8660, 0x0b9u, 0x005d1734u, addr32(&porsche::application_audio_active_005d1734));
+    dataw(orig_4a8660, 0x0dau, 0x00657430u,
+          addr32(porsche::application_state_006573e8.bytes() + (0x00657430u - 0x006573e8u)));
+    call_rel(orig_4a8660, 0x004a8660u, 0x1d4u, 0x004aea80u,
+             addr32(reinterpret_cast<const void*>(&porsche::sim_audio_pool_reset_004aea80)));
+    dataw(orig_4a8660, 0x1dbu, 0x005d1744u, addr32(&porsche::frame_services_words_005d1740[1]));
+    dataw(orig_4a8660, 0x208u, 0x005d1690u, addr32(&orig_5d1690));
+    dataw(orig_4a8660, 0x225u, 0x00657ca4u,
+          addr32(porsche::application_state_006573e8.bytes() + (0x00657ca4u - 0x006573e8u)));
+
+    struct RelocVa {
+        U off;
+        U va;
+    };
+    static const RelocVa relocs_656000[] = {
+        {0x0c5u, 0x00656184u}, {0x0d2u, 0x006563ccu}, {0x0e0u, 0x00656034u},
+        {0x0e6u, 0x00656848u}, {0x0f2u, 0x0065642cu}, {0x0f7u, 0x00656058u},
+        {0x108u, 0x00656158u}, {0x116u, 0x006563c8u}, {0x122u, 0x00656038u},
+        {0x129u, 0x00656000u}, {0x130u, 0x00656004u}, {0x136u, 0x00656828u},
+        {0x13bu, 0x00656838u}, {0x141u, 0x0065682cu}, {0x146u, 0x0065683cu},
+        {0x151u, 0x00656158u}, {0x159u, 0x00656834u}, {0x15fu, 0x00656498u},
+        {0x165u, 0x00656494u}, {0x16au, 0x00656530u}, {0x17au, 0x00656830u},
+        {0x182u, 0x0065644cu}, {0x188u, 0x00656450u}, {0x18eu, 0x00656454u},
+        {0x194u, 0x00656458u}, {0x19au, 0x0065645cu}, {0x1a0u, 0x00656460u},
+        {0x1a6u, 0x00656464u}, {0x1acu, 0x00656468u}, {0x1b2u, 0x0065646cu},
+        {0x1b8u, 0x00656470u}, {0x1beu, 0x00656474u}, {0x1c4u, 0x00656478u},
+        {0x1cau, 0x0065647cu}, {0x1d0u, 0x0065648cu}, {0x1e3u, 0x00656840u},
+        {0x1eau, 0x00656868u}, {0x1f0u, 0x00656869u}, {0x1f6u, 0x00656859u},
+        {0x1fcu, 0x0065685au}, {0x202u, 0x0065685cu}, {0x20fu, 0x00656028u},
+        {0x215u, 0x00656420u}, {0x21bu, 0x00656524u}, {0x22bu, 0x00656490u},
+    };
+    for (const auto& r : relocs_656000) {
+        dataw(orig_4a8660, r.off, r.va, addr32(orig_656000) + (r.va - 0x00656000u));
+    }
+
+    auto fn_orig_4af5c0 = reinterpret_cast<void(__cdecl*)()>(orig_4af5c0);
+    auto fn_orig_4a8660 = reinterpret_cast<void(__cdecl*)()>(orig_4a8660);
+
+    static const unsigned short cws[2] = {0x027fu, 0x037fu};
+    for (unsigned short cw : cws) {
+        test_cw = cw;
+
+        // 1. Test 004af5c0 across 7 scenarios.
+        for (U s = 0u; s < 7u; ++s) {
+            scenario = s;
+            side = 0u;
+            setup_af5c0(s);
+            const X87State x_orig = invoke_cdecl(fn_orig_4af5c0);
+            saved_count = log_count;
+            std::memcpy(saved_log, log_words, saved_count * sizeof(U));
+            const U orig_vec0 = vec_header[0];
+
+            side = 1u;
+            setup_af5c0(s);
+            const X87State x_cpp = invoke_cdecl(&porsche::application_sim_boundary_004af5c0);
+            check_x87(x_orig, x_cpp);
+            require(log_count == saved_count &&
+                        std::memcmp(log_words, saved_log, saved_count * sizeof(U)) == 0,
+                    "af5c0-log");
+            require(vec_header[0] == orig_vec0, "af5c0-vec");
+            ++cases;
+        }
+
+        // 2. Test 004a8660 across 4 scenarios.
+        for (U s = 0u; s < 4u; ++s) {
+            scenario = 100u + s;
+            side = 0u;
+            setup_a8660(s);
+            const X87State x_orig = invoke_cdecl(fn_orig_4a8660);
+            saved_count = log_count;
+            std::memcpy(saved_log, log_words, saved_count * sizeof(U));
+            std::memcpy(saved_arena, porsche::application_state_006573e8.bytes(),
+                        porsche::application_state_bytes);
+            std::memcpy(saved_orig_656000, orig_656000, sizeof(orig_656000));
+            saved_orig_5d1690 = orig_5d1690;
+
+            side = 1u;
+            setup_a8660(s);
+            const X87State x_cpp = invoke_cdecl(&porsche::application_sim_boundary_004a8660);
+            check_x87(x_orig, x_cpp);
+            require(log_count == saved_count &&
+                        std::memcmp(log_words, saved_log, saved_count * sizeof(U)) == 0,
+                    "a8660-log");
+            require(std::memcmp(porsche::application_state_006573e8.bytes(),
+                                saved_arena, porsche::application_state_bytes) == 0,
+                    "a8660-arena");
+            require(porsche::sim_audio_channel_limit_005d1690 == saved_orig_5d1690,
+                    "a8660-5d1690");
+
+            // Project C++ symbols into a copy of the initial 00656000 span and verify
+            // exact byte-for-byte parity (including untouched gap bytes).
+            B cpp_656000[0x870]{};
+            std::memcpy(cpp_656000, orig_656000, sizeof(cpp_656000));
+            sync_cpp_656000_into(cpp_656000);
+            require(std::memcmp(cpp_656000, saved_orig_656000, sizeof(cpp_656000)) == 0,
+                    "a8660-656000");
+            ++cases;
+        }
+    }
+
+    VirtualFree(page, 0, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}

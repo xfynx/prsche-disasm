@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted simulation boundaries frontier (standalone, 2026-12-07)
+
+- [Run981](runs/981-sim-boundaries-frontier/README.md) recovers and natively proves `004af5c0` (410B, `?application_sim_boundary_004af5c0@porsche@@YAXXZ`) and `004a8660` (568B, `?application_sim_boundary_004a8660@porsche@@YAXXZ`) matching the exact Run956 linker symbols: 44 original/C++ comparisons across `/Od` and `/O2`, 11/11 material mutations, attempt002 authoritative (attempt001 preserved). Zero `functions.json` / `body_ranges` or Run956 closure storage overlaps; unrecovered callees (`0046d9b0`, `004ac170`, `004b0a20`, `004aea80`) remain typed external boundaries.
+
 ### Accepted scene loaders frontier (standalone, 2026-12-07)
 
 - [Run982](runs/982-scene-loaders-frontier/README.md) recovers and natively proves `0059f8f0` (595B, `?scene_mapped_file_open_0059f8f0@porsche@@YIXPAX0PBDI@Z`, naked tail-jump preserving `AL`) and `00455570` (659B, `?scene_stage_tree_load_00455570@porsche@@YIXPAX0@Z`) matching the exact Run956 linker symbols: 56 original/C++ comparisons across `/Od` and `/O2`, 10/10 material mutations, attempt002 authoritative (attempt001 preserved). Zero `functions.json` / `body_ranges` or Run956 closure storage overlaps; unrecovered callees remain typed external boundaries.
