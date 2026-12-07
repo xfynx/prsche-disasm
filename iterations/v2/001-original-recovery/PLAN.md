@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted frontier closure admission 5 (2026-12-08)
+
+- [Run993](runs/993-frontier-closure-admission-5/README.md): admits the zero-exposure splash draw (`Run987` + `Run989`) and flare final effect (`Run900` + `Run912` + `Run986/scene_flare_final_effect_986.cpp` + `Run990`) closures on top of [Run988](runs/988-sky-vertex-tail-admission/README.md). **566 compiled sources** (`560 -> 566`), **4 closed names** (`00562810`, `00563440` tile + setup wrapper, `00459b50`), **0 new names**, frontier 35/36 -> **31 unresolved names / 32 references**, zero compile/`LNK2005` errors, no EXE.
+
 ### Accepted sim audio leaves & queue closures (standalone, 2026-12-08)
 
 - [Run991](runs/991-sim-audio-leaves-closure/README.md) recovers and natively proves 9 sim-audio functions (`004ae9d0` `171B`, `004a9890` `79B`, `00566430` `235B`, `00590d50` `38B`, `004a5400` `15B`, `004af7c0` `257B`, `00565e70` `44B`, `00565ea0` `93B`, `00566380` `52B`) plus `.bss`/`.data` (`00656864`, `005d174c`, `005d1d34`): 152 original/C++ comparisons across `/Od` and `/O2`, 16/16 material mutations, attempt006 authoritative (attempts 001-005 preserved).

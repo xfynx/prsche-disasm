@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-08. The latest shared build is [Run988](iterations/v2/001-original-recovery/runs/988-sky-vertex-tail-admission/README.md) (560 sources; `0045ee80` and `005a1f55` closed, 0 new names; frontier 35 names / 36 references, no EXE). The latest standalone continuations are [Run984](iterations/v2/001-original-recovery/runs/984-sky-vertex-tail-closure/README.md), [Run985](iterations/v2/001-original-recovery/runs/985-sim-boundaries-closure/README.md), and [Run987](iterations/v2/001-original-recovery/runs/987-splash-draw-frontier/README.md).
+Updated 2026-12-08. The latest shared build is [Run993](iterations/v2/001-original-recovery/runs/993-frontier-closure-admission-5/README.md) (566 sources; `00562810`, `00563440` tile+setup, and `00459b50` closed, 0 new names; frontier 31 names / 32 references, no EXE). The latest standalone continuations are [Run991](iterations/v2/001-original-recovery/runs/991-sim-audio-leaves-closure/README.md) and [Run992](iterations/v2/001-original-recovery/runs/992-sim-audio-queue-closure/README.md).
 
 ## Original binary analysis
 
