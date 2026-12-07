@@ -1,0 +1,888 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "scene_loaders_frontier_982.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+
+namespace {
+
+struct X87State {
+    unsigned short cw;
+    unsigned short sw;
+};
+
+static U scenario = 0u;
+static U cases = 0u;
+static U side = 0u;
+static U log_count = 0u;
+static U log_words[2048]{};
+static U saved_log[2048]{};
+static U saved_count = 0u;
+static unsigned short test_cw = 0x037fu;
+
+static B mapped_file_state_buf[0x14]{};
+static B saved_mapped_file_state[0x14]{};
+
+static B stream_arena[512]{};
+static U stream_arena_pos = 0u;
+static B saved_stream_arena[512]{};
+
+static B page_arena[16384]{};
+static U page_arena_pos = 0u;
+static B saved_page_arena[16384]{};
+
+static B mapped_source_buf[4096]{};
+static B saved_mapped_source_buf[4096]{};
+
+static B tree_slot_storage[4]{};
+static B tree_obj_storage[12]{};
+static B saved_tree_obj[12]{};
+
+static constexpr U kMaxNodes = 32u;
+static constexpr U kNodeBytes = 0x90u;
+static B node_arena[kMaxNodes * kNodeBytes]{};
+static U node_arena_pos = 0u;
+static B saved_node_arena[kMaxNodes * kNodeBytes]{};
+
+static B mock_fp1_storage[32]{};
+static B mock_fp2_storage[32]{};
+
+static U mock_stream_vtable[2]{};
+static U mock_alloc_null = 0u;
+static U mock_open1_ok = 0u;
+static U mock_open2_ok = 0u;
+static U mock_mapped_ptr_nonnull = 0u;
+static U mock_stream_size = 0u;
+static U mock_stream_read_ret = 0u;
+static U mock_chunk_size = 0u;
+static U mock_decompress_ret = 0u;
+
+struct FakeRecordInput {
+    U key;
+    U payload[31];
+};
+
+static const char* mock_prefix_str = "data\\fx\\";
+static U mock_fp1_open = 0u;
+static U mock_fp2_open = 0u;
+static U mock_fp1_count = 0u;
+static U mock_fp2_count = 0u;
+static FakeRecordInput mock_fp1_records[8]{};
+static FakeRecordInput mock_fp2_records[8]{};
+static U mock_fp1_cursor = 0u;
+static U mock_fp2_cursor = 0u;
+static U mock_fp1_stage = 0u;
+static U mock_fp2_stage = 0u;
+
+static U addr32(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+static void* ptr32(U addr) {
+    return reinterpret_cast<void*>(static_cast<std::uintptr_t>(addr));
+}
+
+static U read32(const void* p) {
+    U v = 0u;
+    std::memcpy(&v, p, sizeof(v));
+    return v;
+}
+
+static void put32(void* p, U v) {
+    std::memcpy(p, &v, sizeof(v));
+}
+
+static U load32(const void* base, U off) {
+    return read32(static_cast<const B*>(base) + off);
+}
+
+static void store32(void* base, U off, U v) {
+    put32(static_cast<B*>(base) + off, v);
+}
+
+static void require(bool ok, const char* label) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u side=%u\n",
+                    label, cases, scenario, side);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static void event(U tag, U a = 0u, U b = 0u, U c = 0u, U d = 0u) {
+    require(log_count + 5u <= 2048u, "log-capacity");
+    log_words[log_count++] = tag;
+    log_words[log_count++] = a;
+    log_words[log_count++] = b;
+    log_words[log_count++] = c;
+    log_words[log_count++] = d;
+}
+
+static U hash_bytes(const void* data, std::size_t len) {
+    if (data == nullptr) {
+        return 0u;
+    }
+    const auto* p = static_cast<const B*>(data);
+    U h = 2166136261u;
+    for (std::size_t i = 0u; i < len; ++i) {
+        h ^= p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static U hash_cstr(const char* s) {
+    if (s == nullptr) {
+        return 0u;
+    }
+    return hash_bytes(s, std::strlen(s));
+}
+
+static void call_rel(B* code, U base_va, U off, U expected_target, U actual_target) {
+    require(code[off] == 0xe8u &&
+                base_va + off + 5u + read32(code + off + 1u) == expected_target,
+            "call-relocation");
+    put32(code + off + 1u, actual_target - (addr32(code) + off + 5u));
+}
+
+static void dataw(B* code, U off, U expected_va, U actual_addr) {
+    require(read32(code + off) == expected_va, "data-relocation");
+    put32(code + off, actual_addr);
+}
+
+static void* __fastcall mock_stream_scalar_dtor(void* self, void* unused_edx, U flags) {
+    (void)unused_edx;
+    event(0x5c18ecu, addr32(self), flags);
+    return self;
+}
+
+static void* alloc_node(const void* entry) {
+    require(node_arena_pos < kMaxNodes, "node-arena-capacity");
+    B* const node = node_arena + node_arena_pos * kNodeBytes;
+    ++node_arena_pos;
+    std::memset(node, 0, kNodeBytes);
+    std::memcpy(node + 0x10u, entry, 0x80u);
+    return node;
+}
+
+// Simple deterministic BST insert keeping head->{parent(+4), left(+8), right(+c)} and count(+4) valid.
+static void* bst_insert_unique(void* tree, const void* entry, B& out_inserted) {
+    void* const head = ptr32(load32(tree, 0u));
+    const U key = load32(entry, 0u);
+    void* y = head;
+    void* x = ptr32(load32(head, 4u));
+    bool comp = true;
+    while (x != nullptr) {
+        y = x;
+        const U xkey = load32(x, 0x10u);
+        if (key == xkey) {
+            out_inserted = 0u;
+            return x;
+        }
+        comp = (key < xkey);
+        x = ptr32(load32(x, comp ? 8u : 0x0cu));
+    }
+    void* const n = alloc_node(entry);
+    store32(n, 4u, addr32(y));
+    if (y == head) {
+        store32(head, 4u, addr32(n));
+        store32(head, 8u, addr32(n));
+        store32(head, 0x0cu, addr32(n));
+    } else if (comp) {
+        store32(y, 8u, addr32(n));
+        if (addr32(y) == load32(head, 8u)) {
+            store32(head, 8u, addr32(n));
+        }
+    } else {
+        store32(y, 0x0cu, addr32(n));
+        if (addr32(y) == load32(head, 0x0cu)) {
+            store32(head, 0x0cu, addr32(n));
+        }
+    }
+    store32(tree, 4u, load32(tree, 4u) + 1u);
+    out_inserted = 1u;
+    return n;
+}
+
+static void* bst_insert_at(void* tree, void* y, const void* entry) {
+    void* const head = ptr32(load32(tree, 0u));
+    const U key = load32(entry, 0u);
+    void* const n = alloc_node(entry);
+    store32(n, 4u, addr32(y));
+    if (y == head) {
+        store32(head, 4u, addr32(n));
+        store32(head, 8u, addr32(n));
+        store32(head, 0x0cu, addr32(n));
+    } else if (key < load32(y, 0x10u)) {
+        store32(y, 8u, addr32(n));
+        if (addr32(y) == load32(head, 8u)) {
+            store32(head, 8u, addr32(n));
+        }
+    } else {
+        store32(y, 0x0cu, addr32(n));
+        if (addr32(y) == load32(head, 0x0cu)) {
+            store32(head, 0x0cu, addr32(n));
+        }
+    }
+    store32(tree, 4u, load32(tree, 4u) + 1u);
+    return n;
+}
+
+} // namespace
+
+namespace porsche {
+
+// Canonical Run956 storage owned elsewhere in production.
+std::uint32_t application_page_size_store = 4096u;
+std::uint32_t& application_page_size_006af3f8 = application_page_size_store;
+const char* startup_resource_prefix_0065b30c = nullptr;
+
+// Canonical Run956 & 968/972 callees instrumented as deterministic test boundaries.
+void* __cdecl application_page_alloc_0059ed40(std::uint32_t* bytes) {
+    const U req = (bytes != nullptr) ? *bytes : 0u;
+    const U aligned = (req + 15u) & ~15u;
+    require(page_arena_pos + aligned <= sizeof(page_arena), "page-arena-capacity");
+    void* const ptr = page_arena + page_arena_pos;
+    page_arena_pos += aligned;
+    event(0x59ed40u, req, addr32(ptr));
+    return ptr;
+}
+
+std::uint32_t __cdecl application_page_release_0059ed90(void* address) {
+    event(0x59ed90u, addr32(address));
+    return 1u;
+}
+
+void* __cdecl startup_network_allocate_0059ef90(std::uint32_t bytes) {
+    if (mock_alloc_null != 0u) {
+        event(0x59ef90u, bytes, 0u);
+        return nullptr;
+    }
+    const U aligned = (bytes + 15u) & ~15u;
+    require(stream_arena_pos + aligned <= sizeof(stream_arena), "stream-arena-capacity");
+    void* const ptr = stream_arena + stream_arena_pos;
+    stream_arena_pos += aligned;
+    event(0x59ef90u, bytes, addr32(ptr));
+    return ptr;
+}
+
+std::uint32_t __cdecl render_chunk_size_00571490(const void* header) {
+    event(0x571490u, addr32(header), read32(header));
+    return mock_chunk_size;
+}
+
+std::uint32_t __cdecl timed_callbacks_005366e0(std::uint32_t argument) {
+    event(0x5366e0u, argument);
+    return 0u;
+}
+
+std::uint32_t __cdecl codec_decompress_005713a0(const void* src, void* dst) {
+    event(0x5713a0u, addr32(src), addr32(dst));
+    if (mock_decompress_ret != 0u && dst != nullptr && mock_chunk_size > 0u) {
+        for (U i = 0u; i < mock_chunk_size && i < 64u; ++i) {
+            static_cast<B*>(dst)[i] = static_cast<B>((i * 17u) ^ 0x5au);
+        }
+    }
+    return mock_decompress_ret;
+}
+
+void* __fastcall stream_ctor_005a0d80(void* self, void* unused_edx) {
+    (void)unused_edx;
+    event(0x5a0d80u, addr32(self));
+    std::memset(self, 0, 0x2cu);
+    store32(self, 0x00u, addr32(mock_stream_vtable));
+    return self;
+}
+
+std::uint8_t __fastcall stream_open_005a0e40(
+    void* self, void* unused_edx, const char* path, std::uint32_t mode) {
+    (void)unused_edx;
+    const U ok = (mode == 1u) ? mock_open2_ok : mock_open1_ok;
+    event(0x5a0e40u, addr32(self), hash_cstr(path), mode, ok);
+    return static_cast<B>(ok);
+}
+
+std::uint32_t __fastcall stream_read_005a0e90(
+    void* self, void* unused_edx, void* dst, std::uint32_t bytes) {
+    (void)unused_edx;
+    event(0x5a0e90u, addr32(self), addr32(dst), bytes, mock_stream_read_ret);
+    if (dst != nullptr && mock_stream_read_ret > 0u) {
+        const U n = (mock_stream_read_ret <= 2048u) ? mock_stream_read_ret : 2048u;
+        for (U i = 0u; i < n; ++i) {
+            static_cast<B*>(dst)[i] = static_cast<B>((i * 13u + 7u) & 0xffu);
+        }
+    }
+    return mock_stream_read_ret;
+}
+
+std::uint32_t __fastcall stream_size_005a0ed0(void* self, void* unused_edx) {
+    (void)unused_edx;
+    event(0x5a0ed0u, addr32(self), mock_stream_size);
+    return mock_stream_size;
+}
+
+void __fastcall stream_close_005a0f00(void* self, void* unused_edx) {
+    (void)unused_edx;
+    event(0x5a0f00u, addr32(self));
+}
+
+void* __fastcall stream_map_ptr_005a0f30(void* self, void* unused_edx) {
+    (void)unused_edx;
+    void* const p = (mock_mapped_ptr_nonnull != 0u) ? mapped_source_buf : nullptr;
+    event(0x5a0f30u, addr32(self), addr32(p));
+    return p;
+}
+
+std::int32_t __cdecl formatter_entry_005a0fbf(char* output, const char* format, ...) {
+    std::va_list ap;
+    va_start(ap, format);
+    const int n = std::vsnprintf(output, 260u, format, ap);
+    va_end(ap);
+    event(0x5a0fbfu, hash_cstr(format), hash_cstr(output));
+    return static_cast<std::int32_t>(n);
+}
+
+FormatterOriginalDescriptor32* __cdecl file_fopen_0059e650(
+    const char* path, const char* mode) {
+    if (std::strstr(path, "particle.dat") != nullptr) {
+        FormatterOriginalDescriptor32* const fp = (mock_fp1_open != 0u)
+            ? reinterpret_cast<FormatterOriginalDescriptor32*>(mock_fp1_storage)
+            : nullptr;
+        event(0x59e650u, hash_cstr(path), hash_cstr(mode), addr32(fp));
+        return fp;
+    }
+    if (std::strstr(path, "carpart.dat") != nullptr) {
+        FormatterOriginalDescriptor32* const fp = (mock_fp2_open != 0u)
+            ? reinterpret_cast<FormatterOriginalDescriptor32*>(mock_fp2_storage)
+            : nullptr;
+        event(0x59e650u, hash_cstr(path), hash_cstr(mode), addr32(fp));
+        return fp;
+    }
+    require(false, "unexpected-fopen-path");
+    return nullptr;
+}
+
+std::uint32_t __cdecl crt_fread_005a20a1(
+    void* dst, std::uint32_t size, std::uint32_t count,
+    FormatterOriginalDescriptor32* stream) {
+    event(0x5a20a1u, size, count, addr32(stream));
+    if (stream == reinterpret_cast<FormatterOriginalDescriptor32*>(mock_fp1_storage)) {
+        if (mock_fp1_stage == 0u) {
+            require(size == 4u && count == 1u, "fp1-count-size");
+            std::memcpy(dst, &mock_fp1_count, 4u);
+            mock_fp1_stage = 1u;
+            return 1u;
+        }
+        if (mock_fp1_stage == 1u) {
+            require(size == 4u && count == 1u && mock_fp1_cursor < mock_fp1_count, "fp1-key");
+            std::memcpy(dst, &mock_fp1_records[mock_fp1_cursor].key, 4u);
+            mock_fp1_stage = 2u;
+            return 1u;
+        }
+        require(size == 0x7cu && count == 1u && mock_fp1_cursor < mock_fp1_count, "fp1-rec");
+        std::memcpy(dst, mock_fp1_records[mock_fp1_cursor].payload, 0x7cu);
+        ++mock_fp1_cursor;
+        mock_fp1_stage = 1u;
+        return 1u;
+    }
+    if (stream == reinterpret_cast<FormatterOriginalDescriptor32*>(mock_fp2_storage)) {
+        if (mock_fp2_stage == 0u) {
+            require(size == 4u && count == 1u, "fp2-count-size");
+            std::memcpy(dst, &mock_fp2_count, 4u);
+            mock_fp2_stage = 1u;
+            return 1u;
+        }
+        if (mock_fp2_stage == 1u) {
+            require(size == 4u && count == 1u && mock_fp2_cursor < mock_fp2_count, "fp2-key");
+            std::memcpy(dst, &mock_fp2_records[mock_fp2_cursor].key, 4u);
+            mock_fp2_stage = 2u;
+            return 1u;
+        }
+        require(size == 0x7cu && count == 1u && mock_fp2_cursor < mock_fp2_count, "fp2-rec");
+        std::memcpy(dst, mock_fp2_records[mock_fp2_cursor].payload, 0x7cu);
+        ++mock_fp2_cursor;
+        mock_fp2_stage = 1u;
+        return 1u;
+    }
+    require(false, "unexpected-fread-stream");
+    return 0u;
+}
+
+int __cdecl crt_fclose_005a2024(FormatterOriginalDescriptor32* stream) {
+    event(0x5a2024u, addr32(stream));
+    return 0;
+}
+
+void __fastcall scene_stage_tree_erase_00455930(
+    void* tree, void* unused_edx, void* node) {
+    (void)unused_edx;
+    event(0x455930u, addr32(tree), addr32(node));
+}
+
+static void* __fastcall instrumented_455980(
+    void* tree, void* unused_edx, void* out_pair, const void* entry) {
+    (void)unused_edx;
+    B inserted = 0u;
+    void* const node = bst_insert_unique(tree, entry, inserted);
+    store32(out_pair, 0u, addr32(node));
+    static_cast<B*>(out_pair)[4] = inserted;
+    event(0x455980u, addr32(tree), load32(entry, 0u),
+          hash_bytes(static_cast<const B*>(entry) + 4u, 0x7cu), addr32(node));
+    return out_pair;
+}
+
+__declspec(naked) void* __fastcall scene_stage_tree_insert_unique_00455980(
+    void*, void*, void*, const void*) {
+    __asm {
+        jmp instrumented_455980
+    }
+}
+
+static void* __fastcall instrumented_455d80(
+    void* tree, void* unused_edx, void* out_iter, void* x, void* y,
+    const void* entry) {
+    (void)unused_edx;
+    void* const node = bst_insert_at(tree, y, entry);
+    store32(out_iter, 0u, addr32(node));
+    event(0x455d80u, addr32(tree), addr32(x), addr32(y), load32(entry, 0u));
+    return out_iter;
+}
+
+__declspec(naked) void* __fastcall scene_stage_tree_insert_at_00455d80(
+    void*, void*, void*, void*, void*, const void*) {
+    __asm {
+        jmp instrumented_455d80
+    }
+}
+
+void __fastcall scene_stage_tree_iter_prev_00423620(void* iter, void* unused_edx) {
+    (void)unused_edx;
+    void* esi = ptr32(load32(iter, 0u));
+    const U before = addr32(esi);
+    if (static_cast<B*>(esi)[0] == 0u) {
+        void* const p = ptr32(load32(esi, 4u));
+        if (load32(p, 4u) == addr32(esi)) {
+            store32(iter, 0u, load32(esi, 0x0cu));
+            event(0x423620u, before, load32(iter, 0u));
+            return;
+        }
+    }
+    void* edx = ptr32(load32(esi, 8u));
+    if (edx != nullptr) {
+        void* eax = ptr32(load32(edx, 0x0cu));
+        while (eax != nullptr) {
+            edx = eax;
+            eax = ptr32(load32(edx, 0x0cu));
+        }
+        store32(iter, 0u, addr32(edx));
+        event(0x423620u, before, load32(iter, 0u));
+        return;
+    }
+    void* eax = ptr32(load32(esi, 4u));
+    while (addr32(esi) == load32(eax, 8u)) {
+        esi = eax;
+        store32(iter, 0u, addr32(esi));
+        eax = ptr32(load32(eax, 4u));
+    }
+    store32(iter, 0u, addr32(eax));
+    event(0x423620u, before, load32(iter, 0u));
+}
+
+static void* __fastcall instrumented_424060(
+    void* self, void* unused_edx, const unsigned int* first, const unsigned char* second) {
+    (void)unused_edx;
+    const U f = *first;
+    const B s = *second;
+    event(0x424060u, f, static_cast<U>(s));
+    put32(self, f);
+    static_cast<B*>(self)[4] = s;
+    return self;
+}
+
+__declspec(naked) void __fastcall tiny_copy_word_byte_00424060(
+    void*, void*, const unsigned int*, const unsigned char*) {
+    __asm {
+        jmp instrumented_424060
+    }
+}
+
+static void* __fastcall instrumented_423e90(
+    void* self, void* unused_edx, const void* source) {
+    (void)unused_edx;
+    const U f = read32(source);
+    const B s = static_cast<const B*>(source)[4];
+    event(0x423e90u, f, static_cast<U>(s));
+    put32(self, f);
+    static_cast<B*>(self)[4] = s;
+    return self;
+}
+
+__declspec(naked) void __fastcall tiny_copy_f_00423e90(
+    void*, void*, const void*) {
+    __asm {
+        jmp instrumented_423e90
+    }
+}
+
+} // namespace porsche
+
+namespace {
+
+static const B kOrigBody_0059f8f0[] = { @BODY_0059F8F0@ };
+static const B kOrigBody_00455570[] = { @BODY_00455570@ };
+static const B kOrigParticleDefault_005cecc8[] = { @DATA_005CECC8@ };
+
+static B* alloc_exec(const B* code, std::size_t size) {
+    void* const mem = VirtualAlloc(nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    require(mem != nullptr, "virtual-alloc-exec");
+    std::memcpy(mem, code, size);
+    return static_cast<B*>(mem);
+}
+
+static X87State invoke_59f8f0(void* fn, void* self, const char* path, U flags, B& out_al) {
+    X87State x87_out{};
+    B ret_al = 0u;
+    const unsigned short cw = test_cw;
+    __asm {
+        fnclex
+        fldcw cw
+        push flags
+        push path
+        mov ecx, self
+        xor edx, edx
+        mov eax, fn
+        call eax
+        mov ret_al, al
+        fnstcw x87_out.cw
+        fnstsw x87_out.sw
+    }
+    out_al = ret_al;
+    return x87_out;
+}
+
+static X87State invoke_455570(void* fn, void* slot) {
+    X87State x87_out{};
+    const unsigned short cw = test_cw;
+    __asm {
+        fnclex
+        fldcw cw
+        mov ecx, slot
+        xor edx, edx
+        mov eax, fn
+        call eax
+        fnstcw x87_out.cw
+        fnstsw x87_out.sw
+    }
+    return x87_out;
+}
+
+static void check_x87(const X87State& a, const X87State& b) {
+    require(a.cw == b.cw && (a.sw & 0x3f7fu) == (b.sw & 0x3f7fu), "x87-state");
+}
+
+struct Case59f8f0 {
+    const char* name;
+    const char* path;
+    U flags;
+    bool pre_has_data;
+    bool pre_has_owner;
+    bool alloc_null;
+    U open1_ok;
+    U open2_ok;
+    U mapped_nonnull;
+    U stream_size;
+    U read_ret;
+    U chunk_size;
+    U decompress_ret;
+    U page_size;
+};
+
+static void setup_59f8f0(const Case59f8f0& c) {
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof(log_words));
+    std::memset(stream_arena, 0x11, sizeof(stream_arena));
+    stream_arena_pos = 0u;
+    std::memset(page_arena, 0x22, sizeof(page_arena));
+    page_arena_pos = 0u;
+    std::memset(mapped_source_buf, 0x33, sizeof(mapped_source_buf));
+    store32(mapped_source_buf, 0u, 0x12345678u);
+    std::memset(mapped_file_state_buf, 0, sizeof(mapped_file_state_buf));
+
+    mock_stream_vtable[0] = addr32(reinterpret_cast<void*>(mock_stream_scalar_dtor));
+    mock_stream_vtable[1] = 0u;
+
+    if (c.pre_has_data) {
+        B* const pre_buf = page_arena + 0x2000u;
+        store32(mapped_file_state_buf, 0x04u, addr32(pre_buf));
+        store32(mapped_file_state_buf, 0x08u, 0x777u);
+    }
+    if (c.pre_has_owner) {
+        B* const pre_owner = stream_arena + 0x100u;
+        store32(pre_owner, 0u, addr32(mock_stream_vtable));
+        store32(mapped_file_state_buf, 0x00u, addr32(pre_owner));
+    }
+    store32(mapped_file_state_buf, 0x0cu, 0x555u);
+    mapped_file_state_buf[0x10u] = 0xaau;
+
+    mock_alloc_null = c.alloc_null ? 1u : 0u;
+    mock_open1_ok = c.open1_ok;
+    mock_open2_ok = c.open2_ok;
+    mock_mapped_ptr_nonnull = c.mapped_nonnull;
+    mock_stream_size = c.stream_size;
+    mock_stream_read_ret = c.read_ret;
+    mock_chunk_size = c.chunk_size;
+    mock_decompress_ret = c.decompress_ret;
+    porsche::application_page_size_store = c.page_size;
+}
+
+static FakeRecordInput make_rec(U key, U seed) {
+    FakeRecordInput r{};
+    r.key = key;
+    for (U i = 0u; i < 31u; ++i) {
+        r.payload[i] = seed * 0x10001u + i * 0x101u + 3u;
+    }
+    return r;
+}
+
+struct Case455570 {
+    const char* name;
+    bool pre_populated;
+    bool fp1_open;
+    U fp1_count;
+    bool fp2_open;
+    U fp2_count;
+};
+
+static void setup_455570(const Case455570& c) {
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof(log_words));
+    std::memset(node_arena, 0, sizeof(node_arena));
+    node_arena_pos = 0u;
+    std::memset(tree_obj_storage, 0, sizeof(tree_obj_storage));
+    std::memset(tree_slot_storage, 0, sizeof(tree_slot_storage));
+
+    porsche::startup_resource_prefix_0065b30c = mock_prefix_str;
+
+    // Allocate head sentinel node at index 0.
+    B* const head = node_arena;
+    node_arena_pos = 1u;
+    head[0] = 0u;
+    store32(head, 4u, 0u);
+    store32(head, 8u, addr32(head));
+    store32(head, 0x0cu, addr32(head));
+
+    store32(tree_obj_storage, 0u, addr32(head));
+    store32(tree_obj_storage, 4u, 0u);
+    store32(tree_slot_storage, 0u, addr32(tree_obj_storage));
+
+    if (c.pre_populated) {
+        B* const dummy = node_arena + kNodeBytes;
+        node_arena_pos = 2u;
+        store32(dummy, 0x10u, 999u);
+        store32(head, 4u, addr32(dummy));
+        store32(head, 8u, addr32(dummy));
+        store32(head, 0x0cu, addr32(dummy));
+        store32(tree_obj_storage, 4u, 1u);
+    }
+
+    mock_fp1_open = c.fp1_open ? 1u : 0u;
+    mock_fp1_count = c.fp1_count;
+    mock_fp1_cursor = 0u;
+    mock_fp1_stage = 0u;
+    std::memset(mock_fp1_records, 0, sizeof(mock_fp1_records));
+    if (c.fp1_count >= 3u) {
+        mock_fp1_records[0] = make_rec(20u, 1u);
+        mock_fp1_records[1] = make_rec(10u, 2u);
+        mock_fp1_records[2] = make_rec(30u, 3u);
+    }
+    if (c.fp1_count >= 4u) {
+        mock_fp1_records[3] = make_rec(25u, 4u);
+    }
+
+    mock_fp2_open = c.fp2_open ? 1u : 0u;
+    mock_fp2_count = c.fp2_count;
+    mock_fp2_cursor = 0u;
+    mock_fp2_stage = 0u;
+    std::memset(mock_fp2_records, 0, sizeof(mock_fp2_records));
+    if (c.fp2_count >= 7u) {
+        mock_fp2_records[0] = make_rec(5u, 11u);           // < min (y == head->left fast path)
+        mock_fp2_records[1] = make_rec(10u, 12u);          // duplicate (!comp, where_key == 10)
+        mock_fp2_records[2] = make_rec(22u, 13u);          // between 20 and 25 (comp && y!=left -> iter_prev -> insert at y=25)
+        mock_fp2_records[3] = make_rec(20u, 14u);          // duplicate via comp && iter_prev (22 -> 20)
+        mock_fp2_records[4] = make_rec(40u, 15u);          // > max (!comp -> insert)
+        mock_fp2_records[5] = make_rec(0x80000001u, 16u);  // unsigned high-bit key (> 40 unsigned, < 0 signed)
+        mock_fp2_records[6] = make_rec(15u, 17u);          // > 10, < 20 (!comp -> insert)
+    }
+}
+
+} // namespace
+
+int main() {
+    require(sizeof(kOrigBody_0059f8f0) == 595u, "size-59f8f0");
+    require(sizeof(kOrigBody_00455570) == 659u, "size-455570");
+    require(sizeof(kOrigParticleDefault_005cecc8) == 124u &&
+                std::memcmp(porsche::scene_particle_default_005cecc8,
+                            kOrigParticleDefault_005cecc8, 124u) == 0,
+            "particle-default-bytes");
+
+    B* const orig_59f8f0 = alloc_exec(kOrigBody_0059f8f0, sizeof(kOrigBody_0059f8f0));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x023u, 0x0059ed90u, addr32(reinterpret_cast<void*>(porsche::application_page_release_0059ed90)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x041u, 0x0059ef90u, addr32(reinterpret_cast<void*>(porsche::startup_network_allocate_0059ef90)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x04fu, 0x005a0d80u, addr32(reinterpret_cast<void*>(porsche::stream_ctor_005a0d80)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x067u, 0x005a0e40u, addr32(reinterpret_cast<void*>(porsche::stream_open_005a0e40)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x072u, 0x005a0f30u, addr32(reinterpret_cast<void*>(porsche::stream_map_ptr_005a0f30)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x07bu, 0x005a0ed0u, addr32(reinterpret_cast<void*>(porsche::stream_size_005a0ed0)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x094u, 0x005a0f00u, addr32(reinterpret_cast<void*>(porsche::stream_close_005a0f00)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0aau, 0x005a0e40u, addr32(reinterpret_cast<void*>(porsche::stream_open_005a0e40)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0b5u, 0x005a0ed0u, addr32(reinterpret_cast<void*>(porsche::stream_size_005a0ed0)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0bfu, 0x0059ed40u, addr32(reinterpret_cast<void*>(porsche::application_page_alloc_0059ed40)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0cdu, 0x005a0e90u, addr32(reinterpret_cast<void*>(porsche::stream_read_005a0e90)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0ebu, 0x0059ed90u, addr32(reinterpret_cast<void*>(porsche::application_page_release_0059ed90)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x11eu, 0x00571490u, addr32(reinterpret_cast<void*>(porsche::render_chunk_size_00571490)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x15du, 0x0059ed40u, addr32(reinterpret_cast<void*>(porsche::application_page_alloc_0059ed40)));
+    dataw(orig_59f8f0, 0x164u, 0x006af3f8u, addr32(&porsche::application_page_size_store));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x1c8u, 0x005366e0u, addr32(reinterpret_cast<void*>(porsche::timed_callbacks_005366e0)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x1e7u, 0x005713a0u, addr32(reinterpret_cast<void*>(porsche::codec_decompress_005713a0)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x209u, 0x0059ed90u, addr32(reinterpret_cast<void*>(porsche::application_page_release_0059ed90)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x21au, 0x0059ed90u, addr32(reinterpret_cast<void*>(porsche::application_page_release_0059ed90)));
+
+    static const char kOrigParticleFmt[] = "%sparticle.dat";
+    static const char kOrigReadMode[] = "rb";
+    static const char kOrigCarpartFmt[] = "%scarpart.dat";
+
+    B* const orig_455570 = alloc_exec(kOrigBody_00455570, sizeof(kOrigBody_00455570));
+    call_rel(orig_455570, 0x00455570u, 0x021u, 0x00455930u, addr32(reinterpret_cast<void*>(porsche::scene_stage_tree_erase_00455930)));
+    dataw(orig_455570, 0x039u, 0x0065b30cu, addr32(&porsche::startup_resource_prefix_0065b30c));
+    dataw(orig_455570, 0x046u, 0x005cedd0u, addr32(kOrigParticleFmt));
+    call_rel(orig_455570, 0x00455570u, 0x04bu, 0x005a0fbfu, addr32(reinterpret_cast<void*>(porsche::formatter_entry_005a0fbf)));
+    dataw(orig_455570, 0x058u, 0x005cedccu, addr32(kOrigReadMode));
+    call_rel(orig_455570, 0x00455570u, 0x05du, 0x0059e650u, addr32(reinterpret_cast<void*>(porsche::file_fopen_0059e650)));
+    dataw(orig_455570, 0x075u, 0x005cecc8u, addr32(kOrigParticleDefault_005cecc8));
+    call_rel(orig_455570, 0x00455570u, 0x08bu, 0x00455980u, addr32(reinterpret_cast<void*>(porsche::scene_stage_tree_insert_unique_00455980)));
+    call_rel(orig_455570, 0x00455570u, 0x09fu, 0x005a20a1u, addr32(reinterpret_cast<void*>(porsche::crt_fread_005a20a1)));
+    call_rel(orig_455570, 0x00455570u, 0x0bbu, 0x005a20a1u, addr32(reinterpret_cast<void*>(porsche::crt_fread_005a20a1)));
+    call_rel(orig_455570, 0x00455570u, 0x0cdu, 0x005a20a1u, addr32(reinterpret_cast<void*>(porsche::crt_fread_005a20a1)));
+    call_rel(orig_455570, 0x00455570u, 0x0ffu, 0x00455980u, addr32(reinterpret_cast<void*>(porsche::scene_stage_tree_insert_unique_00455980)));
+    call_rel(orig_455570, 0x00455570u, 0x10eu, 0x005a2024u, addr32(reinterpret_cast<void*>(porsche::crt_fclose_005a2024)));
+    dataw(orig_455570, 0x117u, 0x0065b30cu, addr32(&porsche::startup_resource_prefix_0065b30c));
+    dataw(orig_455570, 0x124u, 0x005cedbcu, addr32(kOrigCarpartFmt));
+    call_rel(orig_455570, 0x00455570u, 0x129u, 0x005a0fbfu, addr32(reinterpret_cast<void*>(porsche::formatter_entry_005a0fbf)));
+    dataw(orig_455570, 0x136u, 0x005cedccu, addr32(kOrigReadMode));
+    call_rel(orig_455570, 0x00455570u, 0x13bu, 0x0059e650u, addr32(reinterpret_cast<void*>(porsche::file_fopen_0059e650)));
+    call_rel(orig_455570, 0x00455570u, 0x157u, 0x005a20a1u, addr32(reinterpret_cast<void*>(porsche::crt_fread_005a20a1)));
+    call_rel(orig_455570, 0x00455570u, 0x17du, 0x005a20a1u, addr32(reinterpret_cast<void*>(porsche::crt_fread_005a20a1)));
+    call_rel(orig_455570, 0x00455570u, 0x18fu, 0x005a20a1u, addr32(reinterpret_cast<void*>(porsche::crt_fread_005a20a1)));
+    call_rel(orig_455570, 0x00455570u, 0x1fau, 0x00455d80u, addr32(reinterpret_cast<void*>(porsche::scene_stage_tree_insert_at_00455d80)));
+    call_rel(orig_455570, 0x00455570u, 0x210u, 0x00423620u, addr32(reinterpret_cast<void*>(porsche::scene_stage_tree_iter_prev_00423620)));
+    call_rel(orig_455570, 0x00455570u, 0x23cu, 0x00455d80u, addr32(reinterpret_cast<void*>(porsche::scene_stage_tree_insert_at_00455d80)));
+    call_rel(orig_455570, 0x00455570u, 0x25bu, 0x00424060u, addr32(reinterpret_cast<void*>(porsche::tiny_copy_word_byte_00424060)));
+    call_rel(orig_455570, 0x00455570u, 0x265u, 0x00423e90u, addr32(reinterpret_cast<void*>(porsche::tiny_copy_f_00423e90)));
+    call_rel(orig_455570, 0x00455570u, 0x280u, 0x005a2024u, addr32(reinterpret_cast<void*>(porsche::crt_fclose_005a2024)));
+
+    unsigned short saved_cw = 0u;
+    __asm { fnstcw saved_cw }
+
+    const unsigned short cws[2] = {0x037fu, 0x027fu};
+
+    const Case59f8f0 cases_59f8f0[] = {
+        {"mapped-uncompressed-preowner", "a.fsh", 0u, true, true, false, 1u, 0u, 1u, 256u, 0u, 0u, 0u, 4096u},
+        {"predata-flag1-open-fail", "b.fsh", 1u, true, false, false, 0u, 1u, 0u, 128u, 128u, 0u, 0u, 4096u},
+        {"mapped-zero-size", "c.fsh", 0u, false, false, false, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 4096u},
+        {"mapped-compressed-flag1-reject", "d.fsh", 1u, false, false, false, 1u, 0u, 1u, 200u, 0u, 512u, 1u, 4096u},
+        {"flag0x100-fallback-open-fail", "e.fsh", 0x100u, false, false, false, 1u, 0u, 0u, 200u, 0u, 0u, 0u, 4096u},
+        {"fallback-read-zero", "f.fsh", 0u, false, false, false, 0u, 1u, 0u, 300u, 0u, 0u, 0u, 4096u},
+        {"fallback-uncompressed-read", "g.fsh", 0u, false, false, false, 0u, 1u, 0u, 300u, 240u, 0u, 0u, 4096u},
+        {"mapped-compressed-fail-small", "h.fsh", 0u, false, false, false, 1u, 0u, 1u, 200u, 0u, 1024u, 0u, 4096u},
+        {"fallback-compressed-pages-ok", "i.fsh", 0u, false, false, false, 0u, 1u, 0u, 1200u, 1100u, 2048u, 1u, 64u},
+        {"mapped-compressed-34pages-ok", "j.fsh", 0u, false, false, false, 1u, 0u, 1u, 2200u, 0u, 3000u, 1u, 64u},
+        {"alloc-null-open-fail", "k.fsh", 0u, false, false, true, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 4096u},
+    };
+
+    const Case455570 cases_455570[] = {
+        {"clear-default-no-carpart", true, false, 0u, false, 0u},
+        {"empty-both-open", false, true, 0u, true, 0u},
+        {"full-bst-all-branches", false, true, 4u, true, 7u},
+    };
+
+    for (unsigned short cw : cws) {
+        test_cw = cw;
+
+        for (const auto& c : cases_59f8f0) {
+            ++cases;
+            ++scenario;
+            side = 0u;
+            setup_59f8f0(c);
+            B al0 = 0xffu;
+            const X87State x0 = invoke_59f8f0(orig_59f8f0, mapped_file_state_buf, c.path, c.flags, al0);
+            std::memcpy(saved_mapped_file_state, mapped_file_state_buf, sizeof(mapped_file_state_buf));
+            std::memcpy(saved_stream_arena, stream_arena, sizeof(stream_arena));
+            std::memcpy(saved_page_arena, page_arena, sizeof(page_arena));
+            std::memcpy(saved_mapped_source_buf, mapped_source_buf, sizeof(mapped_source_buf));
+            std::memcpy(saved_log, log_words, sizeof(log_words));
+            saved_count = log_count;
+
+            side = 1u;
+            setup_59f8f0(c);
+            B al1 = 0xffu;
+            const X87State x1 = invoke_59f8f0(
+                reinterpret_cast<void*>(porsche::scene_mapped_file_open_0059f8f0),
+                mapped_file_state_buf, c.path, c.flags, al1);
+
+            require(al0 == al1, "59f8f0-return-al");
+            require(std::memcmp(saved_mapped_file_state, mapped_file_state_buf, sizeof(mapped_file_state_buf)) == 0,
+                    "59f8f0-state");
+            require(std::memcmp(saved_stream_arena, stream_arena, sizeof(stream_arena)) == 0,
+                    "59f8f0-stream-arena");
+            require(std::memcmp(saved_page_arena, page_arena, sizeof(page_arena)) == 0,
+                    "59f8f0-page-arena");
+            require(std::memcmp(saved_mapped_source_buf, mapped_source_buf, sizeof(mapped_source_buf)) == 0,
+                    "59f8f0-mapped-buf");
+            require(saved_count == log_count &&
+                        std::memcmp(saved_log, log_words, sizeof(log_words)) == 0,
+                    "59f8f0-calls");
+            check_x87(x0, x1);
+        }
+
+        for (const auto& c : cases_455570) {
+            ++cases;
+            ++scenario;
+            side = 0u;
+            setup_455570(c);
+            const X87State x0 = invoke_455570(orig_455570, tree_slot_storage);
+            std::memcpy(saved_tree_obj, tree_obj_storage, sizeof(tree_obj_storage));
+            std::memcpy(saved_node_arena, node_arena, sizeof(node_arena));
+            std::memcpy(saved_log, log_words, sizeof(log_words));
+            saved_count = log_count;
+
+            side = 1u;
+            setup_455570(c);
+            const X87State x1 = invoke_455570(
+                reinterpret_cast<void*>(porsche::scene_stage_tree_load_00455570),
+                tree_slot_storage);
+
+            require(std::memcmp(saved_tree_obj, tree_obj_storage, sizeof(tree_obj_storage)) == 0,
+                    "455570-tree-obj");
+            require(std::memcmp(saved_node_arena, node_arena, sizeof(node_arena)) == 0,
+                    "455570-node-arena");
+            require(saved_count == log_count &&
+                        std::memcmp(saved_log, log_words, sizeof(log_words)) == 0,
+                    "455570-calls");
+            check_x87(x0, x1);
+        }
+    }
+
+    __asm {
+        fnclex
+        fldcw saved_cw
+    }
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}

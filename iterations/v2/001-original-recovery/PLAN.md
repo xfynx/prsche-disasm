@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted scene loaders frontier (standalone, 2026-12-07)
+
+- [Run982](runs/982-scene-loaders-frontier/README.md) recovers and natively proves `0059f8f0` (595B, `?scene_mapped_file_open_0059f8f0@porsche@@YIXPAX0PBDI@Z`, naked tail-jump preserving `AL`) and `00455570` (659B, `?scene_stage_tree_load_00455570@porsche@@YIXPAX0@Z`) matching the exact Run956 linker symbols: 56 original/C++ comparisons across `/Od` and `/O2`, 10/10 material mutations, attempt002 authoritative (attempt001 preserved). Zero `functions.json` / `body_ranges` or Run956 closure storage overlaps; unrecovered callees remain typed external boundaries.
+
 ### Accepted sky-block scalar deduplication (standalone, 2026-12-07)
 
 - [Run980](runs/980-sky-block-scalar-dedup/README.md) provides `sky_noise_live_binding_980.cpp` as a one-for-one replacement for frozen Run949's `sky_noise_live_binding_949.cpp` (preserving `sky_noise_live_0044f2f0` -> `sky_noise_kernel_0044f2f0` and omitting the duplicate `sky_select_three_005b2600` so `sky_select_blend_920.cpp` is sole owner): 192 original/C++ comparisons across `/Od` and `/O2`, 5/5 material mutations, attempt001 authoritative. Audited the 6-TU sky-block admission closure (`919`+`975`+`916`+`918`+`920`+`980`) against Run956/Run978 excluding `949` with 0 `LNK2005` and 0 `LNK2019`, ready to close `0045dd90` and `0045e110` with zero new externals in Run983.
