@@ -1,0 +1,353 @@
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "sky_vertex_tail_closure_984.hpp"
+#include "sky_vertex_ring_update_930.hpp"
+#include "porsche/formatter_lowio.hpp"
+
+using U = std::uint32_t;
+using U64 = std::uint64_t;
+using B = unsigned char;
+
+static B arena[32768], saved[32768];
+static B* const self_buf = arena + 8192;
+static U scenario, cases, rand_state;
+static std::int32_t fixture_errno;
+static unsigned short test_cw;
+
+static U addr(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+template <class F>
+static U code(F f) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(f)); }
+static U read32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void put32(void* p, U v) { std::memcpy(p, &v, 4); }
+
+static void require(bool b, const char* x) {
+    if (!b) {
+        std::printf("divergence %s case=%u scenario=%u\n", x, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static void bind_call(B* p, U base, U off, U expected, U target) {
+    require(p[off] == 0xe8 && base + off + 5 + read32(p + off + 1) == expected, "call identity");
+    put32(p + off + 1, target - (addr(p) + off + 5));
+}
+
+static void bind_data(B* p, U off, U expected, U target) {
+    require(read32(p + off) == expected, "data relocation identity");
+    put32(p + off, target);
+}
+
+namespace porsche {
+
+// Controlled endpoint for Run930's rand_unit_005561d0 call.
+float __cdecl rand_unit_005561d0() {
+    rand_state = rand_state * 1664525u + 1013904223u;
+    const U sample = (rand_state >> 16) & 0xffffu;
+    return static_cast<float>(sample) * 1.52587890625e-05f;
+}
+
+// Controlled scalars matching Run553's canonical definitions.
+extern const U64 audio_resampler_scalar_005b2750 = 0x3ff0000000000000ull;
+extern const U64 audio_resampler_scalar_005b24c0 = 0x0000000000000000ull;
+
+// Controlled errno endpoint matching porsche_original's 005a669e ABI.
+std::int32_t* __cdecl formatter_lowio_errno_005a669e() {
+    return &fixture_errno;
+}
+
+} // namespace porsche
+
+// Raw PE data constants for the original x86 image.
+static const U raw_floor_cw = 0x0000173fu;
+static const U raw_matherr_flag = 0x00002694u;
+static const U64 raw_pos_inf = 0x7ff0000000000000ull;
+static const U64 raw_dbl_max = 0x7fefffffffffffffull;
+alignas(4) static const B raw_xword_overflow[12] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x10, 0x44, 0x00, 0x00
+};
+alignas(4) static const B raw_xword_underflow[12] = {
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00, 0x30, 0x00, 0x00
+};
+struct RawMathName { U opcode; const char* name; };
+static const RawMathName raw_math_names[27] = {
+    {0x14u, "exp"}, {0x1du, "pow"}, {0x1au, "log"}, {0x1bu, "log10"},
+    {0x1fu, "sinh"}, {0x13u, "cosh"}, {0x21u, "tanh"}, {0x0eu, "asin"},
+    {0x0du, "acos"}, {0x0fu, "atan"}, {0x10u, "atan2"}, {0x05u, "sqrt"},
+    {0x1eu, "sin"}, {0x12u, "cos"}, {0x20u, "tan"}, {0x0cu, "ceil"},
+    {0x0bu, "floor"}, {0x15u, "fabs"}, {0x1cu, "modf"}, {0x19u, "ldexp"},
+    {0x11u, "_cabs"}, {0x18u, "_hypot"}, {0x16u, "fmod"}, {0x17u, "frexp"},
+    {0x22u, "_y0"}, {0x23u, "_y1"}, {0x24u, "_yn"},
+};
+static const void* raw_raise_exc_iat = reinterpret_cast<const void*>(&RaiseException);
+
+struct RingReg {
+    unsigned short cw, sw;
+    U before, after, b0, b1, s0, s1, d0, d1, p0, p1;
+    B live0[10], live1[10];
+};
+using RingFn = void(__fastcall*)(void*, void*, U);
+
+static RingReg invoke_ring(RingFn f, U column) {
+    RingReg r{};
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov r.before, esp
+        mov r.b0, ebx
+        mov r.s0, esi
+        mov r.d0, edi
+        mov r.p0, ebp
+    }
+    f(self_buf, reinterpret_cast<void*>(0x13572468u), column);
+    __asm {
+        fnstcw r.cw
+        fnstsw r.sw
+        mov r.after, esp
+        mov r.b1, ebx
+        mov r.s1, esi
+        mov r.d1, edi
+        mov r.p1, ebp
+        fstp tbyte ptr r.live0
+        fstp tbyte ptr r.live1
+        fnclex
+    }
+    require(r.before == r.after, "ring stack cleanup");
+    require(r.b0 == r.b1 && r.s0 == r.s1 && r.d0 == r.d1 && r.p0 == r.p1, "ring nonvolatile");
+    return r;
+}
+
+struct FloorReg {
+    unsigned short cw, sw;
+    U before, after, b0, b1, s0, s1, d0, d1, p0, p1;
+    U64 result_bits;
+    B live0[10], live1[10];
+};
+using FloorFn = double(__cdecl*)(double);
+
+static FloorReg invoke_floor(FloorFn f, U64 arg_bits) {
+    FloorReg r{};
+    const U lo = static_cast<U>(arg_bits & 0xffffffffu);
+    const U hi = static_cast<U>(arg_bits >> 32);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov r.before, esp
+        mov r.b0, ebx
+        mov r.s0, esi
+        mov r.d0, edi
+        mov r.p0, ebp
+        push hi
+        push lo
+        call f
+        add esp, 8
+        fnstcw r.cw
+        fnstsw r.sw
+        mov r.after, esp
+        mov r.b1, ebx
+        mov r.s1, esi
+        mov r.d1, edi
+        mov r.p1, ebp
+        fstp qword ptr r.result_bits
+        fstp tbyte ptr r.live0
+        fstp tbyte ptr r.live1
+        fnclex
+    }
+    require(r.before == r.after, "floor stack cleanup");
+    require(r.b0 == r.b1 && r.s0 == r.s1 && r.d0 == r.d1 && r.p0 == r.p1, "floor nonvolatile");
+    return r;
+}
+
+struct Shape {
+    U gate, c130, c134, count60, p64s, p64, ptr5c, count68, ptr6c, f84, f90, column, seed;
+};
+static const Shape ring_shapes[14] = {
+    {0, 0, 0, 0, 0, 0x4000, 0x5000, 0, 0x6000, 0x3f800000, 0x3f800000, 0, 1},
+    {1, 0, 0, 0, 0, 0x4000, 0x5000, 0, 0x6000, 0x3f800000, 0x3f800000, 0, 2},
+    {1, 0x1e, 0, 2, 0, 0x4000, 0x5000, 1, 0x6000, 0x40000000, 0x3f800000, 1, 3},
+    {1, 0x21, 0, 3, 0, 0x4000, 0x5000, 2, 0x6000, 0x3f800000, 0x40400000, 5, 4},
+    {1, 0x1f, 0, 1, 1, 0x138, 0x5000, 1, 0x6000, 0x3f800000, 0x3f000000, 3, 5},
+    {1, 0, 4, 2, 0, 0x4000, 0x5000, 4, 0x6000, 0xbf800000, 0x3f800000, 0, 6},
+    {1, 0, 0x20, 4, 0, 0x4000, 0x5000, 1, 0x6000, 0x3f800000, 0x7f800000, 2, 7},
+    {1, 0x10, 8, 0, 0, 0x4000, 0x5000, 3, 0x6000, 0x3f800000, 0x3f800000, 7, 8},
+    {1, 0, 4, 3, 0, 0x4000, 0x5000, 3, 0x7000, 0x3f800000, 0x3f800000, 0, 9},
+    {1, 0, 0, 0, 0, 0x4000, 0x7000, 0, 0x6000, 0x3f800000, 0x3f800000, 0, 10},
+    {1, 0x40, 2, 2, 0, 0x4000, 0x5000, 2, 0x6000, 0x00000000, 0x3f800000, 1, 11},
+    {1, 0x21, 0x10, 5, 0, 0x4000, 0x5000, 5, 0x6000, 0x3dcccccd, 0x41200000, 9, 12},
+    {1, 0xffffffff, 0, 2, 0, 0x4000, 0x5000, 2, 0x6000, 0x7fc00000, 0x80000000, 0xffffffff, 13},
+    {1, 0x1e, 4, 8, 0, 0x4000, 0x5000, 8, 0x6000, 0x3f800001, 0x3f800000, 4, 14},
+};
+
+static void setup_ring() {
+    const Shape& s = ring_shapes[scenario];
+    for (U i = 0; i < sizeof arena; ++i) arena[i] = static_cast<B>(i * 37u + scenario * 11u + 3u);
+    for (U i = 0; i < 13; ++i) {
+        const U bits = 0x3e800000u + i * 0x01111111u + scenario * 0x00010001u;
+        std::memcpy(self_buf + 0x138 + i * 4, &bits, 4);
+    }
+    put32(self_buf + 0x16c, scenario * 3u);
+    self_buf[0x74] = static_cast<B>(s.gate);
+    put32(self_buf + 0x130, s.c130);
+    put32(self_buf + 0x134, s.c134);
+    put32(self_buf + 0x58, s.count60);
+    put32(self_buf + 0x60, s.count60);
+    put32(self_buf + 0x64, s.p64s ? addr(self_buf + s.p64) : addr(arena + s.p64));
+    put32(self_buf + 0x5c, addr(arena + s.ptr5c));
+    put32(self_buf + 0x68, s.count68);
+    put32(self_buf + 0x6c, addr(arena + s.ptr6c));
+    put32(self_buf + 0x84, s.f84);
+    put32(self_buf + 0x90, s.f90);
+    rand_state = 0x12345678u + s.seed * 0x9e3779b9u;
+}
+
+static void run_ring(B* original) {
+    ++cases;
+    setup_ring();
+    RingReg a = invoke_ring(reinterpret_cast<RingFn>(original), ring_shapes[scenario].column);
+    std::memcpy(saved, arena, sizeof arena);
+    const U saved_rand = rand_state;
+
+    setup_ring();
+    RingReg b = invoke_ring(porsche::sky_vertex_child_0045ee80, ring_shapes[scenario].column);
+    require(!std::memcmp(saved, arena, sizeof arena), "ring arena");
+    require(saved_rand == rand_state, "ring prng");
+    require(a.cw == b.cw, "ring x87 control");
+    require((a.sw & 0x383f) == (b.sw & 0x383f), "ring x87 flags/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "ring x87 raw");
+}
+
+static const U64 floor_inputs[24] = {
+    0x0000000000000000ull, // +0.0
+    0x8000000000000000ull, // -0.0
+    0x3ff0000000000000ull, // 1.0
+    0xbff0000000000000ull, // -1.0
+    0x3fe0000000000000ull, // 0.5
+    0xbfe0000000000000ull, // -0.5
+    0x3ff0000000000001ull, // 1.0 + eps
+    0x3fffffffffffffffull, // 2.0 - eps
+    0xbff0000000000001ull, // -1.0 - eps
+    0xbfefffffffffffffull, // -1.0 + eps
+    0x40934b0000000000ull, // 1234.75
+    0xc093490000000000ull, // -1234.25
+    0x4330000000000000ull, // 2^52
+    0x4330000000000001ull, // 2^52 + 1
+    0xc338000000000001ull, // -1.5 * 2^52 - 1
+    0x4340000000000000ull, // 2^53
+    0x0000000000000001ull, // +min subnormal
+    0x8000000000000001ull, // -min subnormal
+    0x000fffffffffffffull, // +max subnormal
+    0x800fffffffffffffull, // -max subnormal
+    0x7ff0000000000000ull, // +Inf
+    0xfff0000000000000ull, // -Inf
+    0x7ff8000000000000ull, // QNaN
+    0x7ff0000000000001ull, // SNaN
+};
+
+static void run_floor(B* original) {
+    ++cases;
+    fixture_errno = 0x12345678;
+    FloorReg a = invoke_floor(reinterpret_cast<FloorFn>(original), floor_inputs[scenario]);
+    const std::int32_t errno_a = fixture_errno;
+
+    fixture_errno = 0x12345678;
+    FloorReg b = invoke_floor(porsche::sky_vertex_column_child_005a1f55, floor_inputs[scenario]);
+    const std::int32_t errno_b = fixture_errno;
+
+    require(a.result_bits == b.result_bits, "floor result bits");
+    require(errno_a == errno_b, "floor errno");
+    require(a.cw == b.cw, "floor x87 control");
+    require((a.sw & 0x383f) == (b.sw & 0x383f), "floor x87 flags/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "floor x87 raw");
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+
+    static const B orig_ring[] = {@BODY_0045EE80@};
+    static const B orig_floor[] = {@BODY_005A1F55@};
+    static const B orig_crt_block[] = {@BODY_005A6CC4_005A7567@};
+    static const B orig_matherr[] = {@BODY_005ACBE7@};
+
+    B* page = static_cast<B*>(VirtualAlloc(
+        nullptr, 8192, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(page != nullptr, "allocation");
+
+    B* p_ring = page;
+    B* p_floor = page + 0x0400;
+    B* p_crt = page + 0x0800;
+    B* p_matherr = page + 0x1400;
+
+    std::memcpy(p_ring, orig_ring, sizeof orig_ring);
+    std::memcpy(p_floor, orig_floor, sizeof orig_floor);
+    std::memcpy(p_crt, orig_crt_block, sizeof orig_crt_block);
+    std::memcpy(p_matherr, orig_matherr, sizeof orig_matherr);
+
+    // Relocate 0045ee80.
+    bind_call(p_ring, 0x45ee80u, 0x21u, 0x5561d0u, code(porsche::rand_unit_005561d0));
+    bind_data(p_ring, 0x77u, 0x5b3f30u, addr(&porsche::sky_vertex_inv30_005b3f30));
+
+    // Relocate 005a1f55 -> p_crt block + 005b2750 + 005e52b0.
+    bind_data(p_floor, 0x0fu, 0x5e52b0u, addr(&raw_floor_cw));
+    bind_call(p_floor, 0x5a1f55u, 0x13u, 0x5a74efu, addr(p_crt + (0x5a74efu - 0x5a6cc4u)));
+    bind_call(p_floor, 0x5a1f55u, 0x31u, 0x5a73b7u, addr(p_crt + (0x5a73b7u - 0x5a6cc4u)));
+    bind_call(p_floor, 0x5a1f55u, 0x51u, 0x5a6cc4u, addr(p_crt));
+    bind_call(p_floor, 0x5a1f55u, 0x5du, 0x5a74efu, addr(p_crt + (0x5a74efu - 0x5a6cc4u)));
+    bind_data(p_floor, 0x6eu, 0x5b2750u, addr(&porsche::audio_resampler_scalar_005b2750));
+    bind_call(p_floor, 0x5a1f55u, 0x86u, 0x5a737cu, addr(p_crt + (0x5a737cu - 0x5a6cc4u)));
+    bind_call(p_floor, 0x5a1f55u, 0x9du, 0x5a74efu, addr(p_crt + (0x5a74efu - 0x5a6cc4u)));
+    bind_call(p_floor, 0x5a1f55u, 0xc3u, 0x5a6d18u, addr(p_crt + (0x5a6d18u - 0x5a6cc4u)));
+
+    // Relocate external calls and data references inside 005a6cc4..005a7567.
+    bind_data(p_crt, 0x005u, 0x5e627cu, addr(&raw_matherr_flag));
+    bind_call(p_crt, 0x5a6cc4u, 0x035u, 0x5a669eu, code(porsche::formatter_lowio_errno_005a669e));
+    bind_data(p_crt, 0x09cu, 0x5e627cu, addr(&raw_matherr_flag));
+    bind_data(p_crt, 0x303u, 0x5b2130u, addr(&raw_raise_exc_iat));
+    bind_data(p_crt, 0x42du, 0x5b24c0u, addr(&porsche::audio_resampler_scalar_005b24c0));
+    bind_data(p_crt, 0x433u, 0x5e5d78u, addr(&raw_dbl_max));
+    bind_data(p_crt, 0x44du, 0x5b24c0u, addr(&porsche::audio_resampler_scalar_005b24c0));
+    bind_data(p_crt, 0x458u, 0x5e5d68u, addr(&raw_pos_inf));
+    bind_data(p_crt, 0x460u, 0x5e5d78u, addr(&raw_dbl_max));
+    bind_data(p_crt, 0x475u, 0x5b24c0u, addr(&porsche::audio_resampler_scalar_005b24c0));
+    bind_data(p_crt, 0x480u, 0x5e5d78u, addr(&raw_dbl_max));
+    bind_data(p_crt, 0x488u, 0x5e5d68u, addr(&raw_pos_inf));
+    bind_data(p_crt, 0x49du, 0x5b24c0u, addr(&porsche::audio_resampler_scalar_005b24c0));
+    bind_data(p_crt, 0x4a3u, 0x5e5d68u, addr(&raw_pos_inf));
+    bind_data(p_crt, 0x4e6u, 0x5b24c0u, addr(&porsche::audio_resampler_scalar_005b24c0));
+    bind_data(p_crt, 0x529u, 0x5b24c0u, addr(&porsche::audio_resampler_scalar_005b24c0));
+    bind_call(p_crt, 0x5a6cc4u, 0x608u, 0x5acbe7u, addr(p_matherr));
+    bind_call(p_crt, 0x5a6cc4u, 0x64eu, 0x5a669eu, code(porsche::formatter_lowio_errno_005a669e));
+    bind_call(p_crt, 0x5a6cc4u, 0x65au, 0x5a669eu, code(porsche::formatter_lowio_errno_005a669e));
+    bind_data(p_crt, 0x669u, 0x5e5c90u, addr(&raw_math_names[0]));
+    bind_data(p_crt, 0x67au, 0x5e5d68u, addr(&raw_math_names[27]));
+    bind_data(p_crt, 0x686u, 0x5e5c94u, addr(&raw_math_names[0].name));
+    bind_data(p_crt, 0x757u, 0x5b24c0u, addr(&porsche::audio_resampler_scalar_005b24c0));
+    bind_data(p_crt, 0x78au, 0x5b24c0u, addr(&porsche::audio_resampler_scalar_005b24c0));
+    bind_data(p_crt, 0x85du, 0x5e5d90u, addr(raw_xword_overflow));
+    bind_data(p_crt, 0x86fu, 0x5e5d90u, addr(raw_xword_overflow));
+    bind_data(p_crt, 0x881u, 0x5e5d9cu, addr(raw_xword_underflow));
+
+    unsigned short saved_cw;
+    __asm fnstcw saved_cw
+    static const unsigned short modes[4] = {0x037fu, 0x007fu, 0x027fu, 0x0b7fu};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 14; ++scenario) run_ring(p_ring);
+        for (scenario = 0; scenario < 24; ++scenario) run_floor(p_floor);
+    }
+    __asm {
+        fnclex
+        fldcw saved_cw
+    }
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}

@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sky vertex tail closure (standalone, 2026-12-07)
+
+- [Run984](runs/984-sky-vertex-tail-closure/README.md) closes both newly exposed Run983 sky-vertex symbols: `?sky_vertex_child_0045ee80@porsche@@YIXPAX0I@Z` (naked `jmp` binding to Run930's `sky_vertex_ring_update_0045ee80`) and `?sky_vertex_column_child_005a1f55@porsche@@YANN@Z` (`207B` CRT `floor(double)` plus internal math/error helpers `005a6cc4..005a7567` minus Run968 `005a737c` and `005acbe7` `3B`): 304 original/C++ comparisons across `/Od` and `/O2`, 9/9 material mutations, attempt005 authoritative (attempts 001-004 preserved). Reuses Run968 `005a737c` and Run983 storage with zero overlaps or newly exposed externals; ready for Run988 admission.
+
 ### Accepted simulation boundaries closure (standalone, 2026-12-07)
 
 - [Run985](runs/985-sim-boundaries-closure/README.md) recovers and natively proves `0046d9b0` (`6B`), `004ac170` (`27B`), `004aea80` (`64B`), and `004b0a20` (`708B`, `?application_sim_boundary_004b0a20@porsche@@YAXXZ`) closing Run981's callees and matching the exact Run983 linker symbol: 72 original/C++ comparisons across `/Od` and `/O2`, 15/15 material mutations, attempt003 authoritative (attempts 001-002 preserved). Zero `functions.json` / `body_ranges` or Run983 closure storage overlaps; 6 unrecovered direct callees (`004ae9d0`, `00566430`, `004a5400`, `004af7c0`, `004b08f0`, `004b0680`) remain typed boundaries before `Run981`+`Run985` shared admission.
