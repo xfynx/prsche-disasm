@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted compact frontier trio (standalone, 2026-12-08)
+
+- [Run986](runs/986-compact-frontier-trio/README.md) recovers and natively proves three compact Run983 frontier functions across separate subsystem TUs: `005897c0` (`235B`, `?audio_voice_backend_start_005897c0@porsche@@YAHIIIIIIPBX00@Z`), `00459b50` (`341B`, `?scene_flare_final_effect_ctor_00459b50@porsche@@YIPAXPAX000@Z`), and `0055a930` (`368B`, `?transform_vector_dispatch_0055a930@porsche@@YAIIHPBMPAM@Z`): 82 original/C++ comparisons across `/Od` and `/O2` (`8+10+23` per variant), 12/12 material mutations, attempt005 authoritative (attempts 001-004 preserved). Zero `functions.json` / `body_ranges` or Run983 closure storage overlaps; transitive callees (`00589fe0`; `0045aaa0`+`00459d20`..`00459d30`; 26 transform kernels) remain typed external boundaries.
+
 ### Accepted sky vertex tail shared admission (2026-12-08)
 
 - [Run988](runs/988-sky-vertex-tail-admission/README.md): admits Run968 (`tiny_leaves_8_968.cpp`) and Run984 (`sky_vertex_tail_closure_984.cpp`) on top of [Run983](runs/983-sky-cluster-admission-3/README.md). **560 compiled sources** (`558 -> 560`), **2 closed names** (`0045ee80`, `005a1f55`), **0 new names**, frontier 37/38 -> **35 unresolved names / 36 references**, zero compile/`LNK2005` errors, no EXE.
