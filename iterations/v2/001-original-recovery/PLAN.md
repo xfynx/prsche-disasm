@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sky vertex tail shared admission (2026-12-08)
+
+- [Run988](runs/988-sky-vertex-tail-admission/README.md): admits Run968 (`tiny_leaves_8_968.cpp`) and Run984 (`sky_vertex_tail_closure_984.cpp`) on top of [Run983](runs/983-sky-cluster-admission-3/README.md). **560 compiled sources** (`558 -> 560`), **2 closed names** (`0045ee80`, `005a1f55`), **0 new names**, frontier 37/38 -> **35 unresolved names / 36 references**, zero compile/`LNK2005` errors, no EXE.
+
 ### Accepted sky vertex tail closure (standalone, 2026-12-07)
 
 - [Run984](runs/984-sky-vertex-tail-closure/README.md) closes both newly exposed Run983 sky-vertex symbols: `?sky_vertex_child_0045ee80@porsche@@YIXPAX0I@Z` (naked `jmp` binding to Run930's `sky_vertex_ring_update_0045ee80`) and `?sky_vertex_column_child_005a1f55@porsche@@YANN@Z` (`207B` CRT `floor(double)` plus internal math/error helpers `005a6cc4..005a7567` minus Run968 `005a737c` and `005acbe7` `3B`): 304 original/C++ comparisons across `/Od` and `/O2`, 9/9 material mutations, attempt005 authoritative (attempts 001-004 preserved). Reuses Run968 `005a737c` and Run983 storage with zero overlaps or newly exposed externals; ready for Run988 admission.

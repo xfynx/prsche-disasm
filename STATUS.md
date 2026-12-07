@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-07. The latest shared build is [Run983](iterations/v2/001-original-recovery/runs/983-sky-cluster-admission-3/README.md) (558 sources; 5 sky vertex/row/block names closed, 2 transitive vertex children exposed; frontier 37 names / 38 references, no EXE). The latest standalone continuations are [Run979](iterations/v2/001-original-recovery/runs/979-sky-vertex-row-vtables/README.md), [Run981](iterations/v2/001-original-recovery/runs/981-sim-boundaries-frontier/README.md), and [Run982](iterations/v2/001-original-recovery/runs/982-scene-loaders-frontier/README.md).
+Updated 2026-12-08. The latest shared build is [Run988](iterations/v2/001-original-recovery/runs/988-sky-vertex-tail-admission/README.md) (560 sources; `0045ee80` and `005a1f55` closed, 0 new names; frontier 35 names / 36 references, no EXE). The latest standalone continuations are [Run984](iterations/v2/001-original-recovery/runs/984-sky-vertex-tail-closure/README.md), [Run985](iterations/v2/001-original-recovery/runs/985-sim-boundaries-closure/README.md), and [Run987](iterations/v2/001-original-recovery/runs/987-splash-draw-frontier/README.md).
 
 ## Original binary analysis
 
