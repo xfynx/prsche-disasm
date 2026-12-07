@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted splash and setup draw frontier (standalone, 2026-12-07)
+
+- [Run987](runs/987-splash-draw-frontier/README.md) recovers and natively proves `00562810` (`853B`, `?splash_progress_draw_overlay_00562810@porsche@@YAXPAXHHHH@Z`) and `00563440` (`897B`, `?splash_progress_draw_tile_00563440@porsche@@YAXPBXHHHH@Z`, plus forwarding wrapper `?game_setup_draw_resource_00563440@porsche@@YAXPBXIIII@Z`) closing three Run983 linker symbols: 52 original/C++ comparisons across `/Od` and `/O2`, 12/12 material mutations, attempt003 authoritative (attempts 001-002 preserved). Keeps unowned `006b3020` and the `0058ad90..0058b8d9` stretch-blit cluster strictly external.
+
 ### Accepted sky cluster admission 3 (2026-12-07)
 
 - [Run983](runs/983-sky-cluster-admission-3/README.md): replaces Run949's duplicate-scalar binding one-for-one with Run980's `sky_noise_live_binding_980.cpp` and admits the verified sky vertex, row, and block clusters (`916`, `918`, `919`, `920`, `924`, `926`, `939`, `975`, `979`, `980`) on top of [Run978](runs/978-sky-frontier-admission/README.md). **558 compiled sources** (`547 - 1 + 12`), **5 closed names** (`0045dd90`, `0045e110`, `00468310`, `00468630`, `0045e8e0`), **2 newly exposed** transitive vertex children (`0045ee80` proved in Run930, `005a1f55` 207B), frontier 40/41 -> **37 unresolved names / 38 references**, zero compile/`LNK2005` errors, no EXE.

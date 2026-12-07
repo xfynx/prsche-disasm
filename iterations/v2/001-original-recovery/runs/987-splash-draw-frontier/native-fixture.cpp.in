@@ -1,0 +1,604 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "splash_draw_frontier_987.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+
+namespace {
+
+static U scenario = 0u;
+static U cases = 0u;
+static U side = 0u;
+static U log_count = 0u;
+static U log_words[4096]{};
+static U saved_log[4096]{};
+static U saved_count = 0u;
+
+static B orig_shape_buf[256]{};
+static B converted_shape_buf[256]{};
+static U mock_clut32[256]{};
+static std::uint16_t mock_clut16[256]{};
+static U mock_src_bits = 8u;
+static U mock_depth_4444 = 0x5au;
+
+static U saved_cfg[12]{};
+static U saved_cpu_p6 = 0u;
+static U saved_copy_flag = 0u;
+static U saved_pal_scratch[256]{};
+static I saved_x_offsets[2048]{};
+
+static U mock_token_58b27b = 0x11111111u;
+static U mock_token_58b315 = 0x22222222u;
+
+static U addr32(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+static U read32(const void* p) {
+    U v = 0u;
+    std::memcpy(&v, p, sizeof(v));
+    return v;
+}
+
+static void put32(void* p, U v) {
+    std::memcpy(p, &v, sizeof(v));
+}
+
+static void put16(void* p, std::uint16_t v) {
+    std::memcpy(p, &v, sizeof(v));
+}
+
+static void require(bool ok, const char* label) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u side=%u\n",
+                    label, cases, scenario, side);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static void event(U tag, U a = 0u, U b = 0u, U c = 0u, U d = 0u) {
+    require(log_count + 5u <= 4096u, "log-capacity");
+    log_words[log_count++] = tag;
+    log_words[log_count++] = a;
+    log_words[log_count++] = b;
+    log_words[log_count++] = c;
+    log_words[log_count++] = d;
+}
+
+static U hash_words(const void* data, std::size_t byte_len) {
+    const auto* p = static_cast<const B*>(data);
+    U h = 2166136261u;
+    for (std::size_t i = 0u; i < byte_len; ++i) {
+        h ^= p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static void call_rel(B* code, U base_va, U off, U expected_target, U actual_target) {
+    require(code[off] == 0xe8u &&
+                base_va + off + 5u + read32(code + off + 1u) == expected_target,
+            "call-relocation");
+    put32(code + off + 1u, actual_target - (addr32(code) + off + 5u));
+}
+
+static void dataw(B* code, U off, U expected_va, U actual_addr) {
+    require(read32(code + off) == expected_va, "data-relocation");
+    put32(code + off, actual_addr);
+}
+
+} // namespace
+
+namespace porsche {
+
+std::uint32_t window_shutdown_config_005de620[12]{};
+std::uint32_t cpu_has_p6_005deb14 = 0u;
+std::uint32_t copy_flag_005deb18 = 0u;
+std::uint32_t render_depthconv_palette_scratch_006bda20[256]{};
+std::int32_t render_stretch_x_offsets_006b3020[2048]{};
+
+std::uint32_t __cdecl render_descriptor_bits_00537f90(const void* descriptor_format) {
+    event(0x537f90u, addr32(descriptor_format), read32(descriptor_format), mock_src_bits);
+    return mock_src_bits;
+}
+
+std::uint32_t __cdecl texture_depth_format_00535380(std::uint32_t depth) {
+    event(0x535380u, depth, mock_depth_4444);
+    return mock_depth_4444;
+}
+
+std::uint32_t* __cdecl render_getclutptr_from_resource_005346d0(
+    const void* descriptor, std::uint32_t* palette) {
+    require(palette != nullptr, "getclutptr-null-palette");
+    // Fill caller stack buffer deterministically to verify non-null 1024B stack slot transport.
+    for (U i = 0u; i < 256u; ++i) {
+        palette[i] = 0xff000000u | (i * 0x010101u);
+        mock_clut32[i] = 0x80000000u | ((i ^ 0x5au) * 0x010203u);
+    }
+    event(0x5346d0u, addr32(descriptor), 1u);
+    return mock_clut32;
+}
+
+void __cdecl render_palette_8888_to_4444_00570540(
+    std::uint16_t* dst, const std::uint32_t* src, std::int32_t count) {
+    event(0x570540u, addr32(dst), addr32(src), static_cast<U>(count));
+    for (I i = 0; i < count && i < 256; ++i) {
+        dst[i] = static_cast<std::uint16_t>((src[i] >> 16u) ^ static_cast<U>(i));
+    }
+}
+
+std::uint16_t* __cdecl render_clut16_from_resource_00534830(
+    const void* descriptor, std::uint16_t* palette) {
+    require(palette != nullptr, "clut16-null-palette");
+    for (U i = 0u; i < 256u; ++i) {
+        palette[i] = static_cast<std::uint16_t>(0x1000u + i);
+        mock_clut16[i] = static_cast<std::uint16_t>(0x8000u | ((i * 7u) & 0x7fffu));
+    }
+    event(0x534830u, addr32(descriptor), 1u);
+    return mock_clut16;
+}
+
+void __cdecl render_palette_565_to_1555_005702a0(
+    std::uint16_t* dst, const std::uint16_t* src, std::int32_t count) {
+    event(0x5702a0u, addr32(dst), addr32(src), static_cast<U>(count));
+    for (I i = 0; i < count && i < 256; ++i) {
+        dst[i] = static_cast<std::uint16_t>(src[i] ^ 0x4210u);
+    }
+}
+
+void __cdecl heap_copy_dispatch_005323e0(void* dst, const void* src, std::uint32_t bytes) {
+    event(0x5323e0u, addr32(dst), addr32(src), bytes);
+    std::memcpy(dst, src, bytes);
+}
+
+void* __cdecl render_shape_convert_type_00534d40(
+    const void* shape, std::uint32_t target_type,
+    std::int32_t use_dither, std::int32_t direct_mode) {
+    std::memset(converted_shape_buf, 0, sizeof(converted_shape_buf));
+    converted_shape_buf[0] = static_cast<B>(target_type);
+    const U dims = read32(static_cast<const B*>(shape) + 4);
+    put16(converted_shape_buf + 4, static_cast<std::uint16_t>(dims & 0xffffu));
+    put16(converted_shape_buf + 6, static_cast<std::uint16_t>((dims >> 16u) & 0xffffu));
+    event(0x534d40u, addr32(shape), target_type, static_cast<U>(use_dither), static_cast<U>(direct_mode));
+    return converted_shape_buf;
+}
+
+std::int32_t __cdecl splash_shape_row_stride_005712f0(const void* shape) {
+    std::int16_t w = 0;
+    std::memcpy(&w, static_cast<const B*>(shape) + 4, sizeof(w));
+    const I stride = static_cast<I>(w) * 2 + 4;
+    event(0x5712f0u, addr32(shape), static_cast<U>(stride));
+    return stride;
+}
+
+std::int32_t __cdecl render_pixel_offset_00574080(std::int32_t x, std::int32_t y) {
+    const I pitch = static_cast<I>(window_shutdown_config_005de620[9]);
+    const I off = x * 2 + y * pitch;
+    event(0x574080u, static_cast<U>(x), static_cast<U>(y), static_cast<U>(off));
+    return off;
+}
+
+std::uint32_t __cdecl free_00531f90(void* ptr) {
+    event(0x531f90u, addr32(ptr));
+    return 1u;
+}
+
+void __cdecl render_mmx_empty_00573070() {
+    event(0x573070u);
+}
+
+void __cdecl render_stretch_span_table_build_0058b800(
+    std::int32_t* table, std::int32_t u_fixed, std::int32_t v_fixed,
+    std::int32_t du_fixed, std::int32_t dv_fixed,
+    std::int32_t src_pitch, std::int32_t width) {
+    event(0x58b800u, addr32(table), static_cast<U>(u_fixed), static_cast<U>(du_fixed),
+          static_cast<U>((static_cast<U>(src_pitch) << 16u) | (static_cast<U>(width) & 0xffffu)));
+    event(0x58b801u, static_cast<U>(v_fixed), static_cast<U>(dv_fixed),
+          static_cast<U>(src_pitch), static_cast<U>(width));
+    for (I i = 0; i < width && i < 2048; ++i) {
+        table[i] = (u_fixed >> 16) + i;
+        u_fixed += du_fixed;
+    }
+}
+
+void __cdecl render_scanline_set_source_0058ad90(
+    const void* src_pixels, const std::int32_t* x_offsets) {
+    event(0x58ad90u, addr32(src_pixels), addr32(x_offsets));
+}
+
+void __cdecl render_scanline_stretch_keyed_0058adae(
+    std::int32_t dst_offset, std::int32_t src_offset, std::int32_t width) {
+    event(0x58adaeu, static_cast<U>(dst_offset), static_cast<U>(src_offset), static_cast<U>(width));
+}
+
+void __cdecl render_scanline_stretch_opaque_0058b063(
+    std::int32_t dst_offset, std::int32_t src_offset, std::int32_t width) {
+    event(0x58b063u, static_cast<U>(dst_offset), static_cast<U>(src_offset), static_cast<U>(width));
+}
+
+void __cdecl render_scanline_stretch_pal8_to_16_opaque_0058b1e5(
+    std::int32_t dst_offset, std::int32_t src_offset, std::int32_t width) {
+    event(0x58b1e5u, static_cast<U>(dst_offset), static_cast<U>(src_offset), static_cast<U>(width));
+}
+
+void __cdecl render_scanline_stretch_pal8_to_16_keyed_0058b22f(
+    std::int32_t dst_offset, std::int32_t src_offset, std::int32_t width) {
+    event(0x58b22fu, static_cast<U>(dst_offset), static_cast<U>(src_offset), static_cast<U>(width));
+}
+
+void __cdecl render_scanline_stretch_opaque_mmx_0058b3af(
+    std::int32_t dst_offset, std::int32_t src_offset, std::int32_t width) {
+    event(0x58b3afu, static_cast<U>(dst_offset), static_cast<U>(src_offset), static_cast<U>(width));
+}
+
+void __cdecl render_scanline_stretch_opaque_p6_0058b68d(
+    std::int32_t dst_offset, std::int32_t src_offset, std::int32_t width) {
+    event(0x58b68du, static_cast<U>(dst_offset), static_cast<U>(src_offset), static_cast<U>(width));
+}
+
+} // namespace porsche
+
+namespace {
+
+using OrigDrawOverlayFn = void(__cdecl*)(void*, I, I, I, I);
+using OrigDrawTileFn = void(__cdecl*)(const void*, I, I, I, I);
+
+static const B kBody562810[] = {@BODY_00562810@};
+static const B kBody563440[] = {@BODY_00563440@};
+
+static OrigDrawOverlayFn g_orig_562810 = nullptr;
+static OrigDrawTileFn g_orig_563440 = nullptr;
+
+static void init_originals() {
+    B* const exec_562810 = static_cast<B*>(
+        VirtualAlloc(nullptr, sizeof(kBody562810), MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    require(exec_562810 != nullptr, "alloc-562810");
+    std::memcpy(exec_562810, kBody562810, sizeof(kBody562810));
+
+    // Relocate 00562810 data/immediate references.
+    dataw(exec_562810, 0x049u, 0x005de62cu, addr32(&porsche::window_shutdown_config_005de620[3]));
+    dataw(exec_562810, 0x060u, 0x005de62cu, addr32(&porsche::window_shutdown_config_005de620[3]));
+    dataw(exec_562810, 0x081u, 0x0058b22fu, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_pal8_to_16_keyed_0058b22f)));
+    dataw(exec_562810, 0x08cu, 0x005de62cu, addr32(&porsche::window_shutdown_config_005de620[3]));
+    dataw(exec_562810, 0x0afu, 0x006bda20u, addr32(&porsche::render_depthconv_palette_scratch_006bda20[0]));
+    dataw(exec_562810, 0x0b9u, 0x0058b22fu, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_pal8_to_16_keyed_0058b22f)));
+    dataw(exec_562810, 0x0c1u, 0x0058b27bu, addr32(&mock_token_58b27b));
+    dataw(exec_562810, 0x0cfu, 0x0058b315u, addr32(&mock_token_58b315));
+    dataw(exec_562810, 0x0e2u, 0x005de62du, addr32(&porsche::window_shutdown_config_005de620[3]) + 1u);
+    dataw(exec_562810, 0x0f5u, 0x006bda20u, addr32(&porsche::render_depthconv_palette_scratch_006bda20[0]));
+    dataw(exec_562810, 0x0ffu, 0x0058b22fu, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_pal8_to_16_keyed_0058b22f)));
+    dataw(exec_562810, 0x108u, 0x0058b27bu, addr32(&mock_token_58b27b));
+    dataw(exec_562810, 0x112u, 0x0058b315u, addr32(&mock_token_58b315));
+    dataw(exec_562810, 0x11fu, 0x006bda20u, addr32(&porsche::render_depthconv_palette_scratch_006bda20[0]));
+    dataw(exec_562810, 0x155u, 0x005de63cu, addr32(&porsche::window_shutdown_config_005de620[7]));
+    dataw(exec_562810, 0x169u, 0x005de640u, addr32(&porsche::window_shutdown_config_005de620[8]));
+    dataw(exec_562810, 0x181u, 0x005de634u, addr32(&porsche::window_shutdown_config_005de620[5]));
+    dataw(exec_562810, 0x197u, 0x005de638u, addr32(&porsche::window_shutdown_config_005de620[6]));
+    dataw(exec_562810, 0x20eu, 0x005de638u, addr32(&porsche::window_shutdown_config_005de620[6]));
+    dataw(exec_562810, 0x24eu, 0x005de640u, addr32(&porsche::window_shutdown_config_005de620[8]));
+    dataw(exec_562810, 0x261u, 0x005de634u, addr32(&porsche::window_shutdown_config_005de620[5]));
+    dataw(exec_562810, 0x28au, 0x005de63cu, addr32(&porsche::window_shutdown_config_005de620[7]));
+    dataw(exec_562810, 0x2b1u, 0x0058adaeu, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_keyed_0058adae)));
+    dataw(exec_562810, 0x2d1u, 0x006b3020u, addr32(&porsche::render_stretch_x_offsets_006b3020[0]));
+    dataw(exec_562810, 0x2e8u, 0x006b3020u, addr32(&porsche::render_stretch_x_offsets_006b3020[0]));
+    dataw(exec_562810, 0x319u, 0x005de644u, addr32(&porsche::window_shutdown_config_005de620[9]));
+    dataw(exec_562810, 0x33du, 0x005deb18u, addr32(&porsche::copy_flag_005deb18));
+
+    // Relocate 00562810 direct CALLs.
+    call_rel(exec_562810, 0x00562810u, 0x054u, 0x00537f90u, addr32(reinterpret_cast<const void*>(&porsche::render_descriptor_bits_00537f90)));
+    call_rel(exec_562810, 0x00562810u, 0x085u, 0x00535380u, addr32(reinterpret_cast<const void*>(&porsche::texture_depth_format_00535380)));
+    call_rel(exec_562810, 0x00562810u, 0x0a3u, 0x005346d0u, addr32(reinterpret_cast<const void*>(&porsche::render_getclutptr_from_resource_005346d0)));
+    call_rel(exec_562810, 0x00562810u, 0x0b3u, 0x00570540u, addr32(reinterpret_cast<const void*>(&porsche::render_palette_8888_to_4444_00570540)));
+    call_rel(exec_562810, 0x00562810u, 0x0dbu, 0x00534830u, addr32(reinterpret_cast<const void*>(&porsche::render_clut16_from_resource_00534830)));
+    call_rel(exec_562810, 0x00562810u, 0x0f9u, 0x005702a0u, addr32(reinterpret_cast<const void*>(&porsche::render_palette_565_to_1555_005702a0)));
+    call_rel(exec_562810, 0x00562810u, 0x123u, 0x005323e0u, addr32(reinterpret_cast<const void*>(&porsche::heap_copy_dispatch_005323e0)));
+    call_rel(exec_562810, 0x00562810u, 0x138u, 0x00534d40u, addr32(reinterpret_cast<const void*>(&porsche::render_shape_convert_type_00534d40)));
+    call_rel(exec_562810, 0x00562810u, 0x1a6u, 0x005712f0u, addr32(reinterpret_cast<const void*>(&porsche::splash_shape_row_stride_005712f0)));
+    call_rel(exec_562810, 0x00562810u, 0x29bu, 0x00574080u, addr32(reinterpret_cast<const void*>(&porsche::render_pixel_offset_00574080)));
+    call_rel(exec_562810, 0x00562810u, 0x2d5u, 0x0058b800u, addr32(reinterpret_cast<const void*>(&porsche::render_stretch_span_table_build_0058b800)));
+    call_rel(exec_562810, 0x00562810u, 0x2edu, 0x0058ad90u, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_set_source_0058ad90)));
+    call_rel(exec_562810, 0x00562810u, 0x334u, 0x00531f90u, addr32(reinterpret_cast<const void*>(&porsche::free_00531f90)));
+    call_rel(exec_562810, 0x00562810u, 0x345u, 0x00573070u, addr32(reinterpret_cast<const void*>(&porsche::render_mmx_empty_00573070)));
+
+    g_orig_562810 = reinterpret_cast<OrigDrawOverlayFn>(exec_562810);
+
+    B* const exec_563440 = static_cast<B*>(
+        VirtualAlloc(nullptr, sizeof(kBody563440), MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    require(exec_563440 != nullptr, "alloc-563440");
+    std::memcpy(exec_563440, kBody563440, sizeof(kBody563440));
+
+    // Relocate 00563440 data/immediate references.
+    dataw(exec_563440, 0x041u, 0x005deb14u, addr32(&porsche::cpu_has_p6_005deb14));
+    dataw(exec_563440, 0x04fu, 0x005deb18u, addr32(&porsche::copy_flag_005deb18));
+    dataw(exec_563440, 0x057u, 0x0058b3afu, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_opaque_mmx_0058b3af)));
+    dataw(exec_563440, 0x063u, 0x0058b68du, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_opaque_p6_0058b68d)));
+    dataw(exec_563440, 0x06bu, 0x005de62cu, addr32(&porsche::window_shutdown_config_005de620[3]));
+    dataw(exec_563440, 0x084u, 0x005de62cu, addr32(&porsche::window_shutdown_config_005de620[3]));
+    dataw(exec_563440, 0x0a5u, 0x0058b1e5u, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_pal8_to_16_opaque_0058b1e5)));
+    dataw(exec_563440, 0x0b0u, 0x005de62cu, addr32(&porsche::window_shutdown_config_005de620[3]));
+    dataw(exec_563440, 0x0d3u, 0x006bda20u, addr32(&porsche::render_depthconv_palette_scratch_006bda20[0]));
+    dataw(exec_563440, 0x0ddu, 0x0058b1e5u, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_pal8_to_16_opaque_0058b1e5)));
+    dataw(exec_563440, 0x0e5u, 0x0058b27bu, addr32(&mock_token_58b27b));
+    dataw(exec_563440, 0x0f3u, 0x0058b315u, addr32(&mock_token_58b315));
+    dataw(exec_563440, 0x106u, 0x005de62du, addr32(&porsche::window_shutdown_config_005de620[3]) + 1u);
+    dataw(exec_563440, 0x119u, 0x006bda20u, addr32(&porsche::render_depthconv_palette_scratch_006bda20[0]));
+    dataw(exec_563440, 0x123u, 0x0058b1e5u, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_pal8_to_16_opaque_0058b1e5)));
+    dataw(exec_563440, 0x12cu, 0x0058b27bu, addr32(&mock_token_58b27b));
+    dataw(exec_563440, 0x136u, 0x0058b315u, addr32(&mock_token_58b315));
+    dataw(exec_563440, 0x143u, 0x006bda20u, addr32(&porsche::render_depthconv_palette_scratch_006bda20[0]));
+    dataw(exec_563440, 0x179u, 0x005de63cu, addr32(&porsche::window_shutdown_config_005de620[7]));
+    dataw(exec_563440, 0x18du, 0x005de640u, addr32(&porsche::window_shutdown_config_005de620[8]));
+    dataw(exec_563440, 0x1a5u, 0x005de634u, addr32(&porsche::window_shutdown_config_005de620[5]));
+    dataw(exec_563440, 0x1c0u, 0x005de638u, addr32(&porsche::window_shutdown_config_005de620[6]));
+    dataw(exec_563440, 0x23au, 0x005de638u, addr32(&porsche::window_shutdown_config_005de620[6]));
+    dataw(exec_563440, 0x27au, 0x005de640u, addr32(&porsche::window_shutdown_config_005de620[8]));
+    dataw(exec_563440, 0x28du, 0x005de634u, addr32(&porsche::window_shutdown_config_005de620[5]));
+    dataw(exec_563440, 0x2b6u, 0x005de63cu, addr32(&porsche::window_shutdown_config_005de620[7]));
+    dataw(exec_563440, 0x2ddu, 0x0058b063u, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_stretch_opaque_0058b063)));
+    dataw(exec_563440, 0x2fdu, 0x006b3020u, addr32(&porsche::render_stretch_x_offsets_006b3020[0]));
+    dataw(exec_563440, 0x314u, 0x006b3020u, addr32(&porsche::render_stretch_x_offsets_006b3020[0]));
+    dataw(exec_563440, 0x345u, 0x005de644u, addr32(&porsche::window_shutdown_config_005de620[9]));
+    dataw(exec_563440, 0x369u, 0x005deb18u, addr32(&porsche::copy_flag_005deb18));
+
+    // Relocate 00563440 direct CALLs.
+    call_rel(exec_563440, 0x00563440u, 0x078u, 0x00537f90u, addr32(reinterpret_cast<const void*>(&porsche::render_descriptor_bits_00537f90)));
+    call_rel(exec_563440, 0x00563440u, 0x0a9u, 0x00535380u, addr32(reinterpret_cast<const void*>(&porsche::texture_depth_format_00535380)));
+    call_rel(exec_563440, 0x00563440u, 0x0c7u, 0x005346d0u, addr32(reinterpret_cast<const void*>(&porsche::render_getclutptr_from_resource_005346d0)));
+    call_rel(exec_563440, 0x00563440u, 0x0d7u, 0x00570540u, addr32(reinterpret_cast<const void*>(&porsche::render_palette_8888_to_4444_00570540)));
+    call_rel(exec_563440, 0x00563440u, 0x0ffu, 0x00534830u, addr32(reinterpret_cast<const void*>(&porsche::render_clut16_from_resource_00534830)));
+    call_rel(exec_563440, 0x00563440u, 0x11du, 0x005702a0u, addr32(reinterpret_cast<const void*>(&porsche::render_palette_565_to_1555_005702a0)));
+    call_rel(exec_563440, 0x00563440u, 0x147u, 0x005323e0u, addr32(reinterpret_cast<const void*>(&porsche::heap_copy_dispatch_005323e0)));
+    call_rel(exec_563440, 0x00563440u, 0x15cu, 0x00534d40u, addr32(reinterpret_cast<const void*>(&porsche::render_shape_convert_type_00534d40)));
+    call_rel(exec_563440, 0x00563440u, 0x1cfu, 0x005712f0u, addr32(reinterpret_cast<const void*>(&porsche::splash_shape_row_stride_005712f0)));
+    call_rel(exec_563440, 0x00563440u, 0x2c7u, 0x00574080u, addr32(reinterpret_cast<const void*>(&porsche::render_pixel_offset_00574080)));
+    call_rel(exec_563440, 0x00563440u, 0x301u, 0x0058b800u, addr32(reinterpret_cast<const void*>(&porsche::render_stretch_span_table_build_0058b800)));
+    call_rel(exec_563440, 0x00563440u, 0x319u, 0x0058ad90u, addr32(reinterpret_cast<const void*>(&porsche::render_scanline_set_source_0058ad90)));
+    call_rel(exec_563440, 0x00563440u, 0x360u, 0x00531f90u, addr32(reinterpret_cast<const void*>(&porsche::free_00531f90)));
+    call_rel(exec_563440, 0x00563440u, 0x371u, 0x00573070u, addr32(reinterpret_cast<const void*>(&porsche::render_mmx_empty_00573070)));
+
+    g_orig_563440 = reinterpret_cast<OrigDrawTileFn>(exec_563440);
+}
+
+static void setup_state(
+    B shape_type, std::int16_t src_w, std::int16_t src_h,
+    B dst_type, B dst_bpp,
+    I clip_left, I clip_top, I clip_right, I clip_bottom, I pitch,
+    U cpu_p6, U copy_flag, U src_bits, U format_4444) {
+    std::memset(orig_shape_buf, 0, sizeof(orig_shape_buf));
+    orig_shape_buf[0] = shape_type;
+    put16(orig_shape_buf + 4, static_cast<std::uint16_t>(src_w));
+    put16(orig_shape_buf + 6, static_cast<std::uint16_t>(src_h));
+
+    std::memset(converted_shape_buf, 0, sizeof(converted_shape_buf));
+    std::memset(porsche::window_shutdown_config_005de620, 0, sizeof(porsche::window_shutdown_config_005de620));
+    porsche::window_shutdown_config_005de620[3] =
+        static_cast<U>(dst_type) | (static_cast<U>(dst_bpp) << 8u);
+    porsche::window_shutdown_config_005de620[5] = static_cast<U>(clip_left);
+    porsche::window_shutdown_config_005de620[6] = static_cast<U>(clip_top);
+    porsche::window_shutdown_config_005de620[7] = static_cast<U>(clip_right);
+    porsche::window_shutdown_config_005de620[8] = static_cast<U>(clip_bottom);
+    porsche::window_shutdown_config_005de620[9] = static_cast<U>(pitch);
+
+    porsche::cpu_has_p6_005deb14 = cpu_p6;
+    porsche::copy_flag_005deb18 = copy_flag;
+    mock_src_bits = src_bits;
+    mock_depth_4444 = format_4444;
+
+    for (U i = 0u; i < 256u; ++i) {
+        porsche::render_depthconv_palette_scratch_006bda20[i] = 0xa5a50000u | i;
+    }
+    for (U i = 0u; i < 2048u; ++i) {
+        porsche::render_stretch_x_offsets_006b3020[i] = -777;
+    }
+}
+
+static void save_side0() {
+    saved_count = log_count;
+    std::memcpy(saved_log, log_words, log_count * sizeof(U));
+    std::memcpy(saved_cfg, porsche::window_shutdown_config_005de620, sizeof(saved_cfg));
+    saved_cpu_p6 = porsche::cpu_has_p6_005deb14;
+    saved_copy_flag = porsche::copy_flag_005deb18;
+    std::memcpy(saved_pal_scratch, porsche::render_depthconv_palette_scratch_006bda20, sizeof(saved_pal_scratch));
+    std::memcpy(saved_x_offsets, porsche::render_stretch_x_offsets_006b3020, sizeof(saved_x_offsets));
+}
+
+static void compare_sides() {
+    require(log_count == saved_count, "event-count");
+    for (U i = 0u; i < log_count; ++i) {
+        require(log_words[i] == saved_log[i], "event-word");
+    }
+    require(std::memcmp(porsche::window_shutdown_config_005de620, saved_cfg, sizeof(saved_cfg)) == 0,
+            "config-state");
+    require(porsche::cpu_has_p6_005deb14 == saved_cpu_p6, "cpu-p6");
+    require(porsche::copy_flag_005deb18 == saved_copy_flag, "copy-flag");
+    require(hash_words(porsche::render_depthconv_palette_scratch_006bda20, sizeof(saved_pal_scratch)) ==
+                hash_words(saved_pal_scratch, sizeof(saved_pal_scratch)),
+            "pal-scratch");
+    require(hash_words(porsche::render_stretch_x_offsets_006b3020, sizeof(saved_x_offsets)) ==
+                hash_words(saved_x_offsets, sizeof(saved_x_offsets)),
+            "x-offsets");
+}
+
+template <typename Fn>
+static void run_case(U id, Fn&& setup_and_call) {
+    scenario = id;
+    ++cases;
+
+    side = 0u;
+    log_count = 0u;
+    setup_and_call(true);
+    save_side0();
+
+    side = 1u;
+    log_count = 0u;
+    setup_and_call(false);
+    compare_sides();
+}
+
+} // namespace
+
+int main() {
+    // Assert initial production state before test setup mutates globals.
+    require(porsche::cpu_has_p6_005deb14 == 0u && porsche::copy_flag_005deb18 == 0u,
+            "initial-flags");
+
+    init_originals();
+
+    // 1-2: Early-out on dst_w == 0 or dst_h == 0 (copy_flag_005deb18 = 1 must NOT call emms).
+    run_case(1u, [](bool orig) {
+        setup_state(0x58u, 16, 12, 0x58u, 16, 0, 0, 640, 480, 1280, 1u, 1u, 16u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 10, 20, 0, 12);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 10, 20, 0, 12);
+    });
+    run_case(2u, [](bool orig) {
+        setup_state(0x58u, 16, 12, 0x58u, 16, 0, 0, 640, 480, 1280, 1u, 1u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 10, 20, 16, 0);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 10, 20, 16, 0);
+    });
+
+    // 3-6: Same type, unclipped, comparing overlay (0058adae) vs tile (0058b063 / 0058b68d / 0058b3af).
+    run_case(3u, [](bool orig) {
+        setup_state(0x58u, 8, 4, 0x58u, 16, 0, 0, 640, 480, 1280, 1u, 1u, 16u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 10, 20, 16, 6);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 10, 20, 16, 6);
+    });
+    run_case(4u, [](bool orig) {
+        setup_state(0x58u, 8, 4, 0x58u, 16, 0, 0, 640, 480, 1280, 0u, 0u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 10, 20, 16, 6);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 10, 20, 16, 6);
+    });
+    run_case(5u, [](bool orig) {
+        setup_state(0x58u, 8, 4, 0x58u, 16, 0, 0, 640, 480, 1280, 1u, 0u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 10, 20, 16, 6);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 10, 20, 16, 6);
+    });
+    run_case(6u, [](bool orig) {
+        setup_state(0x58u, 8, 4, 0x58u, 16, 0, 0, 640, 480, 1280, 1u, 1u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 10, 20, 16, 6);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 10, 20, 16, 6);
+    });
+
+    // 7-10: Completely clipped out on all 4 edges (including negative dst_w / dst_h).
+    run_case(7u, [](bool orig) {
+        setup_state(0x58u, 8, 4, 0x58u, 16, 10, 20, 100, 80, 1280, 0u, 1u, 16u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 100, 30, 8, 4);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 100, 30, 8, 4);
+    });
+    run_case(8u, [](bool orig) {
+        setup_state(0x58u, 8, 4, 0x58u, 16, 10, 20, 100, 80, 1280, 1u, 0u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 20, 80, 8, 4);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 20, 80, 8, 4);
+    });
+    run_case(9u, [](bool orig) {
+        setup_state(0x58u, 8, 4, 0x58u, 16, 10, 20, 100, 80, 1280, 0u, 0u, 16u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 2, 30, -8, 4);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 2, 30, -8, 4);
+    });
+    run_case(10u, [](bool orig) {
+        setup_state(0x58u, 8, 4, 0x58u, 16, 10, 20, 100, 80, 1280, 1u, 1u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 20, 16, 8, -4);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 20, 16, 8, -4);
+    });
+
+    // 11-12: Partial clipping on all 4 sides with scaling.
+    run_case(11u, [](bool orig) {
+        setup_state(0x58u, 17, 13, 0x58u, 16, 10, 20, 30, 36, 1280, 0u, 0u, 16u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 5, 15, 32, 27);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 5, 15, 32, 27);
+    });
+    run_case(12u, [](bool orig) {
+        setup_state(0x58u, 17, 13, 0x58u, 16, 10, 20, 30, 36, 1280, 1u, 0u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 5, 15, 32, 27);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 5, 15, 32, 27);
+    });
+
+    // 13-14: Negative dst_w and negative dst_h (flipped X and Y), both unclipped and clipped.
+    run_case(13u, [](bool orig) {
+        setup_state(0x58u, 15, 11, 0x58u, 16, 0, 0, 100, 100, 1280, 0u, 1u, 16u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 12, 18, -9, -7);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 12, 18, -9, -7);
+    });
+    run_case(14u, [](bool orig) {
+        setup_state(0x58u, 15, 11, 0x58u, 16, 10, 12, 18, 20, 1280, 1u, 1u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 7, 9, -15, -14);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 7, 9, -15, -14);
+    });
+
+    // 15-20: 8-bpp -> 15/16-bpp palette branches (4444 via 5346d0+570540, 1555 via 534830+5702a0, 565 via 534830+5323e0).
+    run_case(15u, [](bool orig) {
+        setup_state(0x7bu, 8, 4, 0x5au, 16, 0, 0, 100, 100, 640, 1u, 0u, 8u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 4, 5, 8, 4);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 4, 5, 8, 4);
+    });
+    run_case(16u, [](bool orig) {
+        setup_state(0x7bu, 8, 4, 0x5au, 16, 0, 0, 100, 100, 640, 1u, 1u, 8u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 4, 5, 8, 4);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 4, 5, 8, 4);
+    });
+    run_case(17u, [](bool orig) {
+        setup_state(0x7bu, 8, 4, 0x7eu, 0x0fu, 0, 0, 100, 100, 640, 0u, 0u, 8u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 4, 5, 8, 4);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 4, 5, 8, 4);
+    });
+    run_case(18u, [](bool orig) {
+        setup_state(0x7bu, 8, 4, 0x7eu, 0x0fu, 0, 0, 100, 100, 640, 1u, 0u, 8u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 4, 5, 8, 4);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 4, 5, 8, 4);
+    });
+    run_case(19u, [](bool orig) {
+        setup_state(0x7bu, 8, 4, 0x78u, 0x10u, 0, 0, 100, 100, 640, 0u, 0u, 8u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 4, 5, 8, 4);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 4, 5, 8, 4);
+    });
+    run_case(20u, [](bool orig) {
+        setup_state(0x7bu, 8, 4, 0x78u, 0x10u, 0, 0, 100, 100, 640, 1u, 1u, 8u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 4, 5, 8, 4);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 4, 5, 8, 4);
+    });
+
+    // 21-24: Conversion fallback (00534d40 + 00531f90), including direct_mode=1 vs 0 and clipped-out free.
+    run_case(21u, [](bool orig) {
+        setup_state(0x7bu, 6, 3, 0x7du, 32, 0, 0, 100, 100, 1280, 1u, 0u, 8u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 2, 3, 6, 3);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 2, 3, 6, 3);
+    });
+    run_case(22u, [](bool orig) {
+        setup_state(0x7bu, 6, 3, 0x7du, 32, 0, 0, 100, 100, 1280, 1u, 1u, 8u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 2, 3, 6, 3);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 2, 3, 6, 3);
+    });
+    run_case(23u, [](bool orig) {
+        setup_state(0x58u, 6, 3, 0x7du, 32, 10, 10, 50, 50, 1280, 0u, 1u, 16u, 0x5au);
+        if (orig) g_orig_562810(orig_shape_buf, 60, 10, 6, 3);
+        else porsche::splash_progress_draw_overlay_00562810(orig_shape_buf, 60, 10, 6, 3);
+    });
+    run_case(24u, [](bool orig) {
+        setup_state(0x7bu, 6, 3, 0x7du, 32, 0, 0, 100, 100, 1280, 0u, 0u, 8u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 2, 3, 6, 3);
+        else porsche::splash_progress_draw_tile_00563440(orig_shape_buf, 2, 3, 6, 3);
+    });
+
+    // 25-26: game_setup_draw_resource_00563440 ABI-preserving forwarding wrapper (including signed-negative uint32 bits).
+    run_case(25u, [](bool orig) {
+        setup_state(0x58u, 10, 8, 0x58u, 16, 0, 0, 640, 480, 1280, 1u, 0u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, 32, 48, 64, 24);
+        else porsche::game_setup_draw_resource_00563440(orig_shape_buf, 32u, 48u, 64u, 24u);
+    });
+    run_case(26u, [](bool orig) {
+        setup_state(0x58u, 10, 8, 0x58u, 16, 0, 0, 100, 100, 1280, 0u, 1u, 16u, 0x5au);
+        if (orig) g_orig_563440(orig_shape_buf, -4, -2, 16, 12);
+        else porsche::game_setup_draw_resource_00563440(
+            orig_shape_buf, static_cast<U>(-4), static_cast<U>(-2), 16u, 12u);
+    });
+
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
