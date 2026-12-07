@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sky cluster admission 3 (2026-12-07)
+
+- [Run983](runs/983-sky-cluster-admission-3/README.md): replaces Run949's duplicate-scalar binding one-for-one with Run980's `sky_noise_live_binding_980.cpp` and admits the verified sky vertex, row, and block clusters (`916`, `918`, `919`, `920`, `924`, `926`, `939`, `975`, `979`, `980`) on top of [Run978](runs/978-sky-frontier-admission/README.md). **558 compiled sources** (`547 - 1 + 12`), **5 closed names** (`0045dd90`, `0045e110`, `00468310`, `00468630`, `0045e8e0`), **2 newly exposed** transitive vertex children (`0045ee80` proved in Run930, `005a1f55` 207B), frontier 40/41 -> **37 unresolved names / 38 references**, zero compile/`LNK2005` errors, no EXE.
+
 ### Accepted sky vertex and row vtables (standalone, 2026-12-07)
 
 - [Run979](runs/979-sky-vertex-row-vtables/README.md) recovers the three missing vtable slot bodies (`0045e8c0` 32B, `0044c380` 30B, `0053f1b0` 125B, with `original-index-supplement.json` for unindexed `0045e8c0`/`0053f1b0`) and defines extern-linkage host vtables `005b3f1c`, `005b3f28` (with `/alternatename` aliases for Run939's `const` symbols), and `005b3c94`: 48 original/C++ comparisons across `/Od` and `/O2`, 10/10 material mutations, attempt005 authoritative (attempts 001-004 preserved). Zero `functions.json` / `body_ranges` or Run956 closure overlaps; unblocks zero-exposure admission of `0045e8e0`, `00468310`, and `00468630` in Run983.
