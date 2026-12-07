@@ -4,6 +4,11 @@
 
 ## Next dependencies
 
+### Accepted sim audio leaves & queue closures (standalone, 2026-12-08)
+
+- [Run991](runs/991-sim-audio-leaves-closure/README.md) recovers and natively proves 9 sim-audio functions (`004ae9d0` `171B`, `004a9890` `79B`, `00566430` `235B`, `00590d50` `38B`, `004a5400` `15B`, `004af7c0` `257B`, `00565e70` `44B`, `00565ea0` `93B`, `00566380` `52B`) plus `.bss`/`.data` (`00656864`, `005d174c`, `005d1d34`): 152 original/C++ comparisons across `/Od` and `/O2`, 16/16 material mutations, attempt006 authoritative (attempts 001-005 preserved).
+- [Run992](runs/992-sim-audio-queue-closure/README.md) recovers and natively proves 7 sim-audio queue/group-start functions (`004a8300` `27B`, `004a8320` `27B`, `004b04e0` `191B`, `004b08f0` `298B`, `00567c10` `105B`, `004b0680` `614B`, `005907b0` `708B`) plus `.data`/`.bss` (`005d14b4`, `005d14c0`, `00657398`): 148 original/C++ comparisons across `/Od` and `/O2`, 16/16 material mutations, attempt003 authoritative (attempts 001-002 preserved). Together with Run981 + Run985 + Run991, closes `004af5c0`, `004a8660`, and `004b0a20` leaving only 3 documented `005907b0` callees (`005903d0` `80B`, `005990c0` `49B`, `00590420` `910B`) before shared admission.
+
 ### Accepted flare final effect closure (standalone, 2026-12-08)
 
 - [Run990](runs/990-flare-final-effect-closure/README.md) recovers and natively proves the remaining children of `00459b50` (`00459d20` `3B` supplemented, `00459cb0` `109B`, `0045aae0` `7B`, `0045a1a0` `215B`, `00459d30` `1,136B`), external-linkage `scene_flare_vtable_005b3e70[4]` with slot 2 `0045aac0` (`32B` supplemented), and the three missing sky-row setters (`00468710` `44B`, `00468740` `60B`, `00468780` `60B`): 132 original/C++ comparisons across `/Od` and `/O2`, 14/14 material mutations, attempt004 authoritative (attempts 001-003 preserved). Audited with Run900 + Run912 + Run986 (`scene_flare_final_effect_986.cpp`) against Run988 with zero `LNK2005` and zero new externals for Run993 admission.
