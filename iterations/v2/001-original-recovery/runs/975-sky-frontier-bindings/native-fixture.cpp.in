@@ -1,0 +1,496 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "sky_inbuild_bindings_975.hpp"
+#include "sky_vertex_binding_975.hpp"
+#include "sky_block_bindings_975.hpp"
+#include "sky_grid_binding_975.hpp"
+#include "sim_boundary_binding_975.hpp"
+
+#include "porsche/application_alloc.hpp"
+#include "porsche/render_startup.hpp"
+#include "scene_blur_stage_726.hpp"
+#include "scene_blur_state_774.hpp"
+#include "scene_flare_ctor_885.hpp"
+#include "scene_flare_resolve_786.hpp"
+#include "sky_vertex_924.hpp"
+#include "sky_vertex_parameters_931.hpp"
+#include "sky_block_construction_919.hpp"
+#include "sky_sim_boundary_959.hpp"
+
+using U = std::uint32_t;
+using B = unsigned char;
+
+static B arena[262144], saved[262144];
+static B* const self_buf = arena + 0x2000;
+static B* const img0 = arena + 0x4000;
+static B* const img1 = arena + 0x4100;
+static B* const pix0 = arena + 0x4200;
+static B* const pix1 = arena + 0x4600;
+static B* const alpha0 = arena + 0x4a00;
+static B* const alpha1 = arena + 0x4b00;
+static B* const records_buf = arena + 0x8000;
+static B* const driver_buf = arena + 0x9000;
+static B* const driver_obj = arena + 0x9200;
+static B* const block_buf = arena + 0x10000;
+static U alloc_cursor = 0x18000;
+
+static U scenario, cases, log_count, rand_idx, tex_idx;
+static U log_words[2048], saved_log[2048], saved_count;
+static unsigned short test_cw;
+
+static U addr(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U read32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void put32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void require(bool b, const char* x) {
+    if (!b) {
+        std::printf("divergence %s case=%u scenario=%u\n", x, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static void event(U tag, U a = 0, U b = 0) {
+    require(log_count + 3 <= 2048, "log capacity");
+    log_words[log_count++] = tag;
+    log_words[log_count++] = a;
+    log_words[log_count++] = b;
+}
+static void bind_call(B* p, U base, U off, U expected, U target) {
+    require(p[off] == 0xe8 && base + off + 5 + read32(p + off + 1) == expected, "call identity");
+    put32(p + off + 1, target - (addr(p) + off + 5));
+}
+static void bind_data(B* p, U off, U expected, U target) {
+    require(read32(p + off) == expected, "data identity");
+    put32(p + off, target);
+}
+
+// Required by Run919 at global scope.
+float _DAT_005b24a8 = 1.0f;
+
+namespace porsche {
+
+// Fixture-only canonical excerpts for already-in-build TUs (726/774/913/786);
+// their full TUs have unrelated unreferenced functions linked by /OPT:REF pass 1.
+void* __fastcall scene_mode_ctor_005379f0(void* self2, void*) {
+    put32(static_cast<B*>(self2) + 0u, 1u);
+    put32(static_cast<B*>(self2) + 4u, 2u);
+    put32(static_cast<B*>(self2) + 8u, 0u);
+    put32(static_cast<B*>(self2) + 12u, 0u);
+    put32(static_cast<B*>(self2) + 16u, 0u);
+    put32(static_cast<B*>(self2) + 20u, 0xffffffffu);
+    return self2;
+}
+void __fastcall scene_blur_state_one_00537a40(void* self2, void*, U value) {
+    put32(static_cast<B*>(self2) + 4u, value);
+}
+void* __fastcall scene_sky_chunk_get_00460c70(void* self2, void*, std::int32_t index) {
+    U word = read32(static_cast<const B*>(self2) + 8u + static_cast<U>(index) * 4u);
+    return reinterpret_cast<void*>(static_cast<std::uintptr_t>(word));
+}
+
+// Run786 controlled globals/endpoints + canonical excerpt for 00460c80.
+RenderDisplay* render_display_00628130 = reinterpret_cast<RenderDisplay*>(driver_buf);
+void* __cdecl scene_sky_texture_create_0044da10(
+    const void* chunk, U tag, U mode, void* driver, U flags) {
+    event(0x44da10, addr(chunk), tag ^ mode ^ addr(driver) ^ flags);
+    ++tex_idx;
+    return arena + 0x9400 + tex_idx * 0x20;
+}
+void* __fastcall scene_sky_texture_get_00460c80(void* self2, void*, std::int32_t index) {
+    const U tex_off = 0x198u + static_cast<U>(index) * 4u;
+    if (read32(static_cast<const B*>(self2) + tex_off) == 0u) {
+        void* const driver = reinterpret_cast<void*>(static_cast<std::uintptr_t>(
+            read32(reinterpret_cast<const B*>(render_display_00628130) + 0x74u)));
+        const void* const chunk = reinterpret_cast<const void*>(static_cast<std::uintptr_t>(
+            read32(static_cast<const B*>(self2) + 8u + static_cast<U>(index) * 4u)));
+        void* const tex = scene_sky_texture_create_0044da10(chunk, 0x534b5920u, 1u, driver, 0u);
+        put32(static_cast<B*>(self2) + tex_off, addr(tex));
+    }
+    return reinterpret_cast<void*>(static_cast<std::uintptr_t>(
+        read32(static_cast<const B*>(self2) + tex_off)));
+}
+
+// Run924 controlled vtables and children.
+const void* sky_vertex_base_vtable_005b3f1c[2] = {
+    reinterpret_cast<const void*>(0x11110001u),
+    reinterpret_cast<const void*>(0x11110002u),
+};
+const void* sky_vertex_dynamic_vtable_005b3f28[2] = {
+    reinterpret_cast<const void*>(0x22220001u),
+    reinterpret_cast<const void*>(0x22220002u),
+};
+float __cdecl rand_unit_005561d0() {
+    event(0x5561d0, rand_idx);
+    ++rand_idx;
+    return static_cast<float>((rand_idx % 17u) + 1u) / 18.0f;
+}
+void __fastcall sky_vertex_parameters_0045f1b0(void* self2, void*, const void* records) {
+    event(0x45f1b0, addr(self2), addr(records));
+}
+void __fastcall sky_vertex_reset_0045f3c0(void* self2, void*) {
+    event(0x45f3c0, addr(self2));
+}
+void __fastcall sky_vertex_generate_0045ec40(void* self2, void*) {
+    event(0x45ec40, addr(self2));
+}
+
+// Run919 controlled scalars and children.
+extern const float rectangle_zero_005b23f8 = 0.0f;
+extern const float sky_block_minimum_005b2580 = 2.0f;
+void __fastcall sky_block_create_0045e160(void* self2, void*, U bits) {
+    event(0x45e160, addr(self2), bits);
+}
+
+// Shared canonical allocators as controlled arena endpoints.
+void* __cdecl application_allocate_array_0059eff0(U bytes) {
+    event(0x59eff0, bytes);
+    const U off = alloc_cursor;
+    const U step = (bytes + 15u) & ~15u;
+    require(off + step <= sizeof arena, "arena alloc");
+    alloc_cursor += step;
+    return arena + off;
+}
+void* __cdecl startup_network_allocate_0059ef90(U bytes) {
+    event(0x59ef90, bytes);
+    if (scenario == 3) {
+        return nullptr;
+    }
+    return block_buf;
+}
+
+// Run959 controlled child endpoints.
+void __cdecl child_00415e70() { event(0x415e70); }
+void __cdecl child_00414cb0(U first, U second, U third) {
+    event(0x414cb0, first, second);
+    event(0x414cb1, third);
+}
+void __cdecl child_00406b40() { event(0x406b40); }
+void __cdecl child_00412190() { event(0x412190); }
+void __cdecl child_004066d0() { event(0x4066d0); }
+void __cdecl child_00411470() { event(0x411470); }
+void __cdecl child_00516950() { event(0x516950); }
+void __cdecl child_00443b50() { event(0x443b50); }
+void __cdecl child_00406af0() { event(0x406af0); }
+void __cdecl child_004030d0() { event(0x4030d0); }
+void __cdecl child_00414c20(U first) { event(0x414c20, first); }
+
+} // namespace porsche
+
+struct RegSnap {
+    unsigned short cw, sw;
+    U before, after, b0, b1, s0, s1, d0, d1, p0, p1, eax;
+    B live0[10], live1[10];
+};
+
+template <typename CallFn>
+static RegSnap run_checked(CallFn fn) {
+    RegSnap r{};
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov r.before, esp
+        mov r.b0, ebx
+        mov r.s0, esi
+        mov r.d0, edi
+        mov r.p0, ebp
+    }
+    U eax_out = fn();
+    __asm {
+        fnstcw r.cw
+        fnstsw r.sw
+        mov r.after, esp
+        mov r.b1, ebx
+        mov r.s1, esi
+        mov r.d1, edi
+        mov r.p1, ebp
+        fstp tbyte ptr r.live0
+        fstp tbyte ptr r.live1
+        fnclex
+    }
+    r.eax = eax_out;
+    require(r.before == r.after, "stack cleanup");
+    require(r.b0 == r.b1 && r.s0 == r.s1 && r.d0 == r.d1 && r.p0 == r.p1, "nonvolatile");
+    return r;
+}
+
+static void verify_snap(const RegSnap& a, const RegSnap& b, bool check_eax, bool check_al) {
+    require(!std::memcmp(saved, arena, sizeof arena), "arena bytes");
+    require(saved_count == log_count && !std::memcmp(saved_log, log_words, sizeof log_words), "call log");
+    if (check_eax) require(a.eax == b.eax, "eax result");
+    if (check_al) require((a.eax & 0xffu) == (b.eax & 0xffu), "al result");
+    require(a.cw == b.cw, "x87 control");
+    require((a.sw & 0x383fu) == (b.sw & 0x383fu), "x87 status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 stack");
+}
+
+static void setup_arena() {
+    log_count = 0;
+    rand_idx = 0;
+    tex_idx = 0;
+    alloc_cursor = 0x18000;
+    std::memset(log_words, 0, sizeof log_words);
+    for (U i = 0; i < sizeof arena; ++i) {
+        arena[i] = static_cast<B>((i * 67u + scenario * 29u + 5u) & 0xffu);
+    }
+    put32(driver_buf + 0x74, addr(driver_obj));
+    for (U i = 0; i < 8; ++i) {
+        put32(self_buf + 0x08 + i * 4u, addr(arena + 0x9600 + i * 0x20));
+        put32(self_buf + 0x198 + i * 4u, (scenario & 1u) ? addr(arena + 0x9800 + i * 0x20) : 0u);
+    }
+    put32(img0 + 4, 2u);
+    put32(img0 + 8, addr(pix0));
+    put32(img1 + 4, 2u);
+    put32(img1 + 8, addr(pix1));
+    for (U i = 3; i < 64; i += 4) {
+        pix0[i] = 255u;
+        pix1[i] = 255u;
+    }
+    porsche::data_0606acc = 0x1000u + scenario;
+    porsche::data_0606ad0 = 0x2000u + scenario;
+}
+
+static B* alloc_exec_page(const B* bytes, U len) {
+    B* p = static_cast<B*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(p != nullptr, "VirtualAlloc");
+    std::memcpy(p, bytes, len);
+    return p;
+}
+
+static U call_resolve_capture(void* fn, void* s, U idx) {
+    U eax_val = 0;
+    __asm {
+        push idx
+        mov ecx, s
+        call fn
+        mov eax_val, eax
+    }
+    return eax_val;
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+
+    static const B body_5379f0[] = {@BODY_005379F0@};
+    static const B body_537a40[] = {@BODY_00537A40@};
+    static const B body_460c70[] = {@BODY_00460C70@};
+    static const B body_460c80[] = {@BODY_00460C80@};
+    static const B body_45e8e0[] = {@BODY_0045E8E0@};
+    static const B body_45dd90[] = {@BODY_0045DD90@};
+    static const B body_45e110[] = {@BODY_0045E110@};
+    static const B body_460d70[] = {@BODY_00460D70@};
+    static const B body_414f80[] = {@BODY_00414F80@};
+
+    B* page_5379f0 = alloc_exec_page(body_5379f0, sizeof body_5379f0);
+    B* page_537a40 = alloc_exec_page(body_537a40, sizeof body_537a40);
+    B* page_460c70 = alloc_exec_page(body_460c70, sizeof body_460c70);
+    B* page_460c80 = alloc_exec_page(body_460c80, sizeof body_460c80);
+    B* page_45e8e0 = alloc_exec_page(body_45e8e0, sizeof body_45e8e0);
+    B* page_45dd90 = alloc_exec_page(body_45dd90, sizeof body_45dd90);
+    B* page_45e110 = alloc_exec_page(body_45e110, sizeof body_45e110);
+    B* page_460d70 = alloc_exec_page(body_460d70, sizeof body_460d70);
+    B* page_414f80 = alloc_exec_page(body_414f80, sizeof body_414f80);
+
+    // Relocations for 00460c80
+    bind_data(page_460c80, 0x014, 0x00628130u, addr(&porsche::render_display_00628130));
+    bind_call(page_460c80, 0x00460c80u, 0x02a, 0x0044da10u, addr(porsche::scene_sky_texture_create_0044da10));
+
+    // Relocations for 0045e8e0
+    bind_data(page_45e8e0, 0x030, 0x005b3f1cu, addr(porsche::sky_vertex_base_vtable_005b3f1c));
+    bind_data(page_45e8e0, 0x0da, 0x005b3f28u, addr(porsche::sky_vertex_dynamic_vtable_005b3f28));
+    bind_call(page_45e8e0, 0x0045e8e0u, 0x0be, 0x005561d0u, addr(porsche::rand_unit_005561d0));
+    bind_call(page_45e8e0, 0x0045e8e0u, 0x0f0, 0x0045f1b0u,
+        addr(static_cast<void(__fastcall*)(void*, void*, const void*)>(porsche::sky_vertex_parameters_0045f1b0)));
+    bind_call(page_45e8e0, 0x0045e8e0u, 0x106, 0x0059eff0u, addr(porsche::application_allocate_array_0059eff0));
+    bind_call(page_45e8e0, 0x0045e8e0u, 0x148, 0x0059eff0u, addr(porsche::application_allocate_array_0059eff0));
+    bind_call(page_45e8e0, 0x0045e8e0u, 0x157, 0x0059eff0u, addr(porsche::application_allocate_array_0059eff0));
+    bind_call(page_45e8e0, 0x0045e8e0u, 0x166, 0x0059eff0u, addr(porsche::application_allocate_array_0059eff0));
+    bind_call(page_45e8e0, 0x0045e8e0u, 0x17c, 0x0059eff0u, addr(porsche::application_allocate_array_0059eff0));
+    bind_call(page_45e8e0, 0x0045e8e0u, 0x1ff, 0x0045f3c0u, addr(porsche::sky_vertex_reset_0045f3c0));
+    bind_call(page_45e8e0, 0x0045e8e0u, 0x206, 0x0045ec40u, addr(porsche::sky_vertex_generate_0045ec40));
+
+    // Relocations for 0045dd90
+    bind_call(page_45dd90, 0x0045dd90u, 0x034, 0x0059eff0u, addr(porsche::application_allocate_array_0059eff0));
+    bind_call(page_45dd90, 0x0045dd90u, 0x043, 0x0059eff0u, addr(porsche::application_allocate_array_0059eff0));
+    bind_call(page_45dd90, 0x0045dd90u, 0x069, 0x0045e160u, addr(porsche::sky_block_create_0045e160));
+    bind_call(page_45dd90, 0x0045dd90u, 0x073, 0x0059ef90u, addr(porsche::startup_network_allocate_0059ef90));
+    bind_call(page_45dd90, 0x0045dd90u, 0x0e2, 0x005561d0u, addr(porsche::rand_unit_005561d0));
+    bind_call(page_45dd90, 0x0045dd90u, 0x0f0, 0x005561d0u, addr(porsche::rand_unit_005561d0));
+    bind_data(page_45dd90, 0x103, 0x005b2580u, addr(&porsche::sky_block_minimum_005b2580));
+    bind_data(page_45dd90, 0x112, 0x005b2580u, addr(&porsche::sky_block_minimum_005b2580));
+    bind_data(page_45dd90, 0x122, 0x005b24a8u, addr(&_DAT_005b24a8));
+
+    // Relocations for 0045e110
+    bind_call(page_45e110, 0x0045e110u, 0x00d, 0x0045e5e0u, addr(porsche::sky_texture_opaque_0045e5e0));
+    bind_call(page_45e110, 0x0045e110u, 0x01f, 0x0045e5e0u, addr(porsche::sky_texture_opaque_0045e5e0));
+    bind_call(page_45e110, 0x0045e110u, 0x032, 0x0045e5e0u, addr(porsche::sky_texture_opaque_0045e5e0));
+
+    // Relocations for 00460d70
+    bind_call(page_460d70, 0x00460d70u, 0x023, 0x0059eff0u, addr(porsche::application_allocate_array_0059eff0));
+
+    // Relocations for 00414f80
+    bind_call(page_414f80, 0x00414f80u, 0x000, 0x00415e70u, addr(porsche::child_00415e70));
+    bind_call(page_414f80, 0x00414f80u, 0x012, 0x00414cb0u, addr(porsche::child_00414cb0));
+    bind_call(page_414f80, 0x00414f80u, 0x017, 0x00406b40u, addr(porsche::child_00406b40));
+    bind_call(page_414f80, 0x00414f80u, 0x01c, 0x00412190u, addr(porsche::child_00412190));
+    bind_call(page_414f80, 0x00414f80u, 0x021, 0x004066d0u, addr(porsche::child_004066d0));
+    bind_call(page_414f80, 0x00414f80u, 0x026, 0x00411470u, addr(porsche::child_00411470));
+    bind_call(page_414f80, 0x00414f80u, 0x02b, 0x00516950u, addr(porsche::child_00516950));
+    bind_call(page_414f80, 0x00414f80u, 0x030, 0x00443b50u, addr(porsche::child_00443b50));
+    bind_call(page_414f80, 0x00414f80u, 0x035, 0x00406af0u, addr(porsche::child_00406af0));
+    bind_call(page_414f80, 0x00414f80u, 0x03a, 0x004030d0u, addr(porsche::child_004030d0));
+    bind_call(page_414f80, 0x00414f80u, 0x03f, 0x00516950u, addr(porsche::child_00516950));
+    bind_call(page_414f80, 0x00414f80u, 0x044, 0x00516950u, addr(porsche::child_00516950));
+    bind_call(page_414f80, 0x00414f80u, 0x050, 0x00414c20u, addr(porsche::child_00414c20));
+    bind_call(page_414f80, 0x00414f80u, 0x05c, 0x00414c20u, addr(porsche::child_00414c20));
+    bind_data(page_414f80, 0x006, 0x00606accu, addr(&porsche::data_0606acc));
+    bind_data(page_414f80, 0x04b, 0x00606ad0u, addr(&porsche::data_0606ad0));
+    bind_data(page_414f80, 0x057, 0x00606accu, addr(&porsche::data_0606acc));
+
+    unsigned short saved_cw;
+    __asm fnstcw saved_cw
+    static const unsigned short modes[] = {0x037fu, 0x007fu, 0x027fu, 0x0b7fu};
+
+    for (U m = 0; m < 4u; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 8u; ++scenario) {
+            // 1. 005379f0: scene_blur_stage_acquire_005379f0
+            {
+                using Fn = void* (__fastcall*)(void*, void*);
+                ++cases;
+                setup_arena();
+                RegSnap a = run_checked([&]() { return addr(reinterpret_cast<Fn>(page_5379f0)(self_buf, nullptr)); });
+                std::memcpy(saved, arena, sizeof arena); std::memcpy(saved_log, log_words, sizeof log_words); saved_count = log_count;
+                setup_arena();
+                RegSnap b = run_checked([&]() { return addr(porsche::scene_blur_stage_acquire_005379f0(self_buf, nullptr)); });
+                verify_snap(a, b, true, false);
+            }
+            // 2. 00537a40: scene_blur_state_commit_00537a40
+            {
+                using Fn = void (__fastcall*)(void*, void*, U);
+                const U val = 0x10203040u + scenario * 0x01010101u;
+                ++cases;
+                setup_arena();
+                RegSnap a = run_checked([&]() { reinterpret_cast<Fn>(page_537a40)(self_buf, nullptr, val); return 0u; });
+                std::memcpy(saved, arena, sizeof arena); std::memcpy(saved_log, log_words, sizeof log_words); saved_count = log_count;
+                setup_arena();
+                RegSnap b = run_checked([&]() { porsche::scene_blur_state_commit_00537a40(self_buf, nullptr, val); return 0u; });
+                verify_snap(a, b, false, false);
+            }
+            // 3. 00460c70: scene_flare_child_00460c70
+            {
+                using Fn = U (__fastcall*)(void*, void*, U);
+                const U idx = scenario & 7u;
+                ++cases;
+                setup_arena();
+                put32(self_buf + 0x08 + idx * 4u, 0x80001000u + scenario * 0x1111u);
+                RegSnap a = run_checked([&]() { return reinterpret_cast<Fn>(page_460c70)(self_buf, nullptr, idx); });
+                std::memcpy(saved, arena, sizeof arena); std::memcpy(saved_log, log_words, sizeof log_words); saved_count = log_count;
+                setup_arena();
+                put32(self_buf + 0x08 + idx * 4u, 0x80001000u + scenario * 0x1111u);
+                RegSnap b = run_checked([&]() { return porsche::scene_flare_child_00460c70(self_buf, nullptr, idx); });
+                verify_snap(a, b, true, false);
+            }
+            // 4. 00460c80: scene_flare_resolve_00460c80 (must preserve EAX!)
+            {
+                const U idx = scenario & 7u;
+                ++cases;
+                setup_arena();
+                RegSnap a = run_checked([&]() { return call_resolve_capture(page_460c80, self_buf, idx); });
+                std::memcpy(saved, arena, sizeof arena); std::memcpy(saved_log, log_words, sizeof log_words); saved_count = log_count;
+                setup_arena();
+                RegSnap b = run_checked([&]() { return call_resolve_capture(reinterpret_cast<void*>(porsche::scene_flare_resolve_00460c80), self_buf, idx); });
+                verify_snap(a, b, true, false);
+            }
+            // 5. 0045e8e0: sky_vertex_ctor_0045e8e0 (also exercises 0045f1b0 bridge)
+            {
+                using Fn = void* (__fastcall*)(void*, void*, U, U, U, U);
+                static const U dims[8] = {15, 6, 4, 8, 10, 5, 9, 12};
+                static const U tiles[8] = {5, 2, 2, 3, 2, 5, 3, 4};
+                static const U layers[8] = {1, 2, 0, 1, 3, 1, 2, 1};
+                const U dim = dims[scenario], tile = tiles[scenario], lay = layers[scenario];
+                const U rec = addr(records_buf + scenario * 0x10);
+                ++cases;
+                setup_arena();
+                RegSnap a = run_checked([&]() { return addr(reinterpret_cast<Fn>(page_45e8e0)(self_buf, nullptr, dim, tile, lay, rec)); });
+                std::memcpy(saved, arena, sizeof arena); std::memcpy(saved_log, log_words, sizeof log_words); saved_count = log_count;
+                setup_arena();
+                RegSnap b = run_checked([&]() { return addr(porsche::sky_vertex_ctor_0045e8e0(self_buf, nullptr, dim, tile, lay, rec)); });
+                verify_snap(a, b, true, false);
+            }
+            // 6. 0045dd90: sky_block_ctor_0045dd90
+            {
+                using Fn = void* (__fastcall*)(void*, void*, U, U, U, U, U);
+                const U first = addr(img0);
+                const U second = (scenario & 1u) ? addr(img0) : addr(img1);
+                const U a0 = (scenario & 2u) ? addr(alpha0) : 0u;
+                const U a1 = (scenario & 4u) ? addr(alpha1) : 0u;
+                const U dim = (scenario % 4u) + 1u;
+                ++cases;
+                setup_arena();
+                RegSnap a = run_checked([&]() { return addr(reinterpret_cast<Fn>(page_45dd90)(self_buf, nullptr, first, second, a0, a1, dim)); });
+                std::memcpy(saved, arena, sizeof arena); std::memcpy(saved_log, log_words, sizeof log_words); saved_count = log_count;
+                setup_arena();
+                RegSnap b = run_checked([&]() { return addr(porsche::sky_block_ctor_0045dd90(self_buf, nullptr, first, second, a0, a1, dim)); });
+                verify_snap(a, b, true, false);
+            }
+            // 7. 0045e110: sky_block_opacity_0045e110
+            {
+                using Fn = unsigned char (__fastcall*)(void*, void*);
+                auto prep_opacity = [&]() {
+                    put32(self_buf + 4, addr(img0));
+                    put32(self_buf + 8, (scenario % 4u == 0u) ? addr(img0) : (scenario % 4u == 1u ? 0u : addr(img1)));
+                    put32(self_buf + 0x0c, (scenario % 4u == 2u) ? addr(alpha0) : 0u);
+                    if (scenario == 4u) pix0[3] = 254u;
+                    if (scenario == 5u) pix0[15] = 0u;
+                    if (scenario == 6u) pix1[3] = 0u;
+                    if (scenario == 7u) { put32(self_buf + 4, 0u); put32(self_buf + 0x0c, addr(alpha0)); }
+                };
+                ++cases;
+                setup_arena(); prep_opacity();
+                RegSnap a = run_checked([&]() -> U { return reinterpret_cast<Fn>(page_45e110)(self_buf, nullptr); });
+                std::memcpy(saved, arena, sizeof arena); std::memcpy(saved_log, log_words, sizeof log_words); saved_count = log_count;
+                setup_arena(); prep_opacity();
+                RegSnap b = run_checked([&]() -> U { return porsche::sky_block_opacity_0045e110(self_buf, nullptr); });
+                verify_snap(a, b, false, true);
+            }
+            // 8. 00460d70: sky_grid_index_ctor_00460d70
+            {
+                using Fn = void* (__fastcall*)(void*, void*, U, U, U);
+                static const U dims[8] = {15, 6, 4, 6, 8, 5, 9, 7};
+                static const U tiles[8] = {5, 2, 0, 3, 2, 0, 3, 2};
+                static const U grid_modes[8] = {4, 0, 1, 2, 0, 1, 4, 2};
+                const U dim = dims[scenario], tile = tiles[scenario], gm = grid_modes[scenario];
+                ++cases;
+                setup_arena();
+                RegSnap a = run_checked([&]() { return addr(reinterpret_cast<Fn>(page_460d70)(self_buf, nullptr, dim, tile, gm)); });
+                std::memcpy(saved, arena, sizeof arena); std::memcpy(saved_log, log_words, sizeof log_words); saved_count = log_count;
+                setup_arena();
+                RegSnap b = run_checked([&]() { return addr(porsche::sky_grid_index_ctor_00460d70(self_buf, nullptr, dim, tile, gm)); });
+                verify_snap(a, b, true, false);
+            }
+            // 9. 00414f80: application_sim_boundary_00414f80
+            {
+                using Fn = void (__cdecl*)();
+                ++cases;
+                setup_arena();
+                RegSnap a = run_checked([&]() { reinterpret_cast<Fn>(page_414f80)(); return 0u; });
+                std::memcpy(saved, arena, sizeof arena); std::memcpy(saved_log, log_words, sizeof log_words); saved_count = log_count;
+                setup_arena();
+                RegSnap b = run_checked([&]() { porsche::application_sim_boundary_00414f80(); return 0u; });
+                verify_snap(a, b, false, false);
+            }
+        }
+    }
+
+    __asm {
+        fnclex
+        fldcw saved_cw
+    }
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}

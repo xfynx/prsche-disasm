@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sky frontier ABI bindings (standalone, 2026-12-07)
+
+- [Run975](runs/975-sky-frontier-bindings/README.md) proves 10 ABI-preserving canonical-name bindings across 5 TUs (`005379f0`, `00537a40`, `00460c70`, `00460c80` naked `jmp` preserving `EAX`, transitive `0045f1b0` `void*`->`const void*`, `0045e8e0`, `0045dd90`, `0045e110`, `00460d70`, `00414f80`) and audits the 4 exact-name providers (`005a21b8`, `00460ec0`, `00468310`, `00468630`) against Run956: 576 original/C++ comparisons across `/Od` and `/O2`, 12/12 material mutations, attempt002 authoritative (attempt001 preserved). Establishes immediate zero-exposure admission for 7 symbols and documents vtable/scalar-dedup prerequisites for `0045e8e0`, `00468310`/`00468630`, `0045dd90`/`0045e110`, and `00414f80`.
+
 ### Accepted startup and sim frontier (standalone, 2026-12-07)
 
 - [Run976](runs/976-startup-sim-frontier/README.md) recovers and natively proves four compact startup-path frontier functions matching the exact Run956 linker symbols: `004058a0` (97B, `?session_extension_b_tick_004058a0@porsche@@YIXPAX0@Z`), `00471b70` (198B, `?startup_sequence_call_00471b70@porsche@@YAXXZ`), `004690f0` (200B, `?application_sim_boundary_004690f0@porsche@@YAXXZ`), and `00414db0` (242B, `?startup_sequence_call_00414db0@porsche@@YAXXZ`): 76 original/C++ comparisons across `/Od` and `/O2`, 10/10 material mutations, attempt001 authoritative. Zero `functions.json` / `body_ranges` or Run956 closure storage overlaps; unrecovered callees remain typed external boundaries.
