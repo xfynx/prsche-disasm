@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sim audio tail closure (standalone, 2026-12-08)
+
+- [Run997](runs/997-sim-audio-tail-closure/README.md) recovers and natively proves the 5 remaining `005907b0` callee targets from Run992 (`005903d0` `80B`, `005990c0` `49B`, `00598ff0` `193B`, `00598f20` `201B`, `00590420` `910B`) plus owned `.bss`/`.data` (`006aeff8`, `005e347c[6]`): 104 original/C++ comparisons across `/Od` and `/O2`, 15/15 material mutations, attempt001 authoritative. Closes all `005907b0` callees up to the single shared `00589fe0` (`1,229B`) backend boundary, making `Run981+985+991+992+997` net `-2` on the Run993 frontier (`004af5c0`, `004a8660`, `004b0a20` closed; only `00589fe0` exposed).
+
 ### Accepted frontier closure admission 5 (2026-12-08)
 
 - [Run993](runs/993-frontier-closure-admission-5/README.md): admits the zero-exposure splash draw (`Run987` + `Run989`) and flare final effect (`Run900` + `Run912` + `Run986/scene_flare_final_effect_986.cpp` + `Run990`) closures on top of [Run988](runs/988-sky-vertex-tail-admission/README.md). **566 compiled sources** (`560 -> 566`), **4 closed names** (`00562810`, `00563440` tile + setup wrapper, `00459b50`), **0 new names**, frontier 35/36 -> **31 unresolved names / 32 references**, zero compile/`LNK2005` errors, no EXE.

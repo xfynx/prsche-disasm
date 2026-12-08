@@ -1,0 +1,802 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "sim_audio_tail_closure_997.hpp"
+
+using B = std::uint8_t;
+using W = std::uint16_t;
+using U = std::uint32_t;
+using I = std::int32_t;
+
+namespace {
+
+static U scenario = 0u;
+static U cases = 0u;
+static U side = 0u;
+static U log_count = 0u;
+static U log_words[512]{};
+static U saved_log[512]{};
+static U saved_count = 0u;
+static unsigned short test_cw = 0x037fu;
+
+// Relocated original .bss / .data state for 005903d0 / 00598ff0 / 00598f20 / 00590420.
+static U orig_6aeff8 = 0u;
+static U orig_5e347c[6]{};
+static std::int16_t orig_6b49a4 = 0;
+static U orig_6b4a00 = 0u;
+static U orig_6b489c = 0u;
+
+static constexpr U kNumChannels = 16u;
+static B channels_buf[kNumChannels * 0x70u]{};
+static B saved_channels_buf[kNumChannels * 0x70u]{};
+static B voices_buf[kNumChannels * 0xf8u]{};
+static B saved_voices_buf[kNumChannels * 0xf8u]{};
+
+// Mock sequences / controls for external boundaries of 00590420 and 00598f20.
+static U mock_step_seq[8]{};
+static U mock_step_len = 0u;
+static U mock_step_idx = 0u;
+
+static U mock_range_first = 0u;
+static U mock_range_last = 8u;
+
+static I mock_alloc_seq[8]{};
+static U mock_alloc_handles[8]{};
+static U mock_alloc_len = 0u;
+static U mock_alloc_idx = 0u;
+
+static I mock_voice_init_seq[8]{};
+static U mock_voice_init_len = 0u;
+static U mock_voice_init_idx = 0u;
+
+static B* active_channels_buf = nullptr;
+static B* active_voices_buf = nullptr;
+static const void* active_rec_ptr = nullptr;
+static const void* active_hdr_ptr = nullptr;
+static const void* expected_env_ptr = nullptr;
+
+static U addr32(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+static U read32(const void* p) {
+    U v = 0u;
+    std::memcpy(&v, p, sizeof(v));
+    return v;
+}
+
+static void put32(void* p, U v) {
+    std::memcpy(p, &v, sizeof(v));
+}
+
+static void require(bool ok, const char* label) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u side=%u\n",
+                    label, cases, scenario, side);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static void event(U tag, U a = 0u, U b = 0u, U c = 0u, U d = 0u) {
+    require(log_count + 5u <= 512u, "log-capacity");
+    log_words[log_count++] = tag;
+    log_words[log_count++] = a;
+    log_words[log_count++] = b;
+    log_words[log_count++] = c;
+    log_words[log_count++] = d;
+}
+
+static void call_rel(B* code, U base_va, U off, U expected_target, U actual_target) {
+    require(code[off] == 0xe8u &&
+                base_va + off + 5u + read32(code + off + 1u) == expected_target,
+            "call-reloc");
+    put32(code + off + 1u, actual_target - (addr32(code) + off + 5u));
+}
+
+static void dataw(B* code, U off, U expected_va, U actual_addr) {
+    require(read32(code + off) == expected_va, "data-reloc");
+    put32(code + off, actual_addr);
+}
+
+static void set_x87_cw(unsigned short cw) {
+    __asm {
+        fldcw cw
+    }
+}
+
+} // namespace
+
+namespace porsche {
+
+static std::int16_t host_6b49a4 = 0;
+static std::uint32_t host_6b4a00 = 0u;
+std::int16_t& audio_backend_channel_count_006b49a4 = host_6b49a4;
+std::uint32_t& audio_backend_channels_006b4a00 = host_6b4a00;
+std::uint32_t audio_backend_voice_table_006b489c = 0u;
+
+std::uint32_t __cdecl audio_group_step_0058a970(std::uint32_t* out, const void* record) {
+    require(out != nullptr, "step-out-null");
+    require(record == active_rec_ptr, "step-record-ptr");
+    const U cur = *out;
+    const U val = (mock_step_idx < mock_step_len) ? mock_step_seq[mock_step_idx++] : 0u;
+    *out = cur + 1u;
+    event(0x58a97001u, cur, val, 0u, 0u);
+    return val;
+}
+
+void __cdecl audio_backend_candidate_range_0058a4b0(
+    std::uint32_t candidate, std::uint32_t* first, std::uint32_t* last) {
+    *first = mock_range_first + (candidate & 3u);
+    *last = mock_range_last + (candidate & 7u);
+    event(0x58a4b001u, candidate, *first, *last, 0u);
+}
+
+std::int32_t __cdecl audio_backend_allocate_voice_005898f0(
+    std::int32_t channel_count,
+    std::uint32_t priority,
+    std::uint32_t* handle,
+    std::uint32_t first,
+    std::uint32_t last) {
+    const U idx = mock_alloc_idx++;
+    const I slot = (idx < mock_alloc_len) ? mock_alloc_seq[idx] : -9;
+    if (slot >= 0) {
+        *handle = mock_alloc_handles[idx];
+    }
+    event(0x5898f001u, static_cast<U>(channel_count), priority, first, last);
+    event(0x5898f002u, static_cast<U>(slot), (slot >= 0) ? *handle : 0xdeadbeefu, 0u, 0u);
+    return slot;
+}
+
+void __cdecl audio_voice_recompute_pitch_00589f40(std::uint32_t voice_slot) {
+    const B* const v = active_channels_buf + voice_slot * 0x70u;
+    const U w68 = static_cast<U>(v[0x68u]) | (static_cast<U>(v[0x69u]) << 8u);
+    const U w4c = static_cast<U>(v[0x4cu]) | (static_cast<U>(v[0x4du]) << 8u);
+    event(0x589f4001u, voice_slot, w68, w4c, v[0x43u]);
+}
+
+void __cdecl audio_voice_recompute_send_00589d70(std::uint32_t bus, std::uint32_t voice_slot) {
+    const B* const v = active_channels_buf + voice_slot * 0x70u;
+    event(0x589d7001u, bus, voice_slot, v[0x44u], v[0x45u]);
+}
+
+void __cdecl audio_voice_recompute_gain_00589df0(std::uint32_t voice_slot) {
+    const B* const v = active_channels_buf + voice_slot * 0x70u;
+    event(0x589df001u, voice_slot, v[0x3cu], v[0x3eu], v[0x3fu]);
+}
+
+void __cdecl audio_backend_voice_finalize_00589c00(std::uint32_t voice_slot) {
+    event(0x589c0001u, voice_slot, 0u, 0u, 0u);
+}
+
+std::int32_t __cdecl audio_backend_voice_setup_00589fe0(
+    std::uint32_t voice_slot,
+    std::uint32_t candidate,
+    std::uint32_t mapped_mode,
+    std::int32_t neg1_a,
+    std::int32_t neg1_b,
+    std::uint32_t descriptor_12,
+    std::uint32_t descriptor_14,
+    const std::uint32_t* channel_words,
+    std::uint32_t* aux_words,
+    const void* params_14,
+    std::uint32_t zero_arg) {
+    const B* const ch = active_channels_buf + voice_slot * 0x70u;
+    const B* const vw = active_voices_buf + voice_slot * 0xf8u;
+    const U ch_10 = read32(ch + 0x10u);
+    const U ch_18 = static_cast<U>(ch[0x18u]) | (static_cast<U>(ch[0x19u]) << 8u);
+    event(0x589fe001u, voice_slot, candidate, mapped_mode, static_cast<U>(neg1_a));
+    event(0x589fe002u, static_cast<U>(neg1_b), descriptor_12, descriptor_14, zero_arg);
+    event(0x589fe003u, ch_10, ch_18, vw[0x14u],
+          static_cast<U>(reinterpret_cast<const B*>(params_14) -
+                         reinterpret_cast<const B*>(active_rec_ptr)));
+
+    const I nch = static_cast<I>(static_cast<std::int8_t>(vw[0x14u]));
+    for (I i = 0; i < 4; ++i) {
+        const U aux_rel = (i < nch && active_hdr_ptr != nullptr)
+                                ? (aux_words[i] - addr32(active_hdr_ptr))
+                                : aux_words[i];
+        const U cw = (i < nch) ? channel_words[i] : 0u;
+        event(0x589fe010u + static_cast<U>(i), aux_rel, cw, 0u, 0u);
+    }
+
+    const U idx = mock_voice_init_idx++;
+    return (idx < mock_voice_init_len) ? mock_voice_init_seq[idx] : 0;
+}
+
+} // namespace porsche
+
+namespace {
+
+static void reset_mocks(const void* rec_ptr, const void* hdr_ptr) {
+    log_count = 0u;
+    mock_step_idx = 0u;
+    mock_alloc_idx = 0u;
+    mock_voice_init_idx = 0u;
+    active_rec_ptr = rec_ptr;
+    active_hdr_ptr = hdr_ptr;
+    active_channels_buf = channels_buf;
+    active_voices_buf = voices_buf;
+    std::memset(channels_buf, 0xa5, sizeof(channels_buf));
+    std::memset(voices_buf, 0x5a, sizeof(voices_buf));
+}
+
+static void sync_host_ptrs() {
+    porsche::host_6b4a00 = addr32(channels_buf);
+    porsche::audio_backend_voice_table_006b489c = addr32(voices_buf);
+    orig_6b4a00 = addr32(channels_buf);
+    orig_6b489c = addr32(voices_buf);
+}
+
+static void save_side_results() {
+    saved_count = log_count;
+    std::memcpy(saved_log, log_words, log_count * sizeof(U));
+    std::memcpy(saved_channels_buf, channels_buf, sizeof(channels_buf));
+    std::memcpy(saved_voices_buf, voices_buf, sizeof(voices_buf));
+}
+
+static void assert_side_match(const char* tag) {
+    require(log_count == saved_count, tag);
+    for (U i = 0u; i < log_count; ++i) {
+        require(log_words[i] == saved_log[i], tag);
+    }
+    require(std::memcmp(channels_buf, saved_channels_buf, sizeof(channels_buf)) == 0, tag);
+    require(std::memcmp(voices_buf, saved_voices_buf, sizeof(voices_buf)) == 0, tag);
+}
+
+} // namespace
+
+int main() {
+    // Verify initial production globals before any fixture reset.
+    static const B kInitPrngData[24] = { @DATA_005E347C@ };
+    require(porsche::audio_backend_group_cursor_006aeff8 == 0u, "init-group-cursor");
+    require(std::memcmp(porsche::audio_prng_state_005e347c, kInitPrngData, 24u) == 0,
+            "init-prng-data");
+
+    static const B kOrig5903d0[] = { @BODY_005903D0@ };
+    static const B kOrig5990c0[] = { @BODY_005990C0@ };
+    static const B kOrig598ff0[] = { @BODY_00598FF0@ };
+    static const B kOrig598f20[] = { @BODY_00598F20@ };
+    static const B kOrig590420[] = { @BODY_00590420@ };
+
+    B* const exec = static_cast<B*>(
+        VirtualAlloc(nullptr, 4096u, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    require(exec != nullptr, "virtual-alloc");
+
+    B* const code_5903d0 = exec + 0x000u;
+    B* const code_598ff0 = exec + 0x100u;
+    B* const code_5990c0 = exec + 0x200u;
+    B* const code_598f20 = exec + 0x300u;
+    B* const code_590420 = exec + 0x400u;
+
+    std::memcpy(code_5903d0, kOrig5903d0, sizeof(kOrig5903d0));
+    std::memcpy(code_598ff0, kOrig598ff0, sizeof(kOrig598ff0));
+    std::memcpy(code_5990c0, kOrig5990c0, sizeof(kOrig5990c0));
+    std::memcpy(code_598f20, kOrig598f20, sizeof(kOrig598f20));
+    std::memcpy(code_590420, kOrig590420, sizeof(kOrig590420));
+
+    // Relocate 005903d0 (80B)
+    dataw(code_5903d0, 0x002u, 0x006aeff8u, addr32(&orig_6aeff8));
+    dataw(code_5903d0, 0x00au, 0x006b4a00u, addr32(&orig_6b4a00));
+    dataw(code_5903d0, 0x012u, 0x006b49a4u, addr32(&orig_6b49a4));
+    dataw(code_5903d0, 0x01au, 0x006aeff8u, addr32(&orig_6aeff8));
+    dataw(code_5903d0, 0x024u, 0x006aeff8u, addr32(&orig_6aeff8));
+    dataw(code_5903d0, 0x043u, 0x006aeff8u, addr32(&orig_6aeff8));
+
+    // Relocate 00598ff0 (193B)
+    dataw(code_598ff0, 0x002u, 0x005e348cu, addr32(&orig_5e347c[4]));
+    dataw(code_598ff0, 0x009u, 0x005e3490u, addr32(&orig_5e347c[5]));
+    dataw(code_598ff0, 0x023u, 0x005e3488u, addr32(&orig_5e347c[3]));
+    dataw(code_598ff0, 0x028u, 0x005e348cu, addr32(&orig_5e347c[4]));
+    dataw(code_598ff0, 0x032u, 0x005e3484u, addr32(&orig_5e347c[2]));
+    dataw(code_598ff0, 0x039u, 0x005e3488u, addr32(&orig_5e347c[3]));
+    dataw(code_598ff0, 0x049u, 0x005e3480u, addr32(&orig_5e347c[1]));
+    dataw(code_598ff0, 0x050u, 0x005e3484u, addr32(&orig_5e347c[2]));
+    dataw(code_598ff0, 0x05du, 0x005e3480u, addr32(&orig_5e347c[1]));
+    dataw(code_598ff0, 0x069u, 0x005e347cu, addr32(&orig_5e347c[0]));
+    dataw(code_598ff0, 0x072u, 0x005e3490u, addr32(&orig_5e347c[5]));
+    dataw(code_598ff0, 0x077u, 0x005e347cu, addr32(&orig_5e347c[0]));
+    dataw(code_598ff0, 0x080u, 0x005e348cu, addr32(&orig_5e347c[4]));
+    dataw(code_598ff0, 0x087u, 0x005e348cu, addr32(&orig_5e347c[4]));
+    dataw(code_598ff0, 0x08fu, 0x005e3488u, addr32(&orig_5e347c[3]));
+    dataw(code_598ff0, 0x096u, 0x005e3488u, addr32(&orig_5e347c[3]));
+    dataw(code_598ff0, 0x09eu, 0x005e3484u, addr32(&orig_5e347c[2]));
+    dataw(code_598ff0, 0x0a5u, 0x005e3484u, addr32(&orig_5e347c[2]));
+    dataw(code_598ff0, 0x0adu, 0x005e3480u, addr32(&orig_5e347c[1]));
+    dataw(code_598ff0, 0x0b4u, 0x005e3480u, addr32(&orig_5e347c[1]));
+    dataw(code_598ff0, 0x0bcu, 0x005e347cu, addr32(&orig_5e347c[0]));
+
+    // Relocate 005990c0 (49B) -> composes relocated 00598ff0
+    call_rel(code_5990c0, 0x005990c0u, 0x01au, 0x00598ff0u, addr32(code_598ff0));
+
+    // Relocate 00598f20 (201B) -> calls controlled 00589fe0
+    dataw(code_598f20, 0x011u, 0x006b4a00u, addr32(&orig_6b4a00));
+    dataw(code_598f20, 0x03eu, 0x006b489cu, addr32(&orig_6b489c));
+    call_rel(code_598f20, 0x00598f20u, 0x0bau, 0x00589fe0u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_backend_voice_setup_00589fe0)));
+
+    // Relocate 00590420 (910B) -> composes 005990c0, 00598ff0, 00598f20 + controlled 0058*
+    call_rel(code_590420, 0x00590420u, 0x042u, 0x005990c0u, addr32(code_5990c0));
+    call_rel(code_590420, 0x00590420u, 0x075u, 0x0058a970u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_group_step_0058a970)));
+    call_rel(code_590420, 0x00590420u, 0x09au, 0x0058a4b0u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_backend_candidate_range_0058a4b0)));
+    call_rel(code_590420, 0x00590420u, 0x0b8u, 0x005898f0u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_backend_allocate_voice_005898f0)));
+    dataw(code_590420, 0x0dau, 0x006b4a00u, addr32(&orig_6b4a00));
+    call_rel(code_590420, 0x00590420u, 0x121u, 0x005990c0u, addr32(code_5990c0));
+    call_rel(code_590420, 0x00590420u, 0x194u, 0x005990c0u, addr32(code_5990c0));
+    call_rel(code_590420, 0x00590420u, 0x24du, 0x00598ff0u, addr32(code_598ff0));
+    call_rel(code_590420, 0x00590420u, 0x26au, 0x00598ff0u, addr32(code_598ff0));
+    call_rel(code_590420, 0x00590420u, 0x2a1u, 0x00589f40u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_voice_recompute_pitch_00589f40)));
+    call_rel(code_590420, 0x00590420u, 0x2bau, 0x00589d70u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_voice_recompute_send_00589d70)));
+    call_rel(code_590420, 0x00590420u, 0x2c4u, 0x00589df0u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_voice_recompute_gain_00589df0)));
+    call_rel(code_590420, 0x00590420u, 0x32au, 0x00598f20u, addr32(code_598f20));
+    dataw(code_590420, 0x347u, 0x006b4a00u, addr32(&orig_6b4a00));
+    call_rel(code_590420, 0x00590420u, 0x350u, 0x00589c00u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_backend_voice_finalize_00589c00)));
+    call_rel(code_590420, 0x00590420u, 0x36eu, 0x0058a970u,
+             addr32(reinterpret_cast<const void*>(&porsche::audio_group_step_0058a970)));
+
+    using Fn5903d0 = U(__cdecl*)();
+    using Fn5990c0 = I(__cdecl*)(I);
+    using Fn598ff0 = U(__cdecl*)();
+    using Fn598f20 = I(__cdecl*)(const void*, U, const void*, U, U, U, U);
+    using Fn590420 = I(__cdecl*)(const void*, const void*, void*, I, I, I);
+
+    auto orig_5903d0 = reinterpret_cast<Fn5903d0>(code_5903d0);
+    auto orig_5990c0 = reinterpret_cast<Fn5990c0>(code_5990c0);
+    auto orig_598ff0 = reinterpret_cast<Fn598ff0>(code_598ff0);
+    auto orig_598f20 = reinterpret_cast<Fn598f20>(code_598f20);
+    auto orig_590420 = reinterpret_cast<Fn590420>(code_590420);
+
+    static const unsigned short kCwList[2] = { 0x027fu, 0x037fu };
+    for (U cw_idx = 0u; cw_idx < 2u; ++cw_idx) {
+        test_cw = kCwList[cw_idx];
+        set_x87_cw(test_cw);
+
+        // ------------------------------------------------------------------
+        // 1. 005903d0 (4 scenarios)
+        // ------------------------------------------------------------------
+        for (U sc = 0u; sc < 4u; ++sc) {
+            ++scenario;
+            sync_host_ptrs();
+            std::memset(channels_buf, 0, sizeof(channels_buf));
+            U init_cursor = 0u;
+            I ch_count = 0;
+            if (sc == 0u) {
+                init_cursor = 0u;
+                ch_count = 0;
+            } else if (sc == 1u) {
+                // Wrap 0xff -> 0x00 -> 0x01, skipping inactive group 1, colliding active group 1 & 2 -> picks 3
+                init_cursor = 0xffu;
+                ch_count = 4;
+                channels_buf[0 * 0x70u + 0x0fu] = 1u;
+                channels_buf[0 * 0x70u + 0x1eu] = 2u;
+                channels_buf[1 * 0x70u + 0x0fu] = 0u; // inactive
+                channels_buf[1 * 0x70u + 0x1eu] = 3u;
+                channels_buf[2 * 0x70u + 0x0fu] = 1u;
+                channels_buf[2 * 0x70u + 0x1eu] = 1u;
+                channels_buf[3 * 0x70u + 0x0fu] = 1u;
+                channels_buf[3 * 0x70u + 0x1eu] = 5u;
+            } else if (sc == 2u) {
+                // Inactive channel with matching group=4 must NOT block returning 4.
+                init_cursor = 3u;
+                ch_count = 2;
+                channels_buf[0 * 0x70u + 0x0fu] = 0u;
+                channels_buf[0 * 0x70u + 0x1eu] = 4u;
+                channels_buf[1 * 0x70u + 0x0fu] = 1u;
+                channels_buf[1 * 0x70u + 0x1eu] = 5u;
+            } else {
+                // Active collision near wrap: 0xfe -> 0xff -> 0x01
+                init_cursor = 0xfeu;
+                ch_count = 2;
+                channels_buf[0 * 0x70u + 0x0fu] = 1u;
+                channels_buf[0 * 0x70u + 0x1eu] = 0xffu;
+                channels_buf[1 * 0x70u + 0x0fu] = 0u;
+                channels_buf[1 * 0x70u + 0x1eu] = 1u;
+            }
+
+            side = 0u;
+            orig_6aeff8 = init_cursor;
+            orig_6b49a4 = static_cast<std::int16_t>(ch_count);
+            const U r_orig = orig_5903d0();
+            const U cur_orig = orig_6aeff8;
+
+            side = 1u;
+            porsche::audio_backend_group_cursor_006aeff8 = init_cursor;
+            porsche::host_6b49a4 = static_cast<std::int16_t>(ch_count);
+            const U r_cpp = porsche::audio_backend_next_group_id_005903d0();
+            const U cur_cpp = porsche::audio_backend_group_cursor_006aeff8;
+
+            require(r_orig == r_cpp, "5903d0-ret");
+            require(cur_orig == cur_cpp, "5903d0-cursor");
+            ++cases;
+        }
+
+        // ------------------------------------------------------------------
+        // 2. 00598ff0 (5 scenarios)
+        // ------------------------------------------------------------------
+        for (U sc = 0u; sc < 5u; ++sc) {
+            ++scenario;
+            U init_state[6]{};
+            U steps = 1u;
+            if (sc == 0u) {
+                std::memcpy(init_state, kInitPrngData, 24u);
+                steps = 8u;
+            } else if (sc == 1u) {
+                // Trigger carry_0 = 1 and s3 == 0xffffffff edge case
+                init_state[0] = 0x12345678u;
+                init_state[1] = 0xffffffffu;
+                init_state[2] = 0x80000001u;
+                init_state[3] = 0xffffffffu;
+                init_state[4] = 0xf0000000u;
+                init_state[5] = 0x20000000u;
+                steps = 4u;
+            } else if (sc == 2u) {
+                // Trigger s5 wrap (0xffffffff -> 0) and full cascade across s4..s0
+                init_state[0] = 0xaaaaaaaau;
+                init_state[1] = 0xffffffffu;
+                init_state[2] = 0xffffffffu;
+                init_state[3] = 0xffffffffu;
+                init_state[4] = 0xffffffffu;
+                init_state[5] = 0xffffffffu;
+                steps = 3u;
+            } else if (sc == 3u) {
+                // Partial cascade (s5 wraps, s4 wraps, s3 stops)
+                init_state[0] = 0x01020304u;
+                init_state[1] = 0xffffffffu;
+                init_state[2] = 0x00000005u;
+                init_state[3] = 0x00000010u;
+                init_state[4] = 0xffffff00u;
+                init_state[5] = 0xffffffffu;
+                // Force s4_after_add == 0xffffffff so ++s4 == 0:
+                init_state[4] = 0x00000000u; // s4+s5 = 0xffffffff, ++s4 == 0!
+                steps = 2u;
+            } else {
+                // High bit carry across all stages
+                init_state[0] = 0xdeadbeefu;
+                init_state[1] = 0x90000000u;
+                init_state[2] = 0xa0000000u;
+                init_state[3] = 0xb0000000u;
+                init_state[4] = 0xc0000000u;
+                init_state[5] = 0xd0000000u;
+                steps = 5u;
+            }
+
+            std::memcpy(orig_5e347c, init_state, 24u);
+            std::memcpy(porsche::audio_prng_state_005e347c, init_state, 24u);
+            for (U k = 0u; k < steps; ++k) {
+                side = 0u;
+                const U ro = orig_598ff0();
+                side = 1u;
+                const U rc = porsche::audio_prng_next_00598ff0();
+                require(ro == rc, "598ff0-ret");
+                require(std::memcmp(orig_5e347c, porsche::audio_prng_state_005e347c, 24u) == 0,
+                        "598ff0-state");
+            }
+            ++cases;
+        }
+
+        // ------------------------------------------------------------------
+        // 3. 005990c0 (5 scenarios, composing 00598ff0)
+        // ------------------------------------------------------------------
+        {
+            static const I kRanges[5] = { -500, 0, 1200, 0x10000, 0x25000 };
+            for (U sc = 0u; sc < 5u; ++sc) {
+                ++scenario;
+                std::memcpy(orig_5e347c, kInitPrngData, 24u);
+                std::memcpy(porsche::audio_prng_state_005e347c, kInitPrngData, 24u);
+                // Advance slightly per scenario for varied centered samples
+                for (U adv = 0u; adv < sc; ++adv) {
+                    (void)orig_598ff0();
+                    (void)porsche::audio_prng_next_00598ff0();
+                }
+                side = 0u;
+                const I ro = orig_5990c0(kRanges[sc]);
+                side = 1u;
+                const I rc = porsche::audio_group_jitter_005990c0(kRanges[sc]);
+                require(ro == rc, "5990c0-ret");
+                require(std::memcmp(orig_5e347c, porsche::audio_prng_state_005e347c, 24u) == 0,
+                        "5990c0-state");
+                ++cases;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // 4. 00598f20 (4 scenarios)
+        // ------------------------------------------------------------------
+        for (U sc = 0u; sc < 4u; ++sc) {
+            ++scenario;
+            alignas(4) B rec_buf[0xa8]{};
+            alignas(4) B hdr_buf[0x40]{};
+            std::memset(rec_buf, 0x11, sizeof(rec_buf));
+            put32(rec_buf + 0x54u, 0x33441234u); // +0x56 = 0x3344
+            put32(rec_buf + 0x58u, 0xabcdef01u);
+            put32(rec_buf + 0x5cu, static_cast<U>(-1));
+            put32(rec_buf + 0x60u, 0x00000007u);
+            put32(rec_buf + 0x68u, 0x0100u);
+            put32(rec_buf + 0x6cu, 0x0200u);
+            put32(rec_buf + 0x70u, 0x0300u);
+            put32(rec_buf + 0x74u, 0x0400u);
+            put32(rec_buf + 0x90u, 0x1001u);
+            put32(rec_buf + 0x94u, 0x2002u);
+            put32(rec_buf + 0x98u, 0x3003u);
+            put32(rec_buf + 0x9cu, 0x4004u);
+            put32(rec_buf + 0xa0u, 0x00000055u);
+
+            U cand = 0x14u;
+            U vslot = 3u;
+            U d0e = 0x2222u;
+            U d12 = 0x3333u;
+            U d14 = 0x4444u;
+            if (sc == 0u) {
+                rec_buf[0x03u] = 2u;
+                rec_buf[0x13u] = 0x09u;
+                mock_voice_init_seq[0] = 0;
+            } else if (sc == 1u) {
+                // High bit set on rec[0x13] (>= 0x80) tests zero-extension vs sign-extension!
+                rec_buf[0x03u] = 4u;
+                rec_buf[0x13u] = 0x85u;
+                mock_voice_init_seq[0] = 17;
+            } else if (sc == 2u) {
+                // channel_count == 0 -> loop skipped, aux_words remain zeroed
+                rec_buf[0x03u] = 0u;
+                rec_buf[0x13u] = 0x02u;
+                mock_voice_init_seq[0] = -9;
+            } else {
+                // negative int8 channel_count (< 0) -> loop skipped, sign-extended byte stored
+                rec_buf[0x03u] = 0xffu;
+                rec_buf[0x13u] = 0xf0u;
+                vslot = 5u;
+                mock_voice_init_seq[0] = -5;
+            }
+            mock_voice_init_len = 1u;
+
+            side = 0u;
+            reset_mocks(rec_buf, hdr_buf);
+            sync_host_ptrs();
+            const I ro = orig_598f20(rec_buf, cand, hdr_buf, vslot, d0e, d12, d14);
+            save_side_results();
+
+            side = 1u;
+            reset_mocks(rec_buf, hdr_buf);
+            sync_host_ptrs();
+            const I rc = porsche::audio_group_record_start_00598f20(
+                rec_buf, cand, hdr_buf, vslot, d0e, d12, d14);
+            require(ro == rc, "598f20-ret");
+            assert_side_match("598f20-side");
+            ++cases;
+        }
+
+        // ------------------------------------------------------------------
+        // 5. 00590420 (8 scenarios, composing 005990c0, 00598ff0, 00598f20)
+        // ------------------------------------------------------------------
+        for (U sc = 0u; sc < 8u; ++sc) {
+            ++scenario;
+            alignas(4) B hdr_buf[0x40]{};
+            alignas(4) B desc_buf[0x24]{};
+            alignas(4) B rec_buf[0xa8]{};
+            alignas(4) I env_pair[2]{ 1000, 50 };
+
+            std::memset(hdr_buf, 0x22, sizeof(hdr_buf));
+            std::memset(desc_buf, 0, sizeof(desc_buf));
+            std::memset(rec_buf, 0, sizeof(rec_buf));
+
+            // Common descriptor fields
+            put32(desc_buf + 0x00u, 0x11002233u); // +0x00 u16 = 0x2233
+            desc_buf[0x04u] = 0x44u;
+            desc_buf[0x07u] = 0x50u; // desc_7 = 80
+            desc_buf[0x08u] = 0x7fu; // desc_8 = 127
+            desc_buf[0x09u] = 0x30u; // desc_9 = 48
+            desc_buf[0x0au] = 0x20u; // desc_10 = 32
+            desc_buf[0x0bu] = 0u;
+            put32(desc_buf + 0x0cu, 0x12345678u); // +0x0c=0x5678, +0x0e=0x1234
+            put32(desc_buf + 0x10u, 0x99887766u); // +0x12=0x9988
+            put32(desc_buf + 0x14u, 0x00bb00aau); // +0x14=0x00aa
+            put32(desc_buf + 0x18u, 0xffeeddccu); // +0x18=0xddcc, +0x1a=0xffee
+
+            // Common record fields
+            rec_buf[0x03u] = 2u; // channel_count
+            put32(rec_buf + 0x04u, 0x000a0014u); // +0x04=20, +0x06=10
+            rec_buf[0x0cu] = 0x40u; // priority
+            rec_buf[0x0du] = 0x05u; // base key
+            rec_buf[0x0eu] = 0x11u;
+            rec_buf[0x0fu] = 0x22u;
+            rec_buf[0x10u] = static_cast<B>(static_cast<std::int8_t>(-3));
+            rec_buf[0x11u] = 0x30u; // base level_11 = 48
+            rec_buf[0x12u] = 0x18u; // jitter range 24
+            rec_buf[0x13u] = 0x08u; // mode
+            rec_buf[0x14u] = 0x55u; // base level_14 = 85
+            rec_buf[0x15u] = 0x20u; // jitter range 32
+            rec_buf[0x16u] = 0x0cu;
+            rec_buf[0x19u] = 0x04u;
+            rec_buf[0x1au] = 0x07u;
+            rec_buf[0x1bu] = 0x09u; // mod for +0x4a
+            rec_buf[0x1cu] = 0x0du; // +0x1c = 13
+            rec_buf[0x1du] = 0x05u; // +0x1d = 5 (nonzero -> divides by +0x1c=13!)
+            rec_buf[0x1eu] = 1u;
+            put32(rec_buf + 0x20u, 0x10203040u);
+            put32(rec_buf + 0x24u, 0x50607080u);
+            put32(rec_buf + 0x28u, addr32(env_pair));
+            put32(rec_buf + 0x2cu, 0x00001122u);
+            put32(rec_buf + 0x30u, 0x00003344u);
+            put32(rec_buf + 0x54u, 0x00007788u);
+            put32(rec_buf + 0x58u, 0x01020304u);
+            put32(rec_buf + 0x5cu, 0x00000001u);
+            put32(rec_buf + 0x60u, 0x00000002u);
+            put32(rec_buf + 0x68u, 0x0040u);
+            put32(rec_buf + 0x6cu, 0x0080u);
+            put32(rec_buf + 0x90u, 0x0a0au);
+            put32(rec_buf + 0x94u, 0x0b0bu);
+            put32(rec_buf + 0xa0u, 0x00000099u);
+            expected_env_ptr = env_pair;
+            (void)expected_env_ptr;
+
+            I desc_5 = 60;
+            I desc_6 = 97;
+            I jitter = 15;
+            mock_range_first = 0u;
+            mock_range_last = 8u;
+
+            if (sc == 0u) {
+                // Nominal single candidate success, desc[0x0b]==0
+                mock_step_seq[0] = 0x08u;
+                mock_step_len = 1u;
+                mock_alloc_seq[0] = 2;
+                mock_alloc_handles[0] = 0x0102u;
+                mock_alloc_len = 1u;
+                mock_voice_init_seq[0] = 0;
+                mock_voice_init_len = 1u;
+            } else if (sc == 1u) {
+                // desc[0x0b] != 0, rec[0x1e] == 2 (scales desc_7), env_0 < 0 -> 0x7fffffff
+                desc_buf[0x0bu] = 1u;
+                rec_buf[0x1eu] = 2u;
+                env_pair[0] = -10;
+                env_pair[1] = 25;
+                mock_step_seq[0] = 0x04u;
+                mock_step_len = 1u;
+                mock_alloc_seq[0] = 3;
+                mock_alloc_handles[0] = 0x0303u;
+                mock_alloc_len = 1u;
+                mock_voice_init_seq[0] = 0;
+                mock_voice_init_len = 1u;
+            } else if (sc == 2u) {
+                // First allocate fails (-9), second succeeds!
+                mock_step_seq[0] = 0x04u;
+                mock_step_seq[1] = 0x0cu;
+                mock_step_len = 2u;
+                mock_alloc_seq[0] = -9;
+                mock_alloc_seq[1] = 1;
+                mock_alloc_handles[1] = 0x0401u;
+                mock_alloc_len = 2u;
+                mock_voice_init_seq[0] = 0;
+                mock_voice_init_len = 1u;
+            } else if (sc == 3u) {
+                // First 00598f20 fails (< 0) -> finalize loop over sub-slots, retry with rec[0x1e]=3 (desc_7 mutates!) -> second succeeds!
+                rec_buf[0x1eu] = 3u;
+                desc_buf[0x07u] = 0x45u;
+                mock_step_seq[0] = 0x04u;
+                mock_step_seq[1] = 0x08u;
+                mock_step_len = 2u;
+                mock_alloc_seq[0] = 0;
+                mock_alloc_handles[0] = 0x0500u;
+                mock_alloc_seq[1] = 4;
+                mock_alloc_handles[1] = 0x0604u;
+                mock_alloc_len = 2u;
+                mock_voice_init_seq[0] = -7;
+                mock_voice_init_seq[1] = 1;
+                mock_voice_init_len = 2u;
+            } else if (sc == 4u) {
+                // 00598f20 fails and no more candidates -> returns -9
+                rec_buf[0x03u] = 3u;
+                mock_step_seq[0] = 0x04u;
+                mock_step_seq[1] = 0u;
+                mock_step_len = 2u;
+                mock_alloc_seq[0] = 2;
+                mock_alloc_handles[0] = 0x0702u;
+                mock_alloc_len = 1u;
+                mock_voice_init_seq[0] = -3;
+                mock_voice_init_len = 1u;
+            } else if (sc == 5u) {
+                // Clamp tests: level_11 -> 0, level_14 -> 127, desc_7 -> 0, rec[0x1b]=0, rec[0x1d]=0, jitter=0, rec[6]=0
+                rec_buf[0x06u] = 0u;
+                rec_buf[0x07u] = 0u;
+                rec_buf[0x11u] = static_cast<B>(static_cast<std::int8_t>(-100));
+                rec_buf[0x12u] = 0u;
+                rec_buf[0x14u] = 127u;
+                rec_buf[0x15u] = 0u;
+                rec_buf[0x1bu] = 0u;
+                rec_buf[0x1du] = 0u;
+                desc_buf[0x07u] = 0x10u;
+                jitter = 0;
+                desc_6 = 127;
+                mock_step_seq[0] = 0x10u;
+                mock_step_len = 1u;
+                mock_alloc_seq[0] = 5;
+                mock_alloc_handles[0] = 0x0805u;
+                mock_alloc_len = 1u;
+                mock_voice_init_seq[0] = 0;
+                mock_voice_init_len = 1u;
+            } else if (sc == 6u) {
+                // Clamp upper test: level_11 -> 127, desc_7 -> 127, negative desc_6
+                rec_buf[0x11u] = 120u;
+                rec_buf[0x12u] = 40u;
+                rec_buf[0x14u] = 120u;
+                rec_buf[0x15u] = 40u;
+                desc_buf[0x07u] = 120u;
+                desc_6 = -64;
+                mock_step_seq[0] = 0x04u;
+                mock_step_len = 1u;
+                mock_alloc_seq[0] = 1;
+                mock_alloc_handles[0] = 0x0901u;
+                mock_alloc_len = 1u;
+                mock_voice_init_seq[0] = 0;
+                mock_voice_init_len = 1u;
+            } else {
+                // 00598f20 fails with ch_count == 0 (no finalize calls), returns -9
+                rec_buf[0x03u] = 0u;
+                mock_step_seq[0] = 0x04u;
+                mock_step_seq[1] = 0u;
+                mock_step_len = 2u;
+                mock_alloc_seq[0] = 0;
+                mock_alloc_handles[0] = 0x0a00u;
+                mock_alloc_len = 1u;
+                mock_voice_init_seq[0] = -1;
+                mock_voice_init_len = 1u;
+            }
+
+            side = 0u;
+            reset_mocks(rec_buf, hdr_buf);
+            sync_host_ptrs();
+            std::memcpy(orig_5e347c, kInitPrngData, 24u);
+            // Preset distinct sub-channel indices in voice 0..5 for finalize verification
+            for (U slot_i = 0u; slot_i < kNumChannels; ++slot_i) {
+                B* const vc = channels_buf + slot_i * 0x70u;
+                vc[0x04u] = static_cast<B>(slot_i + 10u);
+                vc[0x05u] = 0u;
+                vc[0x06u] = static_cast<B>(slot_i + 20u);
+                vc[0x07u] = 0u;
+                vc[0x08u] = static_cast<B>(slot_i + 30u);
+                vc[0x09u] = 0u;
+            }
+            const I ro = orig_590420(hdr_buf, desc_buf, rec_buf, desc_5, desc_6, jitter);
+            save_side_results();
+            U saved_prng[6]{};
+            std::memcpy(saved_prng, orig_5e347c, 24u);
+
+            side = 1u;
+            reset_mocks(rec_buf, hdr_buf);
+            sync_host_ptrs();
+            std::memcpy(porsche::audio_prng_state_005e347c, kInitPrngData, 24u);
+            for (U slot_i = 0u; slot_i < kNumChannels; ++slot_i) {
+                B* const vc = channels_buf + slot_i * 0x70u;
+                vc[0x04u] = static_cast<B>(slot_i + 10u);
+                vc[0x05u] = 0u;
+                vc[0x06u] = static_cast<B>(slot_i + 20u);
+                vc[0x07u] = 0u;
+                vc[0x08u] = static_cast<B>(slot_i + 30u);
+                vc[0x09u] = 0u;
+            }
+            const I rc = porsche::audio_group_voice_start_00590420(
+                hdr_buf, desc_buf, rec_buf, desc_5, desc_6, jitter);
+
+            require(ro == rc, "590420-ret");
+            require(std::memcmp(saved_prng, porsche::audio_prng_state_005e347c, 24u) == 0,
+                    "590420-prng");
+            assert_side_match("590420-side");
+            ++cases;
+        }
+    }
+
+    VirtualFree(exec, 0u, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
