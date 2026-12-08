@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-08. The latest shared build is [Run993](iterations/v2/001-original-recovery/runs/993-frontier-closure-admission-5/README.md) (566 sources; `00562810`, `00563440` tile+setup, and `00459b50` closed, 0 new names; frontier 31 names / 32 references, no EXE). The latest standalone continuations are [Run991](iterations/v2/001-original-recovery/runs/991-sim-audio-leaves-closure/README.md) and [Run992](iterations/v2/001-original-recovery/runs/992-sim-audio-queue-closure/README.md).
+Updated 2026-12-08. The latest shared build is [Run998](iterations/v2/001-original-recovery/runs/998-frontier-closure-admission-6/README.md) (579 sources; `004a8660`, `004af5c0`, `004b0a20`, `0045b5a0`, `0059f8f0` closed, `00589fe0` exposed; frontier 27 names / 28 references, no EXE). Standalone [Run995](iterations/v2/001-original-recovery/runs/995-sky-effect-c-closure/README.md) (`0045bf80`) and [Run996](iterations/v2/001-original-recovery/runs/996-startup-scene-leaves-closure/README.md) Group 2 (`004058a0`) are verified and awaiting slot/helper closures.
 
 ## Original binary analysis
 

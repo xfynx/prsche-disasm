@@ -4,6 +4,15 @@
 
 ## Next dependencies
 
+### Accepted frontier closure admission 6 (2026-12-08)
+
+- [Run998](runs/998-frontier-closure-admission-6/README.md): admits `Run994 + 908/909/910/915` (`0045b5a0`), `Run996` Group 1 (`0059f8f0`), and `Run981 + 985 + 991 + 992 + 997` (`004a8660`, `004af5c0`, `004b0a20`) on top of [Run993](runs/993-frontier-closure-admission-5/README.md). **579 compiled sources** (`566 -> 579`), **5 closed names** (`004a8660`, `004af5c0`, `004b0a20`, `0045b5a0`, `0059f8f0`), **1 new shared backend name** (`?audio_backend_voice_setup_00589fe0@porsche@@YAHIIIHHIIPBIPAIPBXI@Z`), frontier 31/32 -> **27 unresolved names / 28 references** (`26` kept + `1` new), zero compile/`LNK2005` errors, no EXE.
+- **Next standalone priority targets on `Run998` (`27` names / `28` refs) before Wave 6 launches**:
+  1. Recover `00589fe0` (`1,229B` DirectSound/stream voice setup) so both `00589fe0` and Run986's `005897c0` close together (`-2` net on frontier).
+  2. Close `Run995` (`0045bf80`) by recovering `005b3eb8`'s 4 vtable slots (`0045c790`, `0045ca90`, `0045c680`+`0045c6a0`+`00460eb0`/`0045df20`, `0045cb00`).
+  3. Close `Run996` Group 2 (`004058a0`) by recovering `0040ca20` (`89B`) and its 4 callees (`0049af70`, `0040b650`, `0040bfe0`, `0049fd30`).
+  4. Close remaining small/medium frontier clusters (`Run976` `004690f0`/`00414db0`/`00471b70`, `Run977` `005607d0`/`00560a90`, `Run982` `00455570`, `Run986` `0055a930`).
+
 ### Accepted startup & scene leaf closures (standalone, 2026-12-08)
 
 - [Run996](runs/996-startup-scene-leaves-closure/README.md) recovers and natively proves the full 14-body leaf/wrapper closure + split TUs for `0059f8f0` (Group 1: `005a0d80..005a0f40`, `00568ed0`, `005c18ec`, and `scene_mapped_file_open_split_996.cpp`, zero externals outside `a993`) and `004058a0` (Group 2: `00405710`, `0040ca80`, `0040b610`, `005b26b8`, and `session_extension_b_tick_split_996.cpp`, exposing only `0040ca20`), plus `original-index-supplement.json` (`005a0f40`, `0040b610`): 240 original/C++ comparisons (`PASS cases=120` at both `/Od` and `/O2`), 15/15 material mutations, attempt 008 authoritative. Group 1 (`scene_mapped_file_stream_996.cpp` + `scene_mapped_file_open_split_996.cpp`) is ready for immediate zero-exposure admission of `scene_mapped_file_open_0059f8f0` in Run998.
