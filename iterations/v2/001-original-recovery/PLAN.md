@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted startup & scene leaf closures (standalone, 2026-12-08)
+
+- [Run996](runs/996-startup-scene-leaves-closure/README.md) recovers and natively proves the full 14-body leaf/wrapper closure + split TUs for `0059f8f0` (Group 1: `005a0d80..005a0f40`, `00568ed0`, `005c18ec`, and `scene_mapped_file_open_split_996.cpp`, zero externals outside `a993`) and `004058a0` (Group 2: `00405710`, `0040ca80`, `0040b610`, `005b26b8`, and `session_extension_b_tick_split_996.cpp`, exposing only `0040ca20`), plus `original-index-supplement.json` (`005a0f40`, `0040b610`): 240 original/C++ comparisons (`PASS cases=120` at both `/Od` and `/O2`), 15/15 material mutations, attempt 008 authoritative. Group 1 (`scene_mapped_file_stream_996.cpp` + `scene_mapped_file_open_split_996.cpp`) is ready for immediate zero-exposure admission of `scene_mapped_file_open_0059f8f0` in Run998.
+
 ### Accepted sky effect B constructor + sky-level closure (standalone, 2026-12-08)
 
 - [Run994](runs/994-sky-effect-b-closure/README.md) recovers and natively proves the full 1,594-byte sky effect B constructor at `0045b5a0..0045bbd9` (`scene_flare_effect_b_ctor_0045b5a0`, `__fastcall RET 0x14`) plus the `BasicSky` / `MultiSky` `.rdata` vtables (`005b3e8c`, `005b3ea0`) and `/alternatename` bridge (`sky_level_base_vtable_005b3e70` -> `scene_flare_vtable_005b3e70`): 64 original/C++ comparisons across `/Od` and `/O2`, 10/10 material mutations, attempt 002 authoritative. Empirical closure link check against `a993` confirms `Run994 + Runs 908/909/910/915` compile cleanly with 0 `LNK2005`, 0 new externals, and zero-exposure closure of `scene_flare_effect_b_ctor_0045b5a0`.

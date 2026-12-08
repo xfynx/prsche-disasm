@@ -1,0 +1,1522 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#include "startup_scene_leaves_closure_996.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+
+// Canonical Run468 global scalar.
+float _DAT_005b253c = 1.0f / 65536.0f;
+
+namespace {
+
+struct X87State {
+    unsigned short cw;
+    unsigned short sw;
+};
+
+static U scenario = 0u;
+static U cases = 0u;
+static U side = 0u;
+static U log_count = 0u;
+static U log_words[2048]{};
+static U saved_log[2048]{};
+static U saved_count = 0u;
+static unsigned short test_cw = 0x037fu;
+
+static const B raw_5a0d80[73] = { @BODY_005A0D80@ };
+static const B raw_5a0dd0[109] = { @BODY_005A0DD0@ };
+static const B raw_5a0e40[76] = { @BODY_005A0E40@ };
+static const B raw_5a0e90[64] = { @BODY_005A0E90@ };
+static const B raw_5a0ed0[40] = { @BODY_005A0ED0@ };
+static const B raw_5a0f00[44] = { @BODY_005A0F00@ };
+static const B raw_5a0f30[13] = { @BODY_005A0F30@ };
+static const B raw_568ed0[14] = { @BODY_00568ED0@ };
+static const B raw_5a0f40[5] = { @BODY_005A0F40@ };
+static const B raw_59f8f0[595] = { @BODY_0059F8F0@ };
+static const B raw_405710[400] = { @BODY_00405710@ };
+static const B raw_40ca80[35] = { @BODY_0040CA80@ };
+static const B raw_40b610[61] = { @BODY_0040B610@ };
+static const B raw_4058a0[97] = { @BODY_004058A0@ };
+static const B raw_5c18ec[8] = { @DATA_005C18EC@ };
+static const B raw_5b26b8[12] = { @DATA_005B26B8@ };
+static const B raw_5b2550[12] = { @DATA_005B2550@ };
+
+static float rdata_5b2550 = 0.0f;
+static float rdata_5b2554 = 0.0f;
+static float rdata_5b2558 = 0.0f;
+
+static B* rwx_pool = nullptr;
+static B* orig_5a0d80 = nullptr;
+static B* orig_5a0dd0 = nullptr;
+static B* orig_5a0e40 = nullptr;
+static B* orig_5a0e90 = nullptr;
+static B* orig_5a0ed0 = nullptr;
+static B* orig_5a0f00 = nullptr;
+static B* orig_5a0f30 = nullptr;
+static B* orig_568ed0 = nullptr;
+static B* orig_5a0f40 = nullptr;
+static B* orig_59f8f0 = nullptr;
+static B* orig_405710 = nullptr;
+static B* orig_40ca80 = nullptr;
+static B* orig_40b610 = nullptr;
+static B* orig_4058a0 = nullptr;
+
+static const void* orig_vtable_5c18ec[2]{};
+static U orig_vtable_5b26b8[3]{};
+
+// Controlled stream/file/page state.
+static B stream_obj[0x2cu]{};
+static B saved_stream_obj[0x2cu]{};
+static B mapped_file_state[0x14u]{};
+static B saved_mapped_file_state[0x14u]{};
+static B stream_arena[512]{};
+static U stream_arena_pos = 0u;
+static B saved_stream_arena[512]{};
+static B page_arena[16384]{};
+static U page_arena_pos = 0u;
+static B saved_page_arena[16384]{};
+static B mapped_source_buf[4096]{};
+static B saved_mapped_source_buf[4096]{};
+static B read_dst_buf[256]{};
+static B saved_read_dst_buf[256]{};
+
+static U mock_lock_seq = 0u;
+static U mock_alloc_null = 0u;
+static U mock_open1_ok = 0u;
+static U mock_open2_ok = 0u;
+static U mock_open_ret = 0u;
+static U mock_open_handle_val = 0u;
+static U mock_read_ret = 0u;
+static U mock_size_ret = 0u;
+static U mock_backend_ret = 0u;
+static U mock_mapped_nonnull = 0u;
+static U mock_chunk_size = 0u;
+static U mock_decompress_ret = 0u;
+static U mock_use_split_mode = 0u;
+
+// Controlled session-extension state.
+alignas(16) static B ext_obj[0xc0]{};
+alignas(16) static B saved_ext_obj[0xc0]{};
+alignas(16) static B player_bufs[4][0x1100]{};
+alignas(16) static B saved_player_bufs[4][0x1100]{};
+alignas(16) static B other_exts[4][0xc0]{};
+alignas(16) static B saved_other_exts[4][0xc0]{};
+static U seg_table_buf[4]{};
+static U mock_ext_alloc_null = 0u;
+
+static void require(bool ok, const char* label) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u side=%u\n",
+                    label, cases, scenario, side);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static U addr32(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+
+static void* ptr32(U addr) {
+    return reinterpret_cast<void*>(static_cast<std::uintptr_t>(addr));
+}
+
+static U read32(const void* p) {
+    U v = 0u;
+    std::memcpy(&v, p, sizeof(v));
+    return v;
+}
+
+static void put32(void* p, U v) {
+    std::memcpy(p, &v, sizeof(v));
+}
+
+static void put_f32(void* p, float f) {
+    std::memcpy(p, &f, sizeof(f));
+}
+
+static void event(U tag, U a = 0u, U b = 0u, U c = 0u, U d = 0u) {
+    require(log_count + 5u <= 2048u, "log-capacity");
+    log_words[log_count++] = tag;
+    log_words[log_count++] = a;
+    log_words[log_count++] = b;
+    log_words[log_count++] = c;
+    log_words[log_count++] = d;
+}
+
+static U hash_cstr(const char* s) {
+    if (s == nullptr) {
+        return 0u;
+    }
+    U h = 2166136261u;
+    for (std::size_t i = 0u; s[i] != '\0'; ++i) {
+        h ^= static_cast<B>(s[i]);
+        h *= 16777619u;
+    }
+    return h;
+}
+
+static void call_rel(B* code, U base_va, U off, U expected_target, U actual_target) {
+    require(code[off] == 0xe8u &&
+                base_va + off + 5u + read32(code + off + 1u) == expected_target,
+            "call-relocation");
+    put32(code + off + 1u, actual_target - (addr32(code) + off + 5u));
+}
+
+static void dataw(B* code, U off, U expected_va, U actual_addr) {
+    require(read32(code + off) == expected_va, "data-relocation");
+    put32(code + off, actual_addr);
+}
+
+static U norm_ptr(const void* p) {
+    if (p == nullptr) {
+        return 0u;
+    }
+    const U raw = addr32(p);
+    if (raw == addr32(orig_vtable_5c18ec) ||
+        raw == addr32(porsche::stream_vtable_005c18ec)) {
+        return 0x5c18ecu;
+    }
+    if (raw == addr32(orig_5a0f40) ||
+        raw == addr32(reinterpret_cast<const void*>(&porsche::stream_vcall_slot1_005a0f40))) {
+        return 0x5a0f40u;
+    }
+    if (raw == addr32(orig_vtable_5b26b8) ||
+        raw == addr32(porsche::session_extension_helper_b_vtable_005b26b8)) {
+        return 0x5b26b8u;
+    }
+    return raw;
+}
+
+static std::uint16_t read_x87_tag() {
+    alignas(4) B env[28]{};
+    __asm { fnstenv env }
+    std::uint16_t tag = 0u;
+    std::memcpy(&tag, env + 8u, sizeof(tag));
+    return tag;
+}
+
+static void check_x87(const X87State& a, const X87State& b) {
+    require(a.cw == b.cw && (a.sw & 0x3f7fu) == (b.sw & 0x3f7fu), "x87-state");
+}
+
+static X87State call_fc0(void* fn, void* ecx_arg, U& out_eax) {
+    X87State x87{};
+    U ret_eax = 0u;
+    U bad = 0u;
+    const unsigned short cw = test_cw;
+    __asm {
+        push ebx
+        push esi
+        push edi
+        push ebp
+        fnclex
+        fldcw cw
+        mov ebx, 0x11223344
+        mov esi, 0x55667788
+        mov edi, 0x99aabbcc
+        mov ecx, ecx_arg
+        xor edx, edx
+        mov eax, fn
+        call eax
+        mov ret_eax, eax
+        fnstcw x87.cw
+        fnstsw x87.sw
+        xor eax, eax
+        cmp ebx, 0x11223344
+        je ok_b
+        or eax, 1
+    ok_b:
+        cmp esi, 0x55667788
+        je ok_s
+        or eax, 2
+    ok_s:
+        cmp edi, 0x99aabbcc
+        je ok_d
+        or eax, 4
+    ok_d:
+        pushfd
+        pop ecx
+        test ecx, 0x400
+        jz ok_df
+        or eax, 8
+    ok_df:
+        mov bad, eax
+        pop ebp
+        pop edi
+        pop esi
+        pop ebx
+    }
+    require(bad == 0u, "fc0-regs");
+    require(read_x87_tag() == 0xffffu, "fc0-x87-tag");
+    out_eax = ret_eax;
+    return x87;
+}
+
+static X87State call_fc1(void* fn, void* ecx_arg, U a0, U& out_eax) {
+    X87State x87{};
+    U ret_eax = 0u;
+    U bad = 0u;
+    const unsigned short cw = test_cw;
+    __asm {
+        push ebx
+        push esi
+        push edi
+        push ebp
+        fnclex
+        fldcw cw
+        mov ebx, 0x13572468
+        mov esi, 0x24681357
+        mov edi, 0x35792468
+        mov ecx, ecx_arg
+        xor edx, edx
+        push a0
+        mov eax, fn
+        call eax
+        mov ret_eax, eax
+        fnstcw x87.cw
+        fnstsw x87.sw
+        xor eax, eax
+        cmp ebx, 0x13572468
+        je ok_b
+        or eax, 1
+    ok_b:
+        cmp esi, 0x24681357
+        je ok_s
+        or eax, 2
+    ok_s:
+        cmp edi, 0x35792468
+        je ok_d
+        or eax, 4
+    ok_d:
+        pushfd
+        pop ecx
+        test ecx, 0x400
+        jz ok_df
+        or eax, 8
+    ok_df:
+        mov bad, eax
+        pop ebp
+        pop edi
+        pop esi
+        pop ebx
+    }
+    require(bad == 0u, "fc1-regs");
+    require(read_x87_tag() == 0xffffu, "fc1-x87-tag");
+    out_eax = ret_eax;
+    return x87;
+}
+
+static X87State call_fc2(void* fn, void* ecx_arg, U a0, U a1, U& out_eax) {
+    X87State x87{};
+    U ret_eax = 0u;
+    U bad = 0u;
+    const unsigned short cw = test_cw;
+    __asm {
+        push ebx
+        push esi
+        push edi
+        push ebp
+        fnclex
+        fldcw cw
+        mov ebx, 0x10203040
+        mov esi, 0x50607080
+        mov edi, 0x90a0b0c0
+        mov ecx, ecx_arg
+        xor edx, edx
+        push a1
+        push a0
+        mov eax, fn
+        call eax
+        mov ret_eax, eax
+        fnstcw x87.cw
+        fnstsw x87.sw
+        xor eax, eax
+        cmp ebx, 0x10203040
+        je ok_b
+        or eax, 1
+    ok_b:
+        cmp esi, 0x50607080
+        je ok_s
+        or eax, 2
+    ok_s:
+        cmp edi, 0x90a0b0c0
+        je ok_d
+        or eax, 4
+    ok_d:
+        pushfd
+        pop ecx
+        test ecx, 0x400
+        jz ok_df
+        or eax, 8
+    ok_df:
+        mov bad, eax
+        pop ebp
+        pop edi
+        pop esi
+        pop ebx
+    }
+    require(bad == 0u, "fc2-regs");
+    require(read_x87_tag() == 0xffffu, "fc2-x87-tag");
+    out_eax = ret_eax;
+    return x87;
+}
+
+static X87State call_cdecl1(void* fn, U a0, U& out_eax) {
+    X87State x87{};
+    U ret_eax = 0u;
+    const unsigned short cw = test_cw;
+    __asm {
+        fnclex
+        fldcw cw
+        push a0
+        mov eax, fn
+        call eax
+        add esp, 4
+        mov ret_eax, eax
+        fnstcw x87.cw
+        fnstsw x87.sw
+    }
+    require(read_x87_tag() == 0xffffu, "cdecl1-x87-tag");
+    out_eax = ret_eax;
+    return x87;
+}
+
+} // namespace
+
+namespace porsche {
+
+// Canonical Run993 providers instrumented as deterministic test boundaries.
+std::uint32_t application_page_size_store = 4096u;
+std::uint32_t& application_page_size_006af3f8 = application_page_size_store;
+
+extern const std::uint32_t session_extension_vtable_005b2500[3] = {
+    0x11110000u,
+    0x22220000u,
+    0x33330000u,
+};
+std::uint32_t session_extension_flags_005e7484[10]{};
+std::uint8_t session_extension_records_005e6e38[10][0xa0]{};
+std::int32_t session_ext_active_count_005e8abc = 0;
+std::int32_t session_ext_delta_ms_005e6654 = 0;
+std::uint32_t startup_sequence_word_00606ac4 = 0u;
+std::uint32_t session_random_state_005d1028 = 0u;
+std::uint32_t session_random_multiplier_005d102c = 0u;
+std::uint32_t session_random_product_00655a0c = 0u;
+std::uint32_t application_audio_source_storage_005e8bfc[10]{};
+extern const float rectangle_zero_005b23f8 = 0.0f;
+void* session_player_extension_slots_005e6774[9]{};
+
+void* __cdecl heap_lock_create_005321f0() {
+    ++mock_lock_seq;
+    void* const p = ptr32(0x70000000u + mock_lock_seq * 0x20u);
+    event(0x5321f0u, addr32(p));
+    return p;
+}
+
+void __cdecl heap_lock_destroy_005322d0(void* lock) {
+    event(0x5322d0u, addr32(lock));
+}
+
+std::int32_t __cdecl file_wait_00567f70(std::uint32_t id) {
+    event(0x567f70u, id);
+    return 0;
+}
+
+bool __cdecl open_0059e040(
+    const char* name, std::uint32_t mode, std::uint32_t group, void** handle) {
+    U ok = mock_open_ret;
+    if (mock_use_split_mode != 0u) {
+        ok = (mode == 1u) ? mock_open2_ok : mock_open1_ok;
+    }
+    if (ok != 0u && handle != nullptr) {
+        *handle = ptr32(mock_open_handle_val);
+    }
+    event(0x59e040u, hash_cstr(name), mode, group, ok);
+    return ok != 0u;
+}
+
+std::uint32_t __cdecl read_00533bf0(
+    void* handle, std::uint32_t offset, void* buffer, std::uint32_t count,
+    std::uint32_t group) {
+    event(0x533bf0u, addr32(handle), offset, count, group);
+    if (buffer != nullptr && mock_read_ret > 0u) {
+        const U n = (mock_read_ret <= 2048u) ? mock_read_ret : 2048u;
+        for (U i = 0u; i < n; ++i) {
+            static_cast<B*>(buffer)[i] = static_cast<B>((i * 13u + 7u) & 0xffu);
+        }
+    }
+    return mock_read_ret;
+}
+
+std::int32_t __cdecl size_00533de0(void* handle, std::uint32_t group) {
+    event(0x533de0u, addr32(handle), group, mock_size_ret);
+    return static_cast<I>(mock_size_ret);
+}
+
+std::uint32_t __cdecl close_00533da0(void* handle, std::uint32_t group) {
+    event(0x533da0u, addr32(handle), group);
+    return 1u;
+}
+
+std::uint32_t __cdecl file_backend_00592490(void* encoded) {
+    const U ret = (mock_use_split_mode != 0u)
+        ? (mock_mapped_nonnull != 0u ? addr32(mapped_source_buf) : 0u)
+        : mock_backend_ret;
+    event(0x592490u, addr32(encoded), ret);
+    return ret;
+}
+
+std::uint32_t __cdecl application_release_0059f050(void* address) {
+    event(0x59f050u, addr32(address));
+    return 0u;
+}
+
+void __fastcall sky_texture_noop_005258a0(
+    void* self, void* unused_edx, std::uint32_t argument) {
+    (void)unused_edx;
+    event(0x5258a0u, addr32(self), argument);
+}
+
+void* __cdecl application_page_alloc_0059ed40(std::uint32_t* bytes) {
+    const U req = (bytes != nullptr) ? *bytes : 0u;
+    const U aligned = (req + 15u) & ~15u;
+    require(page_arena_pos + aligned <= sizeof(page_arena), "page-arena-cap");
+    void* const ptr = page_arena + page_arena_pos;
+    page_arena_pos += aligned;
+    event(0x59ed40u, req, addr32(ptr));
+    return ptr;
+}
+
+std::uint32_t __cdecl application_page_release_0059ed90(void* address) {
+    event(0x59ed90u, addr32(address));
+    return 1u;
+}
+
+void* __cdecl startup_network_allocate_0059ef90(std::uint32_t bytes) {
+    if (mock_alloc_null != 0u) {
+        event(0x59ef90u, bytes, 0u);
+        return nullptr;
+    }
+    const U aligned = (bytes + 15u) & ~15u;
+    require(stream_arena_pos + aligned <= sizeof(stream_arena), "stream-arena-cap");
+    void* const ptr = stream_arena + stream_arena_pos;
+    stream_arena_pos += aligned;
+    event(0x59ef90u, bytes, addr32(ptr));
+    return ptr;
+}
+
+std::uint32_t __cdecl render_chunk_size_00571490(const void* header) {
+    event(0x571490u, addr32(header), read32(header));
+    return mock_chunk_size;
+}
+
+std::uint32_t __cdecl timed_callbacks_005366e0(std::uint32_t argument) {
+    event(0x5366e0u, argument);
+    return 0u;
+}
+
+std::uint32_t __cdecl codec_decompress_005713a0(const void* src, void* dst) {
+    event(0x5713a0u, addr32(src), addr32(dst));
+    if (mock_decompress_ret != 0u && dst != nullptr && mock_chunk_size > 0u) {
+        for (U i = 0u; i < mock_chunk_size && i < 64u; ++i) {
+            static_cast<B*>(dst)[i] = static_cast<B>((i * 17u) ^ 0x5au);
+        }
+    }
+    return mock_decompress_ret;
+}
+
+void* __cdecl session_extension_allocate_0040b530(std::uint32_t ignored_size) {
+    event(0x40b530u, ignored_size);
+    if (mock_ext_alloc_null != 0u) {
+        return nullptr;
+    }
+    for (U i = 0u; i < 10u; ++i) {
+        if (session_extension_flags_005e7484[i] == 0u) {
+            session_extension_flags_005e7484[i] = 1u;
+            return session_extension_records_005e6e38[i];
+        }
+    }
+    return nullptr;
+}
+
+void __fastcall session_extension_tick_update_00405d70(void* self, void* unused_edx) {
+    (void)unused_edx;
+    event(0x405d70u, addr32(self));
+}
+
+void __fastcall session_extension_sub_tick_0040b4d0(void* sub, void* unused_edx) {
+    (void)unused_edx;
+    event(0x40b4d0u, addr32(sub), (sub != nullptr) ? norm_ptr(ptr32(read32(sub))) : 0u);
+}
+
+std::uint32_t __fastcall session_extension_helper_slot2_00403d80(
+    void* self, void* unused_edx) {
+    (void)unused_edx;
+    event(0x403d80u, addr32(self));
+    return 0u;
+}
+
+void __fastcall session_extension_helper_b_tick_0040ca20(
+    void* self, void* unused_edx) {
+    (void)unused_edx;
+    event(0x40ca20u, addr32(self));
+}
+
+} // namespace porsche
+
+namespace {
+
+static void reset_stream_state() {
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof(log_words));
+    mock_lock_seq = 0u;
+    std::memset(stream_obj, 0xaa, sizeof(stream_obj));
+    std::memset(read_dst_buf, 0x55, sizeof(read_dst_buf));
+}
+
+static void reset_mapped_file_state() {
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof(log_words));
+    mock_lock_seq = 0u;
+    std::memset(stream_arena, 0x11, sizeof(stream_arena));
+    stream_arena_pos = 0u;
+    std::memset(page_arena, 0x22, sizeof(page_arena));
+    page_arena_pos = 0u;
+    std::memset(mapped_source_buf, 0x33, sizeof(mapped_source_buf));
+    put32(mapped_source_buf, 0x12345678u);
+    std::memset(mapped_file_state, 0, sizeof(mapped_file_state));
+}
+
+static void assert_production_initial_state() {
+    require(read32(raw_5c18ec + 0u) == 0x005a0dd0u &&
+            read32(raw_5c18ec + 4u) == 0x005258a0u,
+            "init-raw-5c18ec");
+    require(porsche::stream_vtable_005c18ec[0] ==
+                reinterpret_cast<const void*>(&porsche::stream_dtor_005a0dd0) &&
+            porsche::stream_vtable_005c18ec[1] ==
+                reinterpret_cast<const void*>(&porsche::sky_texture_noop_005258a0),
+            "init-host-5c18ec");
+
+    require(read32(raw_5b26b8 + 0u) == 0x0040ca20u &&
+            read32(raw_5b26b8 + 4u) == 0x0040b610u &&
+            read32(raw_5b26b8 + 8u) == 0x00403d80u,
+            "init-raw-5b26b8");
+    require(porsche::session_extension_helper_b_vtable_005b26b8[0] ==
+                addr32(reinterpret_cast<const void*>(&porsche::session_extension_helper_b_tick_0040ca20)) &&
+            porsche::session_extension_helper_b_vtable_005b26b8[1] ==
+                addr32(reinterpret_cast<const void*>(&porsche::session_extension_helper_b_dtor_0040b610)) &&
+            porsche::session_extension_helper_b_vtable_005b26b8[2] ==
+                addr32(reinterpret_cast<const void*>(&porsche::session_extension_helper_slot2_00403d80)),
+            "init-host-5b26b8");
+
+    std::memcpy(&rdata_5b2550, raw_5b2550 + 0u, 4u);
+    std::memcpy(&rdata_5b2554, raw_5b2550 + 4u, 4u);
+    std::memcpy(&rdata_5b2558, raw_5b2550 + 8u, 4u);
+    require(read32(raw_5b2550 + 0u) == 0x3ae81b4fu &&
+            read32(raw_5b2550 + 4u) == 0x41555555u &&
+            read32(raw_5b2550 + 8u) == 0x385a740eu,
+            "init-rdata-5b2550");
+}
+
+static void init_rwx_originals() {
+    rwx_pool = static_cast<B*>(
+        VirtualAlloc(nullptr, 4096u, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    require(rwx_pool != nullptr, "rwx-alloc");
+
+    auto copy_fn = [&](U& cursor, const B* raw, U sz) -> B* {
+        B* const dst = rwx_pool + cursor;
+        std::memcpy(dst, raw, sz);
+        cursor += (sz + 15u) & ~15u;
+        return dst;
+    };
+
+    U cursor = 0u;
+    orig_5a0d80 = copy_fn(cursor, raw_5a0d80, sizeof(raw_5a0d80));
+    orig_5a0dd0 = copy_fn(cursor, raw_5a0dd0, sizeof(raw_5a0dd0));
+    orig_5a0e40 = copy_fn(cursor, raw_5a0e40, sizeof(raw_5a0e40));
+    orig_5a0e90 = copy_fn(cursor, raw_5a0e90, sizeof(raw_5a0e90));
+    orig_5a0ed0 = copy_fn(cursor, raw_5a0ed0, sizeof(raw_5a0ed0));
+    orig_5a0f00 = copy_fn(cursor, raw_5a0f00, sizeof(raw_5a0f00));
+    orig_5a0f30 = copy_fn(cursor, raw_5a0f30, sizeof(raw_5a0f30));
+    orig_568ed0 = copy_fn(cursor, raw_568ed0, sizeof(raw_568ed0));
+    orig_5a0f40 = copy_fn(cursor, raw_5a0f40, sizeof(raw_5a0f40));
+    orig_59f8f0 = copy_fn(cursor, raw_59f8f0, sizeof(raw_59f8f0));
+    orig_405710 = copy_fn(cursor, raw_405710, sizeof(raw_405710));
+    orig_40ca80 = copy_fn(cursor, raw_40ca80, sizeof(raw_40ca80));
+    orig_40b610 = copy_fn(cursor, raw_40b610, sizeof(raw_40b610));
+    orig_4058a0 = copy_fn(cursor, raw_4058a0, sizeof(raw_4058a0));
+
+    orig_vtable_5c18ec[0] = orig_5a0dd0;
+    orig_vtable_5c18ec[1] = reinterpret_cast<const void*>(&porsche::sky_texture_noop_005258a0);
+
+    orig_vtable_5b26b8[0] = addr32(reinterpret_cast<const void*>(&porsche::session_extension_helper_b_tick_0040ca20));
+    orig_vtable_5b26b8[1] = addr32(orig_40b610);
+    orig_vtable_5b26b8[2] = addr32(reinterpret_cast<const void*>(&porsche::session_extension_helper_slot2_00403d80));
+
+    // Relocate 005a0d80.
+    call_rel(orig_5a0d80, 0x005a0d80u, 0x003u, 0x005321f0u,
+             addr32(reinterpret_cast<const void*>(&porsche::heap_lock_create_005321f0)));
+    dataw(orig_5a0d80, 0x034u, 0x005a0f40u, addr32(orig_5a0f40));
+    dataw(orig_5a0d80, 0x041u, 0x005c18ecu, addr32(orig_vtable_5c18ec));
+
+    // Relocate 005a0dd0.
+    dataw(orig_5a0dd0, 0x008u, 0x005c18ecu, addr32(orig_vtable_5c18ec));
+    call_rel(orig_5a0dd0, 0x005a0dd0u, 0x014u, 0x00567f70u,
+             addr32(reinterpret_cast<const void*>(&porsche::file_wait_00567f70)));
+    call_rel(orig_5a0dd0, 0x005a0dd0u, 0x02eu, 0x00567f70u,
+             addr32(reinterpret_cast<const void*>(&porsche::file_wait_00567f70)));
+    call_rel(orig_5a0dd0, 0x005a0dd0u, 0x03eu, 0x00533da0u,
+             addr32(reinterpret_cast<const void*>(&porsche::close_00533da0)));
+    call_rel(orig_5a0dd0, 0x005a0dd0u, 0x04eu, 0x005322d0u,
+             addr32(reinterpret_cast<const void*>(&porsche::heap_lock_destroy_005322d0)));
+    call_rel(orig_5a0dd0, 0x005a0dd0u, 0x05fu, 0x0059f050u,
+             addr32(reinterpret_cast<const void*>(&porsche::application_release_0059f050)));
+
+    // Relocate 005a0e40.
+    call_rel(orig_5a0e40, 0x005a0e40u, 0x021u, 0x00567f70u,
+             addr32(reinterpret_cast<const void*>(&porsche::file_wait_00567f70)));
+    call_rel(orig_5a0e40, 0x005a0e40u, 0x037u, 0x0059e040u,
+             addr32(reinterpret_cast<const void*>(&porsche::open_0059e040)));
+
+    // Relocate 005a0e90.
+    call_rel(orig_5a0e90, 0x005a0e90u, 0x00eu, 0x00567f70u,
+             addr32(reinterpret_cast<const void*>(&porsche::file_wait_00567f70)));
+    call_rel(orig_5a0e90, 0x005a0e90u, 0x02cu, 0x00533bf0u,
+             addr32(reinterpret_cast<const void*>(&porsche::read_00533bf0)));
+
+    // Relocate 005a0ed0.
+    call_rel(orig_5a0ed0, 0x005a0ed0u, 0x00eu, 0x00567f70u,
+             addr32(reinterpret_cast<const void*>(&porsche::file_wait_00567f70)));
+    call_rel(orig_5a0ed0, 0x005a0ed0u, 0x01eu, 0x00533de0u,
+             addr32(reinterpret_cast<const void*>(&porsche::size_00533de0)));
+
+    // Relocate 005a0f00.
+    call_rel(orig_5a0f00, 0x005a0f00u, 0x00eu, 0x00567f70u,
+             addr32(reinterpret_cast<const void*>(&porsche::file_wait_00567f70)));
+    call_rel(orig_5a0f00, 0x005a0f00u, 0x01eu, 0x00533da0u,
+             addr32(reinterpret_cast<const void*>(&porsche::close_00533da0)));
+
+    // Relocate 005a0f30 and 00568ed0.
+    call_rel(orig_5a0f30, 0x005a0f30u, 0x004u, 0x00568ed0u, addr32(orig_568ed0));
+    call_rel(orig_568ed0, 0x00568ed0u, 0x005u, 0x00592490u,
+             addr32(reinterpret_cast<const void*>(&porsche::file_backend_00592490)));
+
+    // Relocate 0059f8f0 (wired to original 005a0* bodies for end-to-end equivalence).
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x023u, 0x0059ed90u,
+             addr32(reinterpret_cast<const void*>(&porsche::application_page_release_0059ed90)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x041u, 0x0059ef90u,
+             addr32(reinterpret_cast<const void*>(&porsche::startup_network_allocate_0059ef90)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x04fu, 0x005a0d80u, addr32(orig_5a0d80));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x067u, 0x005a0e40u, addr32(orig_5a0e40));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x072u, 0x005a0f30u, addr32(orig_5a0f30));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x07bu, 0x005a0ed0u, addr32(orig_5a0ed0));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x094u, 0x005a0f00u, addr32(orig_5a0f00));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0aau, 0x005a0e40u, addr32(orig_5a0e40));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0b5u, 0x005a0ed0u, addr32(orig_5a0ed0));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0bfu, 0x0059ed40u,
+             addr32(reinterpret_cast<const void*>(&porsche::application_page_alloc_0059ed40)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0cdu, 0x005a0e90u, addr32(orig_5a0e90));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x0ebu, 0x0059ed90u,
+             addr32(reinterpret_cast<const void*>(&porsche::application_page_release_0059ed90)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x11eu, 0x00571490u,
+             addr32(reinterpret_cast<const void*>(&porsche::render_chunk_size_00571490)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x15du, 0x0059ed40u,
+             addr32(reinterpret_cast<const void*>(&porsche::application_page_alloc_0059ed40)));
+    dataw(orig_59f8f0, 0x164u, 0x006af3f8u, addr32(&porsche::application_page_size_store));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x1c8u, 0x005366e0u,
+             addr32(reinterpret_cast<const void*>(&porsche::timed_callbacks_005366e0)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x1e7u, 0x005713a0u,
+             addr32(reinterpret_cast<const void*>(&porsche::codec_decompress_005713a0)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x209u, 0x0059ed90u,
+             addr32(reinterpret_cast<const void*>(&porsche::application_page_release_0059ed90)));
+    call_rel(orig_59f8f0, 0x0059f8f0u, 0x21au, 0x0059ed90u,
+             addr32(reinterpret_cast<const void*>(&porsche::application_page_release_0059ed90)));
+
+    // Relocate 00405710.
+    dataw(orig_405710, 0x01fu, 0x005e8abcu, addr32(&porsche::session_ext_active_count_005e8abc));
+    dataw(orig_405710, 0x033u, 0x00606ac4u, addr32(&porsche::startup_sequence_word_00606ac4));
+    dataw(orig_405710, 0x069u, 0x005d102cu, addr32(&porsche::session_random_multiplier_005d102c));
+    dataw(orig_405710, 0x070u, 0x005d1028u, addr32(&porsche::session_random_state_005d1028));
+    dataw(orig_405710, 0x075u, 0x00655a0cu, addr32(&porsche::session_random_product_00655a0c));
+    dataw(orig_405710, 0x08fu, 0x005d1028u, addr32(&porsche::session_random_state_005d1028));
+    dataw(orig_405710, 0x099u, 0x005b253cu, addr32(&_DAT_005b253c));
+    dataw(orig_405710, 0x0a3u, 0x005e6654u, addr32(&porsche::session_ext_delta_ms_005e6654));
+    dataw(orig_405710, 0x0a9u, 0x005b2558u, addr32(&rdata_5b2558));
+    dataw(orig_405710, 0x0dfu, 0x005e8bfcu, addr32(&porsche::application_audio_source_storage_005e8bfc[0]));
+    dataw(orig_405710, 0x0efu, 0x005e8c00u, addr32(&porsche::application_audio_source_storage_005e8bfc[1]));
+    dataw(orig_405710, 0x109u, 0x005b23f8u, addr32(&porsche::rectangle_zero_005b23f8));
+    dataw(orig_405710, 0x110u, 0x005e6774u, addr32(&porsche::session_player_extension_slots_005e6774[0]));
+    dataw(orig_405710, 0x12bu, 0x005b2554u, addr32(&rdata_5b2554));
+    dataw(orig_405710, 0x14du, 0x005e6654u, addr32(&porsche::session_ext_delta_ms_005e6654));
+    dataw(orig_405710, 0x153u, 0x005b2550u, addr32(&rdata_5b2550));
+    dataw(orig_405710, 0x164u, 0x00606ac4u, addr32(&porsche::startup_sequence_word_00606ac4));
+    dataw(orig_405710, 0x178u, 0x005e8bfcu, addr32(&porsche::application_audio_source_storage_005e8bfc[0]));
+
+    // Relocate 0040ca80.
+    dataw(orig_40ca80, 0x010u, 0x005b26b8u, addr32(orig_vtable_5b26b8));
+
+    // Relocate 0040b610.
+    dataw(orig_40b610, 0x00au, 0x005b2500u, addr32(porsche::session_extension_vtable_005b2500));
+    dataw(orig_40b610, 0x013u, 0x005e6e38u, addr32(&porsche::session_extension_records_005e6e38[0][0]));
+    dataw(orig_40b610, 0x024u, 0x005e7478u, addr32(&porsche::session_extension_records_005e6e38[10][0]));
+    dataw(orig_40b610, 0x031u, 0x005e7484u, addr32(&porsche::session_extension_flags_005e7484[0]));
+
+    // Relocate 004058a0 (wired to original 00405710 and 0040ca80).
+    call_rel(orig_4058a0, 0x004058a0u, 0x010u, 0x00405d70u,
+             addr32(reinterpret_cast<const void*>(&porsche::session_extension_tick_update_00405d70)));
+    call_rel(orig_4058a0, 0x004058a0u, 0x017u, 0x00405710u, addr32(orig_405710));
+    call_rel(orig_4058a0, 0x004058a0u, 0x01fu, 0x0040b4d0u,
+             addr32(reinterpret_cast<const void*>(&porsche::session_extension_sub_tick_0040b4d0)));
+    call_rel(orig_4058a0, 0x004058a0u, 0x029u, 0x0040b530u,
+             addr32(reinterpret_cast<const void*>(&porsche::session_extension_allocate_0040b530)));
+    call_rel(orig_4058a0, 0x004058a0u, 0x03bu, 0x0040ca80u, addr32(orig_40ca80));
+}
+
+static void save_logs() {
+    saved_count = log_count;
+    std::memcpy(saved_log, log_words, saved_count * sizeof(U));
+}
+
+static void compare_logs(const char* label) {
+    require(log_count == saved_count &&
+            std::memcmp(log_words, saved_log, saved_count * sizeof(U)) == 0,
+            label);
+}
+
+static void run_stream_leaf_cases() {
+    mock_use_split_mode = 0u;
+
+    // 1. stream_ctor_005a0d80 (2 cases)
+    for (U i = 0u; i < 2u; ++i) {
+        ++scenario;
+        side = 0u;
+        reset_stream_state();
+        std::memset(stream_obj, static_cast<int>(0x77u + i), sizeof(stream_obj));
+        U r0 = 0u;
+        const X87State x0 = call_fc0(orig_5a0d80, stream_obj, r0);
+        std::memcpy(saved_stream_obj, stream_obj, sizeof(stream_obj));
+        save_logs();
+
+        side = 1u;
+        reset_stream_state();
+        std::memset(stream_obj, static_cast<int>(0x77u + i), sizeof(stream_obj));
+        U r1 = 0u;
+        const X87State x1 = call_fc0(
+            reinterpret_cast<void*>(&porsche::stream_ctor_005a0d80), stream_obj, r1);
+
+        require(r0 == addr32(stream_obj) && r1 == addr32(stream_obj), "ctor-ret");
+        require(norm_ptr(ptr32(read32(saved_stream_obj))) == 0x5c18ecu &&
+                norm_ptr(ptr32(read32(stream_obj))) == 0x5c18ecu,
+                "ctor-vtbl");
+        require(norm_ptr(ptr32(read32(saved_stream_obj + 0x0cu))) == 0x5a0f40u &&
+                norm_ptr(ptr32(read32(stream_obj + 0x0cu))) == 0x5a0f40u,
+                "ctor-f0c");
+        require(std::memcmp(saved_stream_obj + 4u, stream_obj + 4u, 8u) == 0 &&
+                std::memcmp(saved_stream_obj + 0x10u, stream_obj + 0x10u, 0x1cu) == 0,
+                "ctor-fields");
+        compare_logs("ctor-logs");
+        check_x87(x0, x1);
+        ++cases;
+    }
+
+    // 2. stream_dtor_005a0dd0 (6 cases)
+    const struct {
+        B f24;
+        B f26;
+        U flags;
+    } dtor_cases[6] = {
+        {0u, 0u, 0u},
+        {1u, 0u, 1u},
+        {0u, 1u, 0u},
+        {1u, 1u, 1u},
+        {1u, 1u, 2u},
+        {0u, 1u, 3u},
+    };
+    for (U i = 0u; i < 6u; ++i) {
+        ++scenario;
+        auto init_dtor_obj = [&]() {
+            reset_stream_state();
+            std::memset(stream_obj, 0, sizeof(stream_obj));
+            put32(stream_obj + 0x04u, 0x70001000u + i);
+            put32(stream_obj + 0x08u, 0x80001000u + i);
+            put32(stream_obj + 0x10u, 0x64u + i);
+            put32(stream_obj + 0x14u, 0x90001000u + i);
+            stream_obj[0x24u] = dtor_cases[i].f24;
+            stream_obj[0x26u] = dtor_cases[i].f26;
+        };
+        side = 0u;
+        init_dtor_obj();
+        U r0 = 0u;
+        const X87State x0 = call_fc1(orig_5a0dd0, stream_obj, dtor_cases[i].flags, r0);
+        std::memcpy(saved_stream_obj, stream_obj, sizeof(stream_obj));
+        save_logs();
+
+        side = 1u;
+        init_dtor_obj();
+        U r1 = 0u;
+        const X87State x1 = call_fc1(
+            reinterpret_cast<void*>(&porsche::stream_dtor_005a0dd0),
+            stream_obj, dtor_cases[i].flags, r1);
+
+        require(r0 == addr32(stream_obj) && r1 == addr32(stream_obj), "dtor-ret");
+        require(norm_ptr(ptr32(read32(saved_stream_obj))) == 0x5c18ecu &&
+                norm_ptr(ptr32(read32(stream_obj))) == 0x5c18ecu,
+                "dtor-vtbl");
+        require(std::memcmp(saved_stream_obj + 4u, stream_obj + 4u, 0x28u) == 0,
+                "dtor-fields");
+        compare_logs("dtor-logs");
+        check_x87(x0, x1);
+        ++cases;
+    }
+
+    // 3. stream_open_005a0e40 (4 cases)
+    const struct {
+        B f24;
+        U mode;
+        U ok;
+    } open_cases[4] = {
+        {0u, 9u, 1u},
+        {1u, 8u, 0u},
+        {0u, 1u, 1u},
+        {1u, 3u, 0u},
+    };
+    for (U i = 0u; i < 4u; ++i) {
+        ++scenario;
+        auto init_open_obj = [&]() {
+            reset_stream_state();
+            std::memset(stream_obj, 0, sizeof(stream_obj));
+            put32(stream_obj + 0x08u, 0x55550000u + i);
+            put32(stream_obj + 0x10u, 0x64u);
+            put32(stream_obj + 0x14u, 0x11112222u);
+            put32(stream_obj + 0x18u, 0x777u);
+            stream_obj[0x24u] = open_cases[i].f24;
+            mock_open_ret = open_cases[i].ok;
+            mock_open_handle_val = 0xabcdef00u + i;
+        };
+        side = 0u;
+        init_open_obj();
+        U r0 = 0u;
+        const X87State x0 = call_fc2(
+            orig_5a0e40, stream_obj, addr32("track\\test.fsh"), open_cases[i].mode, r0);
+        std::memcpy(saved_stream_obj, stream_obj, sizeof(stream_obj));
+        save_logs();
+
+        side = 1u;
+        init_open_obj();
+        U r1 = 0u;
+        const X87State x1 = call_fc2(
+            reinterpret_cast<void*>(&porsche::stream_open_005a0e40),
+            stream_obj, addr32("track\\test.fsh"), open_cases[i].mode, r1);
+
+        require((r0 & 0xffu) == (r1 & 0xffu), "open-ret-al");
+        require(std::memcmp(saved_stream_obj, stream_obj, sizeof(stream_obj)) == 0,
+                "open-fields");
+        compare_logs("open-logs");
+        check_x87(x0, x1);
+        ++cases;
+    }
+
+    // 4. stream_read_005a0e90 (3 cases)
+    const struct {
+        B f24;
+        U init_pos;
+        U req_bytes;
+        U got_bytes;
+    } read_cases[3] = {
+        {0u, 0u, 64u, 64u},
+        {1u, 128u, 96u, 48u},
+        {1u, 300u, 32u, 0u},
+    };
+    for (U i = 0u; i < 3u; ++i) {
+        ++scenario;
+        auto init_read_obj = [&]() {
+            reset_stream_state();
+            std::memset(stream_obj, 0, sizeof(stream_obj));
+            put32(stream_obj + 0x08u, 0x33330000u + i);
+            put32(stream_obj + 0x10u, 0x64u);
+            put32(stream_obj + 0x14u, 0x44440000u + i);
+            put32(stream_obj + 0x18u, read_cases[i].init_pos);
+            stream_obj[0x24u] = read_cases[i].f24;
+            mock_read_ret = read_cases[i].got_bytes;
+        };
+        side = 0u;
+        init_read_obj();
+        U r0 = 0u;
+        const X87State x0 = call_fc2(
+            orig_5a0e90, stream_obj, addr32(read_dst_buf), read_cases[i].req_bytes, r0);
+        std::memcpy(saved_stream_obj, stream_obj, sizeof(stream_obj));
+        std::memcpy(saved_read_dst_buf, read_dst_buf, sizeof(read_dst_buf));
+        save_logs();
+
+        side = 1u;
+        init_read_obj();
+        U r1 = 0u;
+        const X87State x1 = call_fc2(
+            reinterpret_cast<void*>(&porsche::stream_read_005a0e90),
+            stream_obj, addr32(read_dst_buf), read_cases[i].req_bytes, r1);
+
+        require(r0 == r1, "read-ret");
+        require(std::memcmp(saved_stream_obj, stream_obj, sizeof(stream_obj)) == 0,
+                "read-fields");
+        require(std::memcmp(saved_read_dst_buf, read_dst_buf, sizeof(read_dst_buf)) == 0,
+                "read-buf");
+        compare_logs("read-logs");
+        check_x87(x0, x1);
+        ++cases;
+    }
+
+    // 5. stream_size_005a0ed0 (2 cases)
+    for (U i = 0u; i < 2u; ++i) {
+        ++scenario;
+        auto init_sz = [&]() {
+            reset_stream_state();
+            std::memset(stream_obj, 0, sizeof(stream_obj));
+            put32(stream_obj + 0x08u, 0x66660000u + i);
+            put32(stream_obj + 0x10u, 0x64u);
+            put32(stream_obj + 0x14u, 0x77770000u + i);
+            stream_obj[0x24u] = static_cast<B>(i);
+            mock_size_ret = 1024u + i * 512u;
+        };
+        side = 0u;
+        init_sz();
+        U r0 = 0u;
+        const X87State x0 = call_fc0(orig_5a0ed0, stream_obj, r0);
+        save_logs();
+
+        side = 1u;
+        init_sz();
+        U r1 = 0u;
+        const X87State x1 = call_fc0(
+            reinterpret_cast<void*>(&porsche::stream_size_005a0ed0), stream_obj, r1);
+
+        require(r0 == r1, "size-ret");
+        compare_logs("size-logs");
+        check_x87(x0, x1);
+        ++cases;
+    }
+
+    // 6. stream_close_005a0f00 (2 cases)
+    for (U i = 0u; i < 2u; ++i) {
+        ++scenario;
+        auto init_cl = [&]() {
+            reset_stream_state();
+            std::memset(stream_obj, 0, sizeof(stream_obj));
+            put32(stream_obj + 0x08u, 0x88880000u + i);
+            put32(stream_obj + 0x10u, 0x64u);
+            put32(stream_obj + 0x14u, 0x99990000u + i);
+            stream_obj[0x24u] = static_cast<B>(i);
+            stream_obj[0x26u] = 1u;
+            stream_obj[0x27u] = 1u;
+        };
+        side = 0u;
+        init_cl();
+        U r0 = 0u;
+        const X87State x0 = call_fc0(orig_5a0f00, stream_obj, r0);
+        std::memcpy(saved_stream_obj, stream_obj, sizeof(stream_obj));
+        save_logs();
+
+        side = 1u;
+        init_cl();
+        U r1 = 0u;
+        const X87State x1 = call_fc0(
+            reinterpret_cast<void*>(&porsche::stream_close_005a0f00), stream_obj, r1);
+
+        require(std::memcmp(saved_stream_obj, stream_obj, sizeof(stream_obj)) == 0,
+                "close-fields");
+        compare_logs("close-logs");
+        check_x87(x0, x1);
+        ++cases;
+    }
+
+    // 7. stream_map_ptr_005a0f30 & 00568ed0 (3 cases)
+    const U map_vals[3] = {0u, 0x12345678u, 0xfedcba98u};
+    for (U i = 0u; i < 3u; ++i) {
+        ++scenario;
+        auto init_mp = [&]() {
+            reset_stream_state();
+            std::memset(stream_obj, 0, sizeof(stream_obj));
+            put32(stream_obj + 0x08u, 0x11111111u);
+            put32(stream_obj + 0x14u, 0xfffffff0u - i);
+            mock_backend_ret = map_vals[i];
+        };
+        side = 0u;
+        init_mp();
+        U r0 = 0u;
+        U d0 = 0u;
+        const X87State x0 = call_fc0(orig_5a0f30, stream_obj, r0);
+        const X87State xd0 = call_cdecl1(orig_568ed0, 0xfffffff0u - i, d0);
+        save_logs();
+
+        side = 1u;
+        init_mp();
+        U r1 = 0u;
+        U d1 = 0u;
+        const X87State x1 = call_fc0(
+            reinterpret_cast<void*>(&porsche::stream_map_ptr_005a0f30), stream_obj, r1);
+        const X87State xd1 = call_cdecl1(
+            reinterpret_cast<void*>(&porsche::stream_backend_map_ptr_00568ed0),
+            0xfffffff0u - i, d1);
+
+        require(r0 == r1 && d0 == d1, "map-ptr-ret");
+        compare_logs("map-ptr-logs");
+        check_x87(x0, x1);
+        check_x87(xd0, xd1);
+        ++cases;
+    }
+
+    // 8. stream_vcall_slot1_005a0f40 (2 cases)
+    for (U i = 0u; i < 2u; ++i) {
+        ++scenario;
+        side = 0u;
+        reset_stream_state();
+        put32(stream_obj, addr32(orig_vtable_5c18ec));
+        U r0 = 0u;
+        const X87State x0 = call_fc1(orig_5a0f40, stream_obj, 0x100u + i, r0);
+        save_logs();
+
+        side = 1u;
+        reset_stream_state();
+        put32(stream_obj, addr32(porsche::stream_vtable_005c18ec));
+        U r1 = 0u;
+        const X87State x1 = call_fc1(
+            reinterpret_cast<void*>(&porsche::stream_vcall_slot1_005a0f40),
+            stream_obj, 0x100u + i, r1);
+
+        compare_logs("vcall-slot1-logs");
+        check_x87(x0, x1);
+        ++cases;
+    }
+}
+
+static void run_split_open_cases() {
+    mock_use_split_mode = 1u;
+
+    const struct {
+        const char* path;
+        U flags;
+        bool pre_data;
+        bool pre_owner;
+        bool alloc_null;
+        U open1;
+        U open2;
+        U mapped;
+        U sz;
+        U rd;
+        U chunk;
+        U decomp;
+        U page_sz;
+    } split_cases[10] = {
+        {"a.fsh", 0u, true, true, false, 1u, 0u, 1u, 256u, 0u, 0u, 0u, 4096u},
+        {"b.fsh", 1u, true, false, false, 0u, 1u, 0u, 128u, 128u, 0u, 0u, 4096u},
+        {"c.fsh", 0u, false, false, false, 1u, 0u, 1u, 0u, 0u, 0u, 0u, 4096u},
+        {"d.fsh", 1u, false, false, false, 1u, 0u, 1u, 200u, 0u, 512u, 1u, 4096u},
+        {"e.fsh", 0x100u, false, false, false, 1u, 0u, 0u, 200u, 0u, 0u, 0u, 4096u},
+        {"f.fsh", 0u, false, false, false, 0u, 1u, 0u, 300u, 0u, 0u, 0u, 4096u},
+        {"g.fsh", 0u, false, false, false, 0u, 1u, 0u, 300u, 240u, 0u, 0u, 4096u},
+        {"h.fsh", 0u, false, false, false, 1u, 0u, 1u, 200u, 0u, 1024u, 0u, 4096u},
+        {"i.fsh", 0u, false, false, false, 0u, 1u, 0u, 1200u, 1100u, 2048u, 1u, 64u},
+        {"j.fsh", 0u, false, false, false, 1u, 0u, 1u, 2200u, 0u, 3000u, 1u, 64u},
+    };
+
+    for (U i = 0u; i < 10u; ++i) {
+        ++scenario;
+        const auto& c = split_cases[i];
+        auto prep = [&](bool is_orig) {
+            reset_mapped_file_state();
+            if (c.pre_data) {
+                put32(mapped_file_state + 0x04u, addr32(page_arena + 0x2000u));
+                put32(mapped_file_state + 0x08u, 0x777u);
+            }
+            if (c.pre_owner) {
+                B* const pre = stream_arena + 0x100u;
+                std::memset(pre, 0, 0x2cu);
+                put32(pre + 0x00u, is_orig
+                    ? addr32(orig_vtable_5c18ec)
+                    : addr32(porsche::stream_vtable_005c18ec));
+                put32(pre + 0x04u, 0x70009999u);
+                put32(pre + 0x10u, 0x64u);
+                put32(pre + 0x14u, 0x80009999u);
+                pre[0x24u] = 1u;
+                pre[0x26u] = 1u;
+                put32(mapped_file_state + 0x00u, addr32(pre));
+            }
+            put32(mapped_file_state + 0x0cu, 0x555u);
+            mapped_file_state[0x10u] = 0xaau;
+            mock_alloc_null = c.alloc_null ? 1u : 0u;
+            mock_open1_ok = c.open1;
+            mock_open2_ok = c.open2;
+            mock_open_handle_val = 0xffffffe0u;
+            mock_mapped_nonnull = c.mapped;
+            mock_size_ret = c.sz;
+            mock_read_ret = c.rd;
+            mock_chunk_size = c.chunk;
+            mock_decompress_ret = c.decomp;
+            porsche::application_page_size_store = c.page_sz;
+        };
+
+        side = 0u;
+        prep(true);
+        U eax0 = 0u;
+        const X87State x0 = call_fc2(
+            orig_59f8f0, mapped_file_state, addr32(c.path), c.flags, eax0);
+        std::memcpy(saved_mapped_file_state, mapped_file_state, sizeof(mapped_file_state));
+        std::memcpy(saved_stream_arena, stream_arena, sizeof(stream_arena));
+        std::memcpy(saved_page_arena, page_arena, sizeof(page_arena));
+        std::memcpy(saved_mapped_source_buf, mapped_source_buf, sizeof(mapped_source_buf));
+        save_logs();
+
+        side = 1u;
+        prep(false);
+        U eax1 = 0u;
+        const X87State x1 = call_fc2(
+            reinterpret_cast<void*>(&porsche::scene_mapped_file_open_0059f8f0),
+            mapped_file_state, addr32(c.path), c.flags, eax1);
+
+        require((eax0 & 0xffu) == (eax1 & 0xffu), "59f8f0-al");
+        require(std::memcmp(saved_mapped_file_state, mapped_file_state, sizeof(mapped_file_state)) == 0,
+                "59f8f0-state");
+        require(norm_ptr(ptr32(read32(saved_stream_arena))) ==
+                norm_ptr(ptr32(read32(stream_arena))),
+                "59f8f0-stream-vtbl");
+        require(norm_ptr(ptr32(read32(saved_stream_arena + 0x0cu))) ==
+                norm_ptr(ptr32(read32(stream_arena + 0x0cu))),
+                "59f8f0-stream-f0c");
+        require(std::memcmp(saved_stream_arena + 4u, stream_arena + 4u, 8u) == 0 &&
+                std::memcmp(saved_stream_arena + 0x10u, stream_arena + 0x10u, 0x1cu) == 0,
+                "59f8f0-stream-rest");
+        require(std::memcmp(saved_page_arena, page_arena, sizeof(page_arena)) == 0,
+                "59f8f0-pages");
+        require(std::memcmp(saved_mapped_source_buf, mapped_source_buf, sizeof(mapped_source_buf)) == 0,
+                "59f8f0-mapped");
+        compare_logs("59f8f0-logs");
+        check_x87(x0, x1);
+        ++cases;
+    }
+}
+
+static void run_session_ext_cases() {
+    struct StepSpec {
+        I active;
+        I now;
+        I deadline;
+        U f78;
+        U f74;
+        U f70;
+        U self_state;
+        I self_b64;
+        U seg_idx;
+        U seg_cnt;
+        U lcg_state;
+        U lcg_mult;
+        I dt_ms;
+        I route_cnt;
+        float other_vel;
+        U other_state;
+        I other_b64;
+    };
+
+    const StepSpec step_cases[14] = {
+        {0, 1000, 100, 1, 1, 0, 1, 10, 0, 5, 0x1234u, 0x075bcd15u, 16, 1, 20.0f, 3, 15},
+        {1, 100, 200, 1, 1, 0, 1, 10, 0, 5, 0x1234u, 0x075bcd15u, 16, 1, 20.0f, 3, 15},
+        {1, 1000, 100, 0, 1, 0, 1, 10, 0, 5, 0x1234u, 0x075bcd15u, 16, 1, 20.0f, 3, 15},
+        {1, 1000, 100, 1, 0, 0, 1, 10, 0, 5, 0x1234u, 0x075bcd15u, 16, 1, 20.0f, 3, 15},
+        {1, 739, 100, 1, 1, 0, 1, 10, 0, 5, 0x1234u, 0x075bcd15u, 16, 1, 20.0f, 3, 15},
+        // First probability hits: prod = 0 -> rand_hi = 0 -> dt*5.2e-5 > 0.0f
+        {1, 740, 100, 1, 0, 1, 1, 10, 0, 5, 0x0000u, 0x075bcd15u, 16, 0, 0.0f, 0, 0},
+        // First hits, seg_idx == seg_cnt - 1 early return
+        {1, 800, 100, 1, 1, 0, 1, 10, 4, 5, 0x0000u, 0x075bcd15u, 16, 1, 20.0f, 3, 15},
+        // Negative velocity below threshold (-13.0 -> abs=13.0 < 13.333333 -> skip)
+        {1, 1000, 100, 1, 1, 0, 1, 10, 0, 5, 0xffffu, 0x00010001u, 16, 1, -13.0f, 3, 15},
+        // Negative velocity above threshold (-14.0 -> abs=14.0 >= 13.333333), diff >= 2, first prob misses (0.0052<0.0625), second hits (0.177>0.0625)
+        {1, 1000, 100, 1, 1, 0, 1, 10, 0, 5, 0x1000u, 0x00000100u, 100, 1, -14.0f, 3, 12},
+        // other_state < 2, self_state <= 2, diff == 1 (< 2 -> skip)
+        {1, 1000, 100, 1, 1, 0, 2, 10, 0, 5, 0x1000u, 0x00000100u, 100, 1, 15.0f, 1, 11},
+        // other_state < 2, self_state > 2 (3), diff == 1 (passes gate -> updates deadline!)
+        {1, 1000, 100, 1, 1, 0, 3, 10, 0, 5, 0x1000u, 0x00000100u, 100, 1, 15.0f, 1, 11},
+        // other_state >= 2, self_state > 2, diff == 1 (< 2 -> skip)
+        {1, 1000, 100, 1, 1, 0, 3, 10, 0, 5, 0x1000u, 0x00000100u, 100, 1, 15.0f, 2, 11},
+        // Second probability misses (high rand_hi, small dt)
+        {1, 1000, 100, 1, 1, 0, 3, 10, 0, 5, 0x8000u, 0x00000101u, 1, 1, 20.0f, 3, 15},
+        // Multi-route loop + LCG shift boundary (0x1000 * 0x200 = 0x200000 -> >>8=0.125 < 0.177, >>7=0.25 > 0.177)
+        {1, 0x7ffff000, 0x7fffec00, 1, 1, 0, 1, 5, 1, 5,
+         0x1000u, 0x00000200u, 100, 2, 14.0f, 3, 7},
+    };
+
+    for (U i = 0u; i < 14u; ++i) {
+        ++scenario;
+        const auto& c = step_cases[i];
+        auto init_step = [&]() {
+            log_count = 0u;
+            std::memset(log_words, 0, sizeof(log_words));
+            std::memset(ext_obj, 0, sizeof(ext_obj));
+            std::memset(player_bufs, 0, sizeof(player_bufs));
+            std::memset(other_exts, 0, sizeof(other_exts));
+            std::memset(porsche::session_player_extension_slots_005e6774, 0,
+                        sizeof(porsche::session_player_extension_slots_005e6774));
+            std::memset(porsche::application_audio_source_storage_005e8bfc, 0,
+                        sizeof(porsche::application_audio_source_storage_005e8bfc));
+
+            seg_table_buf[0] = c.seg_cnt;
+            put32(ext_obj + 0x04u, addr32(player_bufs[0]));
+            put32(ext_obj + 0x70u, c.f70);
+            put32(ext_obj + 0x74u, c.f74);
+            put32(ext_obj + 0x78u, c.f78);
+            put32(ext_obj + 0x90u, addr32(seg_table_buf));
+            put32(ext_obj + 0x94u, c.self_state);
+            put32(ext_obj + 0x98u, c.seg_idx);
+
+            put32(player_bufs[0] + 0xb64u, static_cast<U>(c.self_b64));
+            put32(player_bufs[0] + 0x10a4u, static_cast<U>(c.deadline));
+
+            porsche::session_ext_active_count_005e8abc = c.active;
+            porsche::startup_sequence_word_00606ac4 = static_cast<U>(c.now);
+            porsche::session_random_state_005d1028 = c.lcg_state;
+            porsche::session_random_multiplier_005d102c = c.lcg_mult;
+            porsche::session_random_product_00655a0c = 0xdeadbeefu;
+            porsche::session_ext_delta_ms_005e6654 = c.dt_ms;
+
+            porsche::application_audio_source_storage_005e8bfc[0] = static_cast<U>(c.route_cnt);
+            for (I r = 0; r < c.route_cnt; ++r) {
+                B* const p = player_bufs[1 + r];
+                porsche::application_audio_source_storage_005e8bfc[1 + r] = addr32(p);
+                put32(p + 0x520u, static_cast<U>(r));
+                put32(p + 0xb64u, static_cast<U>(c.other_b64 + r));
+                put_f32(p + 0xec0u, c.other_vel);
+                put32(other_exts[r] + 0x94u, c.other_state);
+                porsche::session_player_extension_slots_005e6774[r] = other_exts[r];
+            }
+        };
+
+        side = 0u;
+        init_step();
+        U r0 = 0u;
+        const X87State x0 = call_fc0(orig_405710, ext_obj, r0);
+        const U prod0 = porsche::session_random_product_00655a0c;
+        const U state0 = porsche::session_random_state_005d1028;
+        std::memcpy(saved_player_bufs, player_bufs, sizeof(player_bufs));
+        std::memcpy(saved_ext_obj, ext_obj, sizeof(ext_obj));
+
+        side = 1u;
+        init_step();
+        U r1 = 0u;
+        const X87State x1 = call_fc0(
+            reinterpret_cast<void*>(&porsche::session_extension_b_step_00405710),
+            ext_obj, r1);
+
+        require(prod0 == porsche::session_random_product_00655a0c &&
+                state0 == porsche::session_random_state_005d1028,
+                "405710-lcg");
+        require(std::memcmp(saved_player_bufs, player_bufs, sizeof(player_bufs)) == 0,
+                "405710-players");
+        require(std::memcmp(saved_ext_obj, ext_obj, sizeof(ext_obj)) == 0,
+                "405710-ext");
+        check_x87(x0, x1);
+        ++cases;
+    }
+
+    // 2. helper_b_ctor_0040ca80 (2 cases)
+    for (U i = 0u; i < 2u; ++i) {
+        ++scenario;
+        auto init_hb = [&]() {
+            log_count = 0u;
+            std::memset(ext_obj, 0xaa, 0x20u);
+            std::memset(player_bufs[0], 0x33, sizeof(player_bufs[0]));
+        };
+        side = 0u;
+        init_hb();
+        U r0 = 0u;
+        const X87State x0 = call_fc1(orig_40ca80, ext_obj, addr32(player_bufs[0]), r0);
+        std::memcpy(saved_ext_obj, ext_obj, 0x20u);
+        std::memcpy(saved_player_bufs[0], player_bufs[0], sizeof(player_bufs[0]));
+
+        side = 1u;
+        init_hb();
+        U r1 = 0u;
+        const X87State x1 = call_fc1(
+            reinterpret_cast<void*>(&porsche::session_extension_helper_b_ctor_0040ca80),
+            ext_obj, addr32(player_bufs[0]), r1);
+
+        require(r0 == addr32(ext_obj) && r1 == addr32(ext_obj), "40ca80-ret");
+        require(norm_ptr(ptr32(read32(saved_ext_obj))) == 0x5b26b8u &&
+                norm_ptr(ptr32(read32(ext_obj))) == 0x5b26b8u,
+                "40ca80-vtbl");
+        require(std::memcmp(saved_ext_obj + 4u, ext_obj + 4u, 0x1cu) == 0,
+                "40ca80-fields");
+        require(std::memcmp(saved_player_bufs[0], player_bufs[0], sizeof(player_bufs[0])) == 0,
+                "40ca80-player");
+        check_x87(x0, x1);
+        ++cases;
+    }
+
+    // 3. helper_b_dtor_0040b610 (4 cases: flags=0, flags=1 non-pool, pool[0], pool[7])
+    const struct {
+        I pool_idx;
+        U flags;
+    } hb_dtor_cases[4] = {
+        {0, 0u},
+        {-1, 1u},
+        {0, 1u},
+        {7, 1u},
+    };
+    for (U i = 0u; i < 4u; ++i) {
+        ++scenario;
+        const auto& c = hb_dtor_cases[i];
+        U saved_flags[10]{};
+        void* const target = (c.pool_idx >= 0)
+            ? static_cast<void*>(porsche::session_extension_records_005e6e38[c.pool_idx])
+            : static_cast<void*>(ext_obj);
+        auto init_hd = [&]() {
+            log_count = 0u;
+            std::memset(ext_obj, 0x22, 0x20u);
+            std::memset(porsche::session_extension_records_005e6e38, 0x44,
+                        sizeof(porsche::session_extension_records_005e6e38));
+            for (U j = 0u; j < 10u; ++j) {
+                porsche::session_extension_flags_005e7484[j] = 1u;
+            }
+        };
+        side = 0u;
+        init_hd();
+        U r0 = 0u;
+        const X87State x0 = call_fc1(orig_40b610, target, c.flags, r0);
+        std::memcpy(saved_flags, porsche::session_extension_flags_005e7484, sizeof(saved_flags));
+        const U vtbl0 = read32(target);
+
+        side = 1u;
+        init_hd();
+        U r1 = 0u;
+        const X87State x1 = call_fc1(
+            reinterpret_cast<void*>(&porsche::session_extension_helper_b_dtor_0040b610),
+            target, c.flags, r1);
+
+        require(r0 == addr32(target) && r1 == addr32(target), "40b610-ret");
+        require(vtbl0 == addr32(porsche::session_extension_vtable_005b2500) &&
+                read32(target) == addr32(porsche::session_extension_vtable_005b2500),
+                "40b610-vtbl");
+        require(std::memcmp(saved_flags, porsche::session_extension_flags_005e7484, sizeof(saved_flags)) == 0,
+                "40b610-pool-flags");
+        check_x87(x0, x1);
+        ++cases;
+    }
+
+    // 4. session_extension_b_tick_004058a0 split TU end-to-end (6 cases)
+    const struct {
+        U state;
+        bool has_prev;
+        bool alloc_null;
+    } tick_cases[6] = {
+        {0u, false, false},
+        {0u, true, false},
+        {0u, true, true},
+        {2u, true, false},
+        {1u, true, false},
+        {11u, false, false},
+    };
+    for (U i = 0u; i < 6u; ++i) {
+        ++scenario;
+        const auto& c = tick_cases[i];
+        U saved_flags[10]{};
+        auto init_tk = [&](bool is_orig) {
+            log_count = 0u;
+            std::memset(log_words, 0, sizeof(log_words));
+            std::memset(ext_obj, 0, sizeof(ext_obj));
+            std::memset(player_bufs, 0, sizeof(player_bufs));
+            std::memset(porsche::session_extension_records_005e6e38, 0,
+                        sizeof(porsche::session_extension_records_005e6e38));
+            std::memset(porsche::session_extension_flags_005e7484, 0,
+                        sizeof(porsche::session_extension_flags_005e7484));
+            std::memset(porsche::session_player_extension_slots_005e6774, 0,
+                        sizeof(porsche::session_player_extension_slots_005e6774));
+            std::memset(porsche::application_audio_source_storage_005e8bfc, 0,
+                        sizeof(porsche::application_audio_source_storage_005e8bfc));
+
+            mock_ext_alloc_null = c.alloc_null ? 1u : 0u;
+            put32(ext_obj + 0x04u, addr32(player_bufs[0]));
+            put32(ext_obj + 0x0cu, c.state);
+            if (c.has_prev) {
+                B* const prev = porsche::session_extension_records_005e6e38[3];
+                porsche::session_extension_flags_005e7484[3] = 1u;
+                put32(prev, is_orig
+                    ? addr32(orig_vtable_5b26b8)
+                    : addr32(porsche::session_extension_helper_b_vtable_005b26b8));
+                put32(ext_obj + 0x08u, addr32(prev));
+            }
+            if (c.state == 2u) {
+                seg_table_buf[0] = 5u;
+                put32(ext_obj + 0x70u, 1u);
+                put32(ext_obj + 0x78u, 1u);
+                put32(ext_obj + 0x90u, addr32(seg_table_buf));
+                put32(ext_obj + 0x94u, 1u);
+                put32(ext_obj + 0x98u, 0u);
+                put32(player_bufs[0] + 0x10a4u, 100u);
+                porsche::session_ext_active_count_005e8abc = 1;
+                porsche::startup_sequence_word_00606ac4 = 1000u;
+                porsche::session_random_state_005d1028 = 0u;
+                porsche::session_random_multiplier_005d102c = 0x075bcd15u;
+                porsche::session_ext_delta_ms_005e6654 = 16;
+            }
+        };
+
+        side = 0u;
+        init_tk(true);
+        U r0 = 0u;
+        const X87State x0 = call_fc0(orig_4058a0, ext_obj, r0);
+        std::memcpy(saved_ext_obj, ext_obj, sizeof(ext_obj));
+        std::memcpy(saved_player_bufs[0], player_bufs[0], sizeof(player_bufs[0]));
+        std::memcpy(saved_flags, porsche::session_extension_flags_005e7484, sizeof(saved_flags));
+        save_logs();
+
+        side = 1u;
+        init_tk(false);
+        U r1 = 0u;
+        const X87State x1 = call_fc0(
+            reinterpret_cast<void*>(&porsche::session_extension_b_tick_004058a0),
+            ext_obj, r1);
+
+        require(std::memcmp(saved_ext_obj, ext_obj, sizeof(ext_obj)) == 0, "4058a0-ext");
+        require(std::memcmp(saved_player_bufs[0], player_bufs[0], sizeof(player_bufs[0])) == 0,
+                "4058a0-player");
+        require(std::memcmp(saved_flags, porsche::session_extension_flags_005e7484, sizeof(saved_flags)) == 0,
+                "4058a0-pool");
+        if (c.state == 0u && !c.alloc_null) {
+            const B* const sub = static_cast<const B*>(ptr32(read32(ext_obj + 0x08u)));
+            require(norm_ptr(ptr32(read32(sub))) == 0x5b26b8u, "4058a0-sub-vtbl");
+        }
+        compare_logs("4058a0-logs");
+        check_x87(x0, x1);
+        ++cases;
+    }
+}
+
+} // namespace
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    assert_production_initial_state();
+    init_rwx_originals();
+
+    unsigned short saved_cw = 0u;
+    __asm { fnstcw saved_cw }
+
+    const unsigned short cws[2] = {0x037fu, 0x027fu};
+    for (unsigned short cw : cws) {
+        test_cw = cw;
+        run_stream_leaf_cases();
+        run_split_open_cases();
+        run_session_ext_cases();
+    }
+
+    __asm {
+        fnclex
+        fldcw saved_cw
+    }
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
