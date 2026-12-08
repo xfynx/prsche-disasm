@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sky effect C constructor closure (standalone, 2026-12-08)
+
+- [Run995](runs/995-sky-effect-c-closure/README.md) recovers and natively proves the full 1,778-byte sky effect C constructor at `0045bf80..0045c671` (`scene_flare_effect_c_ctor_0045bf80`, `__fastcall RET 0xC`, owned `.rdata` `005b243c`/`005b26a8`): 64 original/C++ comparisons across `/Od` and `/O2`, 7/7 material mutations, attempt 002 authoritative. All 21 direct callees match Run993 providers directly, exposing only `sky_effect_c_vtable_005b3eb8` (whose 4 slots `0045c790`, `0045ca90`, `0045c680`, `0045cb00` are audited in Run995 README).
+
 ### Accepted sim audio tail closure (standalone, 2026-12-08)
 
 - [Run997](runs/997-sim-audio-tail-closure/README.md) recovers and natively proves the 5 remaining `005907b0` callee targets from Run992 (`005903d0` `80B`, `005990c0` `49B`, `00598ff0` `193B`, `00598f20` `201B`, `00590420` `910B`) plus owned `.bss`/`.data` (`006aeff8`, `005e347c[6]`): 104 original/C++ comparisons across `/Od` and `/O2`, 15/15 material mutations, attempt001 authoritative. Closes all `005907b0` callees up to the single shared `00589fe0` (`1,229B`) backend boundary, making `Run981+985+991+992+997` net `-2` on the Run993 frontier (`004af5c0`, `004a8660`, `004b0a20` closed; only `00589fe0` exposed).
