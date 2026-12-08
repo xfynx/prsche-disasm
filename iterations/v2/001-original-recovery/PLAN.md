@@ -4,6 +4,10 @@
 
 ## Next dependencies
 
+### Accepted sky effect B constructor + sky-level closure (standalone, 2026-12-08)
+
+- [Run994](runs/994-sky-effect-b-closure/README.md) recovers and natively proves the full 1,594-byte sky effect B constructor at `0045b5a0..0045bbd9` (`scene_flare_effect_b_ctor_0045b5a0`, `__fastcall RET 0x14`) plus the `BasicSky` / `MultiSky` `.rdata` vtables (`005b3e8c`, `005b3ea0`) and `/alternatename` bridge (`sky_level_base_vtable_005b3e70` -> `scene_flare_vtable_005b3e70`): 64 original/C++ comparisons across `/Od` and `/O2`, 10/10 material mutations, attempt 002 authoritative. Empirical closure link check against `a993` confirms `Run994 + Runs 908/909/910/915` compile cleanly with 0 `LNK2005`, 0 new externals, and zero-exposure closure of `scene_flare_effect_b_ctor_0045b5a0`.
+
 ### Accepted sky effect C constructor closure (standalone, 2026-12-08)
 
 - [Run995](runs/995-sky-effect-c-closure/README.md) recovers and natively proves the full 1,778-byte sky effect C constructor at `0045bf80..0045c671` (`scene_flare_effect_c_ctor_0045bf80`, `__fastcall RET 0xC`, owned `.rdata` `005b243c`/`005b26a8`): 64 original/C++ comparisons across `/Od` and `/O2`, 7/7 material mutations, attempt 002 authoritative. All 21 direct callees match Run993 providers directly, exposing only `sky_effect_c_vtable_005b3eb8` (whose 4 slots `0045c790`, `0045ca90`, `0045c680`, `0045cb00` are audited in Run995 README).
