@@ -2,6 +2,10 @@
 
 [Run1000](runs/1000-sky-session-link-wiring/README.md) is the latest shared build: 583 compiled sources, **26 unresolved names / 28 references**, no executable. Startup, renderer and gameplay remain unverified. The coordinator owns registry, shared builds and publication.
 
+## Registry reconciliation (2026-12-18)
+
+The coordinator registered the five function providers added by [Run1000](runs/1000-sky-session-link-wiring/acceptance.json), not its data symbols. Matched the Run995/996 native-config body hashes against the read-only Porsche.exe (SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`) and checked same-SHA entries and inclusive body ranges: no prior owners or overlaps. Four automatic entries and [one supplemental destructor](runs/996-startup-scene-leaves-closure/original-index-supplement.json) added; corrected dependency records for `0045d800` and `00406520`. Reused [Run1000 validation](runs/1000-sky-session-link-wiring/validation.json); no build inputs changed. The 304 comparisons and 22 mutations cover both packets, not just these five functions. Next check: reconcile the Run998 stream group against the registry separately. Link blockers below are unchanged.
+
 ## Next dependencies
 
 ### Accepted sky and session link wiring (2026-12-18)
