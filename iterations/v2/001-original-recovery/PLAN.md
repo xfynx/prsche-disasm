@@ -1,8 +1,13 @@
 # Original C/C++ recovery handoff
 
-[Run999](runs/999-audio-wrapper-link-admission/README.md) is the latest shared build: 580 compiled sources, **26 unresolved names / 28 references**, no executable. Startup, renderer and gameplay remain unverified. The coordinator owns registry, shared builds and publication.
+[Run1000](runs/1000-sky-session-link-wiring/README.md) is the latest shared build: 583 compiled sources, **26 unresolved names / 28 references**, no executable. Startup, renderer and gameplay remain unverified. The coordinator owns registry, shared builds and publication.
 
 ## Next dependencies
+
+### Accepted sky and session link wiring (2026-12-18)
+
+- [Run1000](runs/1000-sky-session-link-wiring/README.md) adds the unchanged Run995 constructor and two Run996 Group 2 sources. It resolves `0045bf80` and `004058a0`, exposing `005b3eb8` and `0040ca20` respectively. The count is unchanged. Compilation and scoped audit passed; no executable was produced, and registry counts did not change.
+- Next dependencies: audio backend `00589fe0`; sky effect C vtable `005b3eb8` (slots `0045c790`, `0045ca90`, `0045c680`, `0045cb00`); session helper tick `0040ca20` and its callees `0049af70`, `0040b650`, `0040bfe0`, `0049fd30`.
 
 ### Accepted audio wrapper link admission (2026-12-17)
 
@@ -12,10 +17,7 @@
 ### Accepted frontier closure admission 6 (2026-12-08)
 
 - [Run998](runs/998-frontier-closure-admission-6/README.md): admits `Run994 + 908/909/910/915` (`0045b5a0`), `Run996` Group 1 (`0059f8f0`), and `Run981 + 985 + 991 + 992 + 997` (`004a8660`, `004af5c0`, `004b0a20`) on top of [Run993](runs/993-frontier-closure-admission-5/README.md). **579 compiled sources** (`566 -> 579`), **5 closed names** (`004a8660`, `004af5c0`, `004b0a20`, `0045b5a0`, `0059f8f0`), **1 new shared backend name** (`?audio_backend_voice_setup_00589fe0@porsche@@YAHIIIHHIIPBIPAIPBXI@Z`), frontier 31/32 -> **27 unresolved names / 28 references** (`26` kept + `1` new), zero compile/`LNK2005` errors, no EXE.
-- Remaining non-audio groups from Run998:
-  1. Close `Run995` (`0045bf80`) by recovering `005b3eb8`'s 4 vtable slots (`0045c790`, `0045ca90`, `0045c680`+`0045c6a0`+`00460eb0`/`0045df20`, `0045cb00`).
-  2. Close `Run996` Group 2 (`004058a0`) by recovering `0040ca20` (`89B`) and its 4 callees (`0049af70`, `0040b650`, `0040bfe0`, `0049fd30`).
-  3. Close remaining small/medium frontier clusters (`Run976` `004690f0`/`00414db0`/`00471b70`, `Run977` `005607d0`/`00560a90`, `Run982` `00455570`, `Run986` `0055a930`).
+- Remaining small/medium frontier clusters: Run976 (`004690f0`, `00414db0`, `00471b70`), Run977 (`005607d0`, `00560a90`), Run982 (`00455570`), and Run986 (`0055a930`).
 
 ### Accepted startup & scene leaf closures (standalone, 2026-12-08)
 
