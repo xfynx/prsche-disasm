@@ -1,10 +1,16 @@
 # Original C/C++ recovery handoff
 
-[Run1000](runs/1000-sky-session-link-wiring/README.md) is the latest shared build: 583 compiled sources, **26 unresolved names / 28 references**, no executable. Startup, renderer and gameplay remain unverified. The coordinator owns registry, shared builds and publication.
+[Run1004](runs/1004-effect-c-vtable/README.md) is the latest shared build: **587 compiled sources, 25 unresolved names / 27 references**, no executable. Startup, rendering and gameplay remain unverified.
+
+## Effect C accepted; session helper next
+
+The coordinator admitted Runs1001–1004: all four sky effect C slots, the base destructor body and the table itself. The [audit](runs/1004-effect-c-vtable/validation.json) verifies 616 comparisons, 31 mutations and nine COFF owners. Only 005b3eb8 closed. Historical Run1000 findings below are superseded for that table.
+
+Run1005 owns session tick 0040ca20, Run1006 the outer calls 0049af70 and 0049fd30. The coordinator checked the five bodies against registry entries and full ranges. Next: verify the two middle callees 0040b650 (2,441 bytes) and 0040bfe0 (2,622 bytes) and their typed dependencies before shared admission. Audio 00589fe0 remains open.
 
 ## Registry reconciliation (2026-12-18)
 
-The coordinator registered 15 [Run998](runs/998-frontier-closure-admission-6/README.md) sky functions (4,058 bytes): 11 automatic entries and four supplemental parameter/render slots from [Run909](runs/909-sky-level-update-slots/original-index-supplement.json) and [Run910](runs/910-sky-level-render-slots/original-index-supplement.json). Matched original PE and body hashes, checked same-SHA entries and inclusive ranges, and matched production sources to Run1000 compiled roots and manifest plus delta. Reused native receipts 908/007, 909/002, 910/001, 915/003 and 994/002 with matching packet inputs. Excluded six data blocks and retained both existing trig owners. Moved 0045b5a0 to recovered dependencies of 0045d800. No build inputs changed; no live rendering claim. Next: check the four effect C slots behind unresolved 005b3eb8 for existing owners.
+The coordinator registered 15 [Run998](runs/998-frontier-closure-admission-6/README.md) sky functions (4,058 bytes): 11 automatic entries and four supplemental parameter/render slots from [Run909](runs/909-sky-level-update-slots/original-index-supplement.json) and [Run910](runs/910-sky-level-render-slots/original-index-supplement.json). Matched original PE and body hashes, checked same-SHA entries and inclusive ranges, and matched production sources to Run1000 compiled roots and manifest plus delta. Reused native receipts 908/007, 909/002, 910/001, 915/003 and 994/002 with matching packet inputs. Excluded six data blocks and retained both existing trig owners. Moved 0045b5a0 to recovered dependencies of 0045d800. No build inputs changed; no live rendering claim.
 
 The coordinator registered 27 indexed simulation and audio functions (6,170 bytes) from [Run998](runs/998-frontier-closure-admission-6/README.md). Runs 981/002, 985/003, 991/006, 992/003 and 997/001 have passing native receipts matching the configs, sources, listed headers and fixtures. Matched the original PE SHA and body hashes, checked entries and inclusive ranges against same-SHA owners, and verified the five compiled source hashes against the Run1000 manifest plus delta. Excluded data at 005d174c, 005d1d34 and 005e347c. No build inputs changed. Controlled calls do not prove playback; 00598f20 still requires 00589fe0.
 

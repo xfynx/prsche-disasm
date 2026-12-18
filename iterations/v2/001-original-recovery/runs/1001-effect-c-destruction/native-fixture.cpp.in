@@ -1,0 +1,96 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdio>
+#include <cstring>
+#include "effect_c_destroy_1001.hpp"
+#include "sky_level_destructors_908.hpp"
+#include "flare_final_effect_closure_990.hpp"
+#include "sky_effect_c_ctor_995.hpp"
+using U = std::uint32_t;
+using B = unsigned char;
+static B arena[4096], saved[4096];
+static B* const self = arena + 32;
+static U scenario, cases, count, trace[512], expected[512];
+static U addr(const void* p) { return reinterpret_cast<U>(p); }
+static U word(const void* p) { U v; std::memcpy(&v,p,4); return v; }
+static void put(void* p,U v) { std::memcpy(p,&v,4); }
+static void require(bool ok,const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u\n",why,cases); std::fflush(stdout); ExitProcess(10); }
+}
+static void event(U tag,void* p,U flag=0) {
+    require(count+5<=512,"trace bounds");
+    trace[count++]=tag; trace[count++]=addr(p); trace[count++]=flag;
+    trace[count++]=word(self); trace[count++]=word(self+0x68);
+}
+namespace porsche {
+// Only address identity is consumed. Neither of these fixture tables is linked.
+const void* const sky_effect_c_vtable_005b3eb8[4]={};
+const void* scene_flare_vtable_005b3e70[4]={};
+U __cdecl application_release_0059f050(void* p) { event(0x59f050,p); return 42; }
+void __fastcall scene_sky_row_destroy_00468960(void* p,void*) { event(0x468960,p); }
+void __fastcall sky_subobject_release_00460eb0(void* p,void*) { event(0x460eb0,p); }
+void __fastcall sky_owned_block_destroy_0045df20(void* p,void*) { event(0x45df20,p); }
+}
+using namespace porsche;
+static void* __fastcall direct(void* p,void*,U flag) { event(0,p,flag); return p; }
+static void* __fastcall inner(void* p,void*,U flag) { event(1,p,flag); return p; }
+static const U methods[]={addr(direct),addr(inner)};
+static void setup() {
+    count=0;
+    for(U i=0;i<sizeof arena;++i) arena[i]=B(i*101+scenario*37+9);
+    put(self+0x68,scenario==7?0:20);
+    for(U i=0;i<15;++i) {
+        B* holder=arena+512+i*16;
+        B* object=holder+8;
+        put(object,addr(methods));
+        put(holder,(i+scenario)%4?addr(object):0);
+        put(self+0x2c+i*4,(i+scenario)%3?addr(holder):0);
+    }
+    for(U i=0;i<3;++i) put(self+0x88+i*4,(i+scenario)%2?addr(arena+1024+i*16):0);
+    put(self+0xf8,scenario&1?0:addr(arena+1200));
+    put(self+0x74,scenario&2?0:addr(arena+1300));
+    put(self+0x6c,scenario&4?0:addr(arena+1400));
+    put(self+0x70,scenario&1?addr(arena+1500):0);
+    for(U i=0;i<4;++i) {
+        B* object=arena+1600+i*16;
+        put(object,addr(methods));
+        put(self+0x78+i*4,(i+scenario)%3?addr(object):0);
+    }
+}
+static void bind(B* p,U va,U offset,U original,U target) {
+    require(p[offset]==0xe8 && va+offset+5+word(p+offset+1)==original,"call identity");
+    put(p+offset+1,target-addr(p+offset+5));
+}
+int main() {
+    static const B destroy[]={@BODY_0045C6A0@}, deleting[]={@BODY_0045C680@};
+    B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+    require(page!=nullptr,"allocation");
+    B* p=page+32;
+    std::memcpy(page,deleting,sizeof deleting);
+    std::memcpy(p,destroy,sizeof destroy);
+    require(word(p+13)==0x5b3eb8 && word(p+220)==0x5b3e70,"vptr operands");
+    put(p+13,addr(sky_effect_c_vtable_005b3eb8));
+    put(p+220,addr(scene_flare_vtable_005b3e70));
+    bind(page,0x45c680,3,0x45c6a0,addr(p));
+    bind(page,0x45c680,16,0x59f050,addr(application_release_0059f050));
+    const U frees[]={0x28,0x5c,0x71,0x88,0x9f,0xb6};
+    for(U off:frees) bind(p,0x45c6a0,off,0x59f050,addr(application_release_0059f050));
+    bind(p,0x45c6a0,0x56,0x468960,addr(scene_sky_row_destroy_00468960));
+    bind(p,0x45c6a0,0x82,0x460eb0,addr(sky_subobject_release_00460eb0));
+    bind(p,0x45c6a0,0x99,0x460eb0,addr(sky_subobject_release_00460eb0));
+    bind(p,0x45c6a0,0xb0,0x45df20,addr(sky_owned_block_destroy_0045df20));
+    FlushInstructionCache(GetCurrentProcess(),page,4096);
+    for(scenario=0;scenario<8;++scenario) for(U flags=0;flags<4;++flags) {
+        ++cases; setup();
+        auto original=reinterpret_cast<decltype(&sky_effect_c_delete_0045c680)>(page);
+        require(original(self,nullptr,flags)==self,"original EAX");
+        std::memcpy(saved,arena,sizeof arena);
+        std::memcpy(expected,trace,sizeof trace);
+        U length=count;
+        setup();
+        require(sky_effect_c_delete_0045c680(self,nullptr,flags)==self,"candidate EAX");
+        require(!std::memcmp(saved,arena,sizeof arena),"arena");
+        require(length==count && !std::memcmp(trace,expected,count*4),"ordered events");
+    }
+    std::printf("PASS cases=%u\n",cases);
+}

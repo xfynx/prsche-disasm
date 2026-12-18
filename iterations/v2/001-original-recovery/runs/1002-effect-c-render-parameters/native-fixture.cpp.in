@@ -1,0 +1,180 @@
+// Run1002 uses the shared native runner and the Run909/910 raw-body ABI oracle.
+// Controlled endpoints are proof-only; no live renderer or map semantics claim.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_effect_c_slots_1002.hpp"
+using U = std::uint32_t;
+using B = unsigned char;
+namespace {
+struct State {
+    B self[0xfc], manager[0x108], context[0xd00], map[0x20];
+    B slots[15][8], descriptors[15][4][0x20], rows[15][4][0x20];
+};
+State state;
+struct Event { U kind, self, first, second, third, fourth, fifth; };
+struct Log { U count; Event events[64]; };
+Log current_log;
+U scenario, cases, slot_index;
+bool parameters;
+void require(bool ok, const char* text) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", text, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+U address(const void* ptr) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(ptr)); }
+template <typename F> U code_address(F ptr) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(ptr)); }
+U load32(const void* p) { U v; std::memcpy(&v,p,4); return v; }
+void store32(void* p, U v) { std::memcpy(p,&v,4); }
+void record(U kind, void* self, U first=0, U second=0, U third=0, U fourth=0, U fifth=0) {
+    require(current_log.count < 64, "event capacity");
+    current_log.events[current_log.count++] = {kind,address(self),first,second,third,fourth,fifth};
+}
+void setup() {
+    for (U i=0; i<sizeof(state); ++i) { reinterpret_cast<B*>(&state)[i] = static_cast<B>(i*13u+scenario*7u); }
+    current_log=Log{};
+    slot_index=0;
+    store32(state.self+0x28,address(state.manager));
+    store32(state.manager+0x104,address(state.context));
+    store32(state.self+0x6c,address(state.map));
+    const U values[]={0u,0x80000000u,0x3f123456u,0xc1234567u,0x00000001u,0x807fffffu,
+        0x7f7fffffu,0xff7fffffu,0x7f800000u,0xff800000u,0x7fc12345u,0xffc54321u,
+        0x7f812345u,0xff812345u,0x00800000u,0x3eaaaaabu};
+    const U fields[]={0x3cu,0x48u,0x44u,0x40u,0xce4u};
+    for (U i=0; i<5; ++i) { store32(state.context+fields[i],values[(scenario+i)%16]); }
+    for (U i=0; i<15; ++i) {
+        // empty, all present, alternating, one-hot through every slot, then mutations.
+        bool present = scenario==1 || scenario>=18 || (scenario==2 && (i%2)==0) || (scenario>=3 && scenario<18 && i==scenario-3);
+        store32(state.self+0x2c+i*4,present?address(state.slots[i]):0);
+        store32(state.slots[i],address(state.descriptors[i][0]));
+        store32(state.slots[i]+4,address(state.rows[i][0]));
+        for (U j=0; j<4; ++j) {
+            store32(state.descriptors[i][j]+4,0x11000000u+i*0x100u+j);
+            store32(state.descriptors[i][j]+0x14,0xa5000000u+i*17u+j*0x100u);
+            store32(state.descriptors[i][j]+0x18,0x22000000u+i*0x100u+j);
+        }
+    }
+}
+void mutate(U phase) {
+    if (scenario<18) { return; }
+    require(slot_index<15,"callback slot index");
+    store32(state.slots[slot_index],address(state.descriptors[slot_index][phase]));
+    store32(state.slots[slot_index]+4,address(state.rows[slot_index][phase]));
+    // Original retains ESI=current slot but reloads future array entries.
+    if (scenario==19 && phase==1) {
+        store32(state.self+0x2c+slot_index*4,0);
+        if (slot_index+1<15) { store32(state.self+0x2c+(slot_index+1)*4,0); }
+    }
+}
+using Render=void(__fastcall*)(void*,void*,U,U);
+using Parameters=void(__fastcall*)(void*,void*);
+struct Result { U esp0,esp1,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1; unsigned short status,control; };
+Result invoke(void* function) {
+    Result r{};
+    __asm {
+        fnclex
+        mov eax,esp
+        mov r.esp0,eax
+        mov eax,ebx
+        mov r.ebx0,eax
+        mov eax,esi
+        mov r.esi0,eax
+        mov eax,edi
+        mov r.edi0,eax
+        mov eax,ebp
+        mov r.ebp0,eax
+    }
+    if (parameters) { reinterpret_cast<Parameters>(function)(state.self,reinterpret_cast<void*>(0x13572468u)); }
+    else { reinterpret_cast<Render>(function)(state.self,reinterpret_cast<void*>(0x24681357u),0x11223344u,0xfedcba98u); }
+    __asm {
+        fnstsw r.status
+        fnstcw r.control
+        mov eax,esp
+        mov r.esp1,eax
+        mov eax,ebx
+        mov r.ebx1,eax
+        mov eax,esi
+        mov r.esi1,eax
+        mov eax,edi
+        mov r.edi1,eax
+        mov eax,ebp
+        mov r.ebp1,eax
+    }
+    require(r.esp0==r.esp1 && r.ebx0==r.ebx1 && r.esi0==r.esi1 && r.edi0==r.edi1 && r.ebp0==r.ebp1,"ABI / stack cleanup");
+    return r;
+}
+void run_case(void* original,void* candidate) {
+    ++cases;
+    setup();
+    const Result original_result=invoke(original);
+    const Log original_log=current_log;
+    const State original_state=state;
+    setup();
+    const Result candidate_result=invoke(candidate);
+    require((original_result.status&0x383fu)==(candidate_result.status&0x383fu),"x87 flags / TOP");
+    require(original_result.control==candidate_result.control,"x87 control word");
+    require(std::memcmp(&original_log,&current_log,sizeof(Log))==0,"ordered endpoint arguments");
+    require(std::memcmp(&original_state,&state,sizeof(State))==0,"full memory state");
+}
+void relocate(B* body,U va,U offset,U target,U replacement) {
+    require(body[offset]==0xe8 && va+offset+5+load32(body+offset+1)==target,"original direct call");
+    store32(body+offset+1,replacement-address(body+offset+5));
+}
+} // namespace
+namespace porsche {
+void __fastcall sky_row_set_aux_00468740(void* self,void*,std::int32_t row,void* data) {
+    // Identify current ESI slot independently from callback-row selection.
+    bool found=false;
+    for (U i=0;i<15;++i) {
+        if (self==state.rows[i][0]) { slot_index=i; found=true; break; }
+    }
+    require(found,"initial row identity");
+    record(1,self,static_cast<U>(row),address(data));
+    mutate(1);
+}
+void __fastcall sky_row_indices_00468830(void* self,void*,std::int32_t row,void* indices,U count) {
+    record(2,self,static_cast<U>(row),address(indices),count); mutate(2);
+}
+void __fastcall sky_row_tail_004687c0(void* self,void*,void* indices,U count) {
+    record(3,self,address(indices),count); mutate(3);
+}
+void __fastcall sky_row_draw_00468410(void* self,void*,U count) { record(4,self,count); }
+void __fastcall sky_map_parameters_00460f40(void* self,void*,U first,U second,U third,U fourth,U fifth) {
+    record(5,self,first,second,third,fourth,fifth);
+    store32(state.map+4,first^second^third^fourth^fifth);
+}
+} // namespace porsche
+int main() {
+    const B render_raw[]={@BODY_0045CA90@};
+    const B parameters_raw[]={@BODY_0045CB00@};
+    require(sizeof(render_raw)==97 && sizeof(parameters_raw)==53,"full original body sizes");
+    B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));
+    require(page!=nullptr,"oracle allocation");
+    std::memset(page,0xcc,4096);
+    B* render=page; B* parameter_code=page+0x100;
+    std::memcpy(render,render_raw,sizeof(render_raw));
+    std::memcpy(parameter_code,parameters_raw,sizeof(parameters_raw));
+    relocate(render,0x45ca90u,0x1cu,0x468740u,code_address(porsche::sky_row_set_aux_00468740));
+    relocate(render,0x45ca90u,0x30u,0x468830u,code_address(porsche::sky_row_indices_00468830));
+    relocate(render,0x45ca90u,0x42u,0x4687c0u,code_address(porsche::sky_row_tail_004687c0));
+    relocate(render,0x45ca90u,0x50u,0x468410u,code_address(porsche::sky_row_draw_00468410));
+    relocate(parameter_code,0x45cb00u,0x2fu,0x460f40u,code_address(porsche::sky_map_parameters_00460f40));
+    require(FlushInstructionCache(GetCurrentProcess(),page,4096)!=0,"oracle cache flush");
+    unsigned short old_cw;
+    __asm { fnstcw old_cw }
+    const unsigned short controls[]={0x037f,0x007f,0x027f,0x0b7f};
+    for (unsigned short cw:controls) {
+        __asm { fldcw cw }
+        for (scenario=0;scenario<20;++scenario) {
+            parameters=false;
+            run_case(render,reinterpret_cast<void*>(porsche::sky_effect_c_render_0045ca90));
+            parameters=true;
+            run_case(parameter_code,reinterpret_cast<void*>(porsche::sky_effect_c_parameters_0045cb00));
+        }
+    }
+    __asm { fnclex }
+    __asm { fldcw old_cw }
+    VirtualFree(page,0,MEM_RELEASE);
+    std::printf("PASS cases=%u\n",cases);
+    return 0;
+}

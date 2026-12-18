@@ -1,0 +1,235 @@
+// Reuses Run995 raw-body/controlled-endpoint differential design and shared runner.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_effect_c_update_1003.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[65536],saved[65536];
+static B* const self=arena+0x1000;
+static U scenario,cases,log_count,alloc_count,rand_count,delete_count,spawn_count;
+static U log_words[8192],saved_log[8192],saved_count;
+static U edge_mask,outer_fail_seen,inner_fail_seen,removal_seen,reload_seen;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void pf(void* p,float v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<8192,"event capacity");log_words[log_count++]=v;}
+static void event(U tag,U a=0,U b=0){word(tag);word(a);word(b);word(read32(self+0x68));word(read32(self+0xa0));for(U i=0;i<3;++i)word(read32(self+0xbc+i*4));}
+static void call(B* p,U off,U expected,U target){require(p[off]==0xe8&&0x45c790+off+5+read32(p+off+1)==expected,"raw call identity");put(p+off+1,target-(addr(p)+off+5));}
+static void dataw(B* p,U off,U expected,U target){require(read32(p+off)==expected,"raw data identity");put(p+off,target);}
+static void __fastcall virtual_update(void* object,void*,U first,U blend,U delta){
+ event(0x100,addr(object),first);word(blend);word(delta);
+ B* child=static_cast<B*>(object);
+ // Observable consumer state and a callback-induced wrapper replacement.
+ put(child+0x10,first^blend^delta);
+ if(scenario==20&&child==arena+0x3000){
+  put(self+0x2c,addr(arena+0x21e0));
+  arena[0x3780+0x4c]=1;
+  ++reload_seen;
+ }
+}
+static void __fastcall virtual_delete(void* object,void*,U flag){
+ event(0x104,addr(object),flag);++delete_count;
+ put(static_cast<B*>(object)+0x14,0xdead0000u|flag);
+}
+static const void* const child_table[]={reinterpret_cast<void*>(&virtual_update),reinterpret_cast<void*>(&virtual_delete)};
+float _DAT_005b24a8=1.0f;
+namespace porsche {
+const float sky_effect_c_fifteen_005b243c=15.0f;
+const float sky_block_minimum_005b2580=2.0f;
+const float sky_select_three_005b2600=3.0f;
+void __fastcall sky_owned_block_update_0045df50(void* object,void*,U blend,U delta){
+ event(0x45df50,addr(object),blend);word(delta);
+ put(static_cast<B*>(object)+0x10,blend^delta);
+}
+float __cdecl rand_unit_005561d0(){
+ const U index=rand_count++;
+ event(0x5561d0,index);
+ // Controlled high/low thresholds and exact zero/one endpoint returns.
+ if(scenario==21)return 0.875f;
+ if(scenario==22)return 0.0f;
+ if(scenario==23)return 1.0f;
+ return index%2==0?0.125f:0.625f;
+}
+void* __cdecl startup_network_allocate_0059ef90(U bytes){
+ event(0x59ef90,bytes,alloc_count);++alloc_count;
+ if(scenario==18&&bytes==8){++outer_fail_seen;return nullptr;}
+ if(scenario==19&&bytes==0x88){++inner_fail_seen;return nullptr;}
+ require(0x5000+alloc_count*0x100+bytes<sizeof arena,"bounded allocation");
+ return arena+0x5000+alloc_count*0x100;
+}
+U __cdecl application_release_0059f050(void* object){
+ event(0x59f050,addr(object));++removal_seen;
+ put(static_cast<B*>(object)+4,0xf00df00d);
+ return 0x7d000000u|scenario;
+}
+std::int64_t __cdecl audio_stream_ftol_005a0f98(){
+ std::uint16_t saved_fcw,chop;
+ std::int64_t result;
+ B input[12]={};
+ __asm{fld st(0)
+ fstp tbyte ptr input
+ fstcw saved_fcw
+ fwait}
+ chop=static_cast<std::uint16_t>(saved_fcw|0x0c00u);
+ __asm{fldcw chop
+ fistp qword ptr result
+ fldcw saved_fcw}
+ event(0x5a0f98,static_cast<U>(result),static_cast<U>(result>>32));
+ word(read32(input));word(read32(input+4));word(read32(input+8));
+ return result;
+}
+static void* __fastcall vertex_impl(void* object,void*,U a,U b,U c,U d,U e,U f,U g,U h,U i,U j,U k,U l){
+ event(0x45f470,addr(object));
+ const U words[]={a,b,c,d,e,f,g,h,i,j,k,l};for(U n=0;n<12;++n)word(words[n]);
+ require(a==2&&b==15,"vertex fixed arguments");
+ ++spawn_count;
+ const U angle_bucket=scenario%4;
+ edge_mask|=1u<<angle_bucket;
+ for(U n=0;n<12;++n)put(static_cast<B*>(object)+4+n*4,words[n]);
+ put(object,addr(child_table));
+ return object;
+}
+// Canonical provider is declared void but its original naked body returns ECX
+// in EAX; preserve that used return with this fixture-only tail jump.
+__declspec(naked) void __fastcall sky_vertex_slot_0045f470(void*,void*,U,U,U,U,U,U,U,U,U,U,U,U){__asm jmp vertex_impl}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1;B live0[10],live1[10];};
+using Fn=void(__fastcall*)(void*,void*,U,U,U,U);
+static R invoke(Fn f){
+ R r{};
+ const U blend_values[]={0,0x3f800000u,0x3f000000u,0x3eaaaaabu};
+ const U blend=blend_values[(scenario/4)%4];
+ const U delta=scenario==24?0:scenario==25?0xffffffffu:scenario==26?0x7fffffffu:1;
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ f(self,reinterpret_cast<void*>(0x13572468u),0x11223344,0xaabbccdd,blend,delta);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+ return r;
+}
+static void init_case(){
+ log_count=0;alloc_count=0;rand_count=0;delete_count=0;spawn_count=0;
+ std::memset(log_words,0,sizeof log_words);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*59u+scenario*17u+3u);
+ for(U n=0;n<16;++n){
+  B* wrapper=arena+0x2000+n*0x20;
+  B* child=arena+0x3000+n*0x80;
+  put(wrapper,addr(child));put(child,addr(child_table));
+  child[0x4c]=static_cast<B>((scenario==0||scenario==1||scenario==16)?0:(n+scenario)%3==0?0x80:0);
+ }
+ U count=0;
+ for(U n=0;n<15;++n){
+  const bool occupied=scenario==16||(n%3==0)||(scenario==27&&n==14);
+  put(self+0x2c+n*4,occupied?addr(arena+0x2000+n*0x20):0);
+  if(occupied)++count;
+ }
+ put(self+0x68,count);
+ put(self+0x70,addr(arena+0x4000));
+ put(self+0xa0,scenario==0?0xffffffffu:scenario==1?0:scenario==17?3:1);
+ for(U n=0;n<3;++n){
+  put(self+0x88+n*4,0x45670000+0x100*n+scenario);
+  // Distinct interpolation inputs; low-density scenario tests RNG rejection.
+  pf(self+0xa4+n*4,scenario==21?100.0f:5000.0f+float(n)*500.0f);
+  pf(self+0xb0+n*4,scenario==21?200.0f:6000.0f+float(n)*700.0f);
+  pf(self+0xc8+n*4,1.25f+float(n)*0.5f);
+  pf(self+0xd4+n*4,2.75f+float(n)*0.5f);
+ }
+ pf(self+0xe0,1.25f);pf(self+0xe4,2.5f);
+ static const float angle[]={-90.0f,90.0f,180.0f,270.0f};
+ pf(self+0xe8,angle[scenario%4]);pf(self+0xec,angle[scenario%4]);
+ pf(self+0xf0,4.125f);pf(self+0xf4,5.25f);
+}
+static void run(B* original){
+ ++cases;init_case();
+ R a=invoke(reinterpret_cast<Fn>(original));
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_log,log_words,sizeof log_words);saved_count=log_count;
+ const U allocations=alloc_count,randoms=rand_count,deleted=delete_count,spawned=spawn_count;
+ init_case();R b=invoke(porsche::sky_effect_c_update_0045c790);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(saved_count==log_count&&!std::memcmp(saved_log,log_words,sizeof log_words),"ordered calls and intermediate x87 inputs");
+ require(allocations==alloc_count&&randoms==rand_count&&deleted==delete_count&&spawned==spawn_count,"endpoint counts");
+ require(a.cw==b.cw,"x87 control word");
+ require((a.sw&0x383f)==(b.sw&0x383f),"x87 flags and stack top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live 80-bit registers");
+ if(scenario==16)require(alloc_count==0&&rand_count==0,"15 slot cap");
+ if(scenario==18)require(alloc_count==1&&read32(self+0x68)==1,"outer null increments count");
+ if(scenario==19)require(alloc_count==2&&spawn_count==0,"inner null wrapper retained");
+ if(scenario==20)require(read32(self+0x2c)!=addr(arena+0x21e0),"post callback wrapper reload");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_0045C790@};
+ // Verify the raw original scalar bytes BEFORE pointer transport/normalization.
+ static const B raw_24a8[]={@DATA_005B24A8@},raw_243c[]={@DATA_005B243C@};
+ static const B raw_2580[]={@DATA_005B2580@},raw_2600[]={@DATA_005B2600@};
+ static const B raw_38f4[]={@DATA_005B38F4@},raw_2790[]={@DATA_005B2790@},raw_3ec8[]={@DATA_005B3EC8@};
+ require(read32(raw_24a8)==0x3f800000&&read32(&_DAT_005b24a8)==read32(raw_24a8),"raw one");
+ require(read32(raw_243c)==0x41700000&&read32(&porsche::sky_effect_c_fifteen_005b243c)==read32(raw_243c),"raw fifteen");
+ require(read32(raw_2580)==0x40000000&&read32(&porsche::sky_block_minimum_005b2580)==read32(raw_2580),"raw two");
+ require(read32(raw_2600)==0x40400000&&read32(&porsche::sky_select_three_005b2600)==read32(raw_2600),"raw three");
+ require(read32(raw_38f4)==0x3951b717&&read32(&porsche::sky_effect_c_rate_005b38f4)==read32(raw_38f4),"raw density scale");
+ require(read32(raw_2790)==0x42340000&&read32(&porsche::sky_effect_c_angle_bias_005b2790)==read32(raw_2790),"raw angle bias");
+ require(read32(raw_3ec8)==0x3c360b61&&read32(&porsche::sky_effect_c_angle_scale_005b3ec8)==read32(raw_3ec8),"raw angle scale");
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+ require(page!=nullptr,"VirtualAlloc");std::memcpy(page,original,sizeof original);
+  call(page,0x16,0x45df50,addr(porsche::sky_owned_block_update_0045df50));
+ call(page,0x58,0x59f050,addr(porsche::application_release_0059f050));
+ dataw(page,0x93,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0xb7,0x5b38f4,addr(&porsche::sky_effect_c_rate_005b38f4));
+ call(page,0xc7,0x5561d0,addr(porsche::rand_unit_005561d0));
+ dataw(page,0x11d,0x5b2790,addr(&porsche::sky_effect_c_angle_bias_005b2790));
+ dataw(page,0x123,0x5b3ec8,addr(&porsche::sky_effect_c_angle_scale_005b3ec8));
+ call(page,0x12c,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ call(page,0x13a,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ dataw(page,0x141,0x5b243c,addr(&porsche::sky_effect_c_fifteen_005b243c));
+ call(page,0x14c,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ dataw(page,0x153,0x5b243c,addr(&porsche::sky_effect_c_fifteen_005b243c));
+ call(page,0x15c,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ dataw(page,0x163,0x5b24a8,addr(&_DAT_005b24a8));
+ call(page,0x172,0x5561d0,addr(porsche::rand_unit_005561d0));
+ call(page,0x180,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ dataw(page,0x18b,0x5b2580,addr(&porsche::sky_block_minimum_005b2580));
+ call(page,0x19c,0x5561d0,addr(porsche::rand_unit_005561d0));
+ dataw(page,0x1ae,0x5b2600,addr(&porsche::sky_select_three_005b2600));
+ call(page,0x1b9,0x5561d0,addr(porsche::rand_unit_005561d0));
+ call(page,0x1c7,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ call(page,0x1d4,0x5561d0,addr(porsche::rand_unit_005561d0));
+ call(page,0x1e2,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ call(page,0x1eb,0x59ef90,addr(porsche::startup_network_allocate_0059ef90));
+ call(page,0x23e,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ call(page,0x24a,0x5a0f98,addr(porsche::audio_stream_ftol_005a0f98));
+ call(page,0x25f,0x59ef90,addr(porsche::startup_network_allocate_0059ef90));
+ call(page,0x29b,0x45f470,addr(porsche::sky_vertex_slot_0045f470));
+
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<28;++scenario)run(page);}
+ require(edge_mask==15&&outer_fail_seen&&inner_fail_seen&&removal_seen&&reload_seen,"material path coverage");
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(page,0,MEM_RELEASE);
+ std::printf("PASS cases=%u edges=%u outer-null=%u inner-null=%u removals=%u reloads=%u\n",cases,edge_mask,outer_fail_seen,inner_fail_seen,removal_seen,reload_seen);
+ return 0;
+}
