@@ -8,6 +8,6 @@ extern float track_ring_offset_00628bb8;
 extern const float session_tick_scalar_005b2460;
 extern const float rectangle_zero_005b23f8;
 int __fastcall sector_record_adjust_00481190(void*,int unused_edx,const float*,int);
-int __fastcall sector_ring_search_00481400(void*,int unused_edx,const float*,int);
+short __fastcall sector_range_test_00481400(void*,int,int,int);
 float __cdecl track_record_distance_00481690(const float*,const float*);
 }

@@ -5,7 +5,7 @@
 #error Original instruction ABI requires MSVC x86
 #endif
 namespace porsche {
-__declspec(naked) int __fastcall sector_ring_search_00481400(void*,int unused_edx,const float*,int) {
+__declspec(naked) short __fastcall sector_range_test_00481400(void*,int,int,int) {
     __asm {
         sub esp, 0x10
         push ebx
