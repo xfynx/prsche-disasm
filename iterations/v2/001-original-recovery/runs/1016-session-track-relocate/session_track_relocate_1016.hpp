@@ -4,7 +4,7 @@
 namespace porsche {
 extern void* track_road_data_00628bc0;
 short __fastcall sector_range_test_00481400(void*,int unused_edx,int,int);
-unsigned int __fastcall sector_track_relocate_00474440(void*,void*,const float*);
+void __fastcall sector_track_relocate_00474440(void*,void*,const float*);
 int __fastcall track_record_find_00481c80(void*,int unused_edx,int);
 int __fastcall track_record_count_00481c60(void*);
 int __fastcall track_record_query_004816c0(void*,int unused_edx,int,const float*,int);

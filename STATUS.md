@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-20. The latest shared build is [Run1017](iterations/v2/001-original-recovery/runs/1017-session-player-link/README.md): 596 compiled sources, **28 unresolved names / 30 references**, no executable. The session helper `0040ca20` and player refresh `00499520` closed with no new names; the audit passes with 5,430 native cases, 85 mutations and 1,452 source pins.
+Updated 2026-12-20. The latest shared build is [Run1018](iterations/v2/001-original-recovery/runs/1018-session-track-link/README.md): 597 compiled sources, **28 unresolved names / 30 references**, no executable. The session helper `0040ca20`, player refresh `00499520` and track relocate `00474440` closed; the last admission exposed `00481400` and the frontier stayed level. The audit passes with 6,230 native cases, 94 mutations and 1,455 source pins.
 
 ## Original binary analysis
 
@@ -9,8 +9,8 @@ Updated 2026-12-20. The latest shared build is [Run1017](iterations/v2/001-origi
 
 ## Recovered game
 
-The [Run1017 audit](iterations/v2/001-original-recovery/runs/1017-session-player-link/validation.json) verifies ten native batches (5,430 cases, 85 mutations) and 1,452 source pins against 596 compiled sources. This is not a successful link. Startup, renderer and gameplay remain unverified.
+The [Run1018 audit](iterations/v2/001-original-recovery/runs/1018-session-track-link/validation.json) verifies eleven native batches (6,230 cases, 94 mutations) and 1,455 source pins against 597 compiled sources. This is not a successful link. Startup, renderer and gameplay remain unverified.
 
-Current blockers include the audio backend 00589fe0 and the exposed session names 00474440, 005a2a10, 005a1060 and 0049f160.
+Current blockers include the audio backend 00589fe0 and the exposed session names 00481400, 005a2a10, 005a1060 and 0049f160.
 
 The [active plan](iterations/v2/001-original-recovery/PLAN.md) records the remaining blockers and earlier checkpoints, including Run914. The [validation backlog](docs/recovery-validation-backlog.md) covers cross-subsystem and gameplay checks. The [previous status log](https://github.com/xfynx/prsche-disasm/blob/9bc538dcdaaa3915ac5d1e7e77dfd071d2056465/STATUS.md) preserves subsystem caveats, standalone proofs and external-port smoke results.

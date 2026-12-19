@@ -5,7 +5,7 @@
 #error Original instruction ABI requires MSVC x86
 #endif
 namespace porsche {
-__declspec(naked) unsigned int __fastcall sector_track_relocate_00474440(void*,void*,const float*) {
+__declspec(naked) void __fastcall sector_track_relocate_00474440(void*,void*,const float*) {
     __asm {
         push ecx
         push ebx
