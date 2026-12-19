@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-20. The latest shared build is [Run1023](iterations/v2/001-original-recovery/runs/1023-session-record-link/README.md): 601 compiled sources, **27 unresolved names / 29 references**, no executable. The session helper `0040ca20`, player refresh `00499520`, track relocate `00474440`, ring search `00481400` and record adjust `00481190` closed; the last admission exposed no new name. The audit passes with 6,710 native cases, 105 mutations and 1,463 source pins.
+Updated 2026-12-20. The latest shared build is [Run1026](iterations/v2/001-original-recovery/runs/1026-network-shutdown-link/README.md): 603 compiled sources, **27 unresolved names / 29 references**, no executable. Run1025/1026 recovered and admitted the network shutdown leaf `005839a0` (FreeLibrary slot identified from the import table); no frontier name changed. The audit passes with 6,870 native cases, 108 mutations and 1,467 source pins.
 
 ## Original binary analysis
 

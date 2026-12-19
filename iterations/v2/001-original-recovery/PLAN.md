@@ -1,6 +1,6 @@
 # Original C/C++ recovery handoff
 
-[Run1023](runs/1023-session-record-link/README.md) is the latest shared build: **601 compiled sources, 27 unresolved names / 29 references**, no executable. Startup, rendering and gameplay remain unverified.
+[Run1026](runs/1026-network-shutdown-link/README.md) is the latest shared build: **603 compiled sources, 27 unresolved names / 29 references**, no executable. Startup, rendering and gameplay remain unverified.
 
 ## Effect C accepted; session helper next
 
