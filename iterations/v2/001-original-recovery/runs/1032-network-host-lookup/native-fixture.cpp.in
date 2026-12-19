@@ -1,0 +1,147 @@
+// Single self-contained body versus the original PE bytes. RAS callbacks,
+// heap endpoints, winsock endpoints and the process globals are proof-only
+// transport; the structures are filled deterministically per scenario.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "network_host_lookup_1032.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static B* const out_buf=arena+0x2000;
+static B* alloc_cursor;
+static U scenario,cases,log_count,saved_count,alloc_count;
+static U logs[1024],saved_logs[1024];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<1024,"log capacity");logs[log_count++]=v;}
+static int __stdcall endpoint_enum(void* buf,int* size,int* count){
+ word(0x6acff0);word(U(buf!=nullptr));word(size?1:0);word(count?1:0);
+ if(size)*size=0x19c;
+ if(count)*count=1+(scenario%3);
+ if(buf)std::memset(buf,0x22,0x40);
+ return (scenario%2)?1:0;
+}
+static int __stdcall endpoint_projection(int handle,int proto,int* a,int* b){
+ word(0x6acff4);word(U(handle));word(U(proto));
+ if(b){std::memset(b,0,0x100);*b=int(scenario);}
+ if(a){char text[16];std::snprintf(text,sizeof text,"10.0.%d.%d",int(scenario%5),int(handle&7));
+       std::memcpy(reinterpret_cast<B*>(a)+8,text,std::strlen(text)+1);}
+ return (scenario%3==2)?0:123;
+}
+namespace porsche {
+int network_buffer_size_005deb60=0;
+int network_enum_proc_006acff0=0;
+int network_projection_proc_006acff4=0;
+const char network_binding_name_005c1198[]="RAS";
+int __cdecl network_library_init_00583920(){word(0x583920);return (scenario%4==0)?0:1;}
+void* __cdecl allocate_00531ca0(const char* name,int size,unsigned int flags){
+ word(0x531ca0);word(name?U(name[0]):0xffffffffu);word(U(size));word(flags);
+ void* p=alloc_cursor;alloc_cursor+=0x800;++alloc_count;
+ if(size>0)std::memset(p,0,size_t(size));
+ return p;
+}
+unsigned int __cdecl free_00531f90(void* p){word(0x531f90);word(p?U(reinterpret_cast<B*>(p)-arena):0xffffffffu);return 0;}
+void __cdecl network_shutdown_005839a0(){word(0x5839a0);}
+int __cdecl registry_autodial_disable_005836a0(){word(0x5836a0);return (scenario%5==0)?-1:int(scenario+1);}
+int __stdcall winsock_gethostname_0059518c(char* buf,int len){
+ word(0x59518c);word(U(len));
+ if(buf&&len>1){int n=len<24?len:24;for(int i=0;i<n-1;++i)buf[i]=char('a'+(scenario+i)%26);buf[n-1]=0;}
+ return (scenario%4==0)?-1:0;
+}
+void* __stdcall winsock_gethostbyname_00587bde(const char* name){
+ word(0x587bde);word(name?U(name[0]):0xffffffffu);
+ return arena+0x4000;
+}
+char* __stdcall winsock_inet_ntoa_00587bea(unsigned long address){
+ word(0x587bea);word(address);
+ static char text[16];std::snprintf(text,sizeof text,"%u.%u.%u.%u",address&0xff,(address>>8)&0xff,(address>>16)&0xff,(address>>24)&0xff);
+ return text;
+}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ r.result=U(reinterpret_cast<unsigned int(__cdecl*)(char*)>(f)(reinterpret_cast<char*>(out_buf)));
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ log_count=0;alloc_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*31u+scenario*7u+1u);
+ alloc_cursor=arena+0x6000;
+ porsche::network_buffer_size_005deb60=0x19c+int(scenario%3);
+ porsche::network_enum_proc_006acff0=int(addr(&endpoint_enum));
+ porsche::network_projection_proc_006acff4=int(addr(&endpoint_projection));
+ std::memset(arena+0x4000,0,0x200);
+ short type=short((scenario%3==0)?1:2),length=short((scenario%4==0)?6:4);
+ std::memcpy(arena+0x4008,&type,2);std::memcpy(arena+0x400a,&length,2);
+ put(arena+0x400c,addr(arena+0x4100));put(arena+0x4100,addr(arena+0x4200));
+ put(arena+0x4200,U(0x0100007f)+U(scenario));
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0]);std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::network_read_local_address_00583740));
+ if(saved_count!=log_count||std::memcmp(saved_logs,logs,sizeof logs)){for(U i=0;i<1024;++i)if(saved_logs[i]!=logs[i]){std::printf("log divergence at %u: original=%08x cpp=%08x count %u/%u\n",i,saved_logs[i],logs[i],saved_count,log_count);break;}}
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered boundary calls");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"used return");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_583740[]={@BODY_00583740@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_583740,sizeof original_583740);
+ patch_data(pages,0x028,0x5deb60,addr(&porsche::network_buffer_size_005deb60));
+ patch_data(pages,0x075,0x5deb60,addr(&porsche::network_buffer_size_005deb60));
+ patch_data(pages,0x037,0x5c1198,addr(porsche::network_binding_name_005c1198));
+ patch_data(pages,0x080,0x5c1198,addr(porsche::network_binding_name_005c1198));
+ patch_data(pages,0x04b,0x6acff0,addr(&porsche::network_enum_proc_006acff0));
+ patch_data(pages,0x0a1,0x6acff0,addr(&porsche::network_enum_proc_006acff0));
+ patch_data(pages,0x0b7,0x6acff4,addr(&porsche::network_projection_proc_006acff4));
+ patch_data(pages,0x0f0,0x6acff4,addr(&porsche::network_projection_proc_006acff4));
+ patch_call(pages,0x583740,0x019,0x583920,addr(&porsche::network_library_init_00583920));
+ patch_call(pages,0x583740,0x043,0x531ca0,addr(&porsche::allocate_00531ca0));
+ patch_call(pages,0x583740,0x084,0x531ca0,addr(&porsche::allocate_00531ca0));
+ patch_call(pages,0x583740,0x06e,0x531f90,addr(&porsche::free_00531f90));
+ patch_call(pages,0x583740,0x134,0x531f90,addr(&porsche::free_00531f90));
+ patch_call(pages,0x583740,0x13c,0x5839a0,addr(&porsche::network_shutdown_005839a0));
+ patch_call(pages,0x583740,0x145,0x5836a0,addr(&porsche::registry_autodial_disable_005836a0));
+ patch_call(pages,0x583740,0x1bd,0x5836a0,addr(&porsche::registry_autodial_disable_005836a0));
+ patch_call(pages,0x583740,0x159,0x59518c,addr(&porsche::winsock_gethostname_0059518c));
+ patch_call(pages,0x583740,0x167,0x587bde,addr(&porsche::winsock_gethostbyname_00587bde));
+ patch_call(pages,0x583740,0x186,0x587bea,addr(&porsche::winsock_inet_ntoa_00587bea));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
