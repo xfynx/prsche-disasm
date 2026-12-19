@@ -1,0 +1,108 @@
+// Full original leaf oracle; all mutable globals below come from Run896 source.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "session_player_prepare_1012.hpp"
+using B=unsigned char;using U=std::uint32_t;
+namespace {
+B objects[65][0x600];U scenario,cases;unsigned short control;
+void require(bool ok,const char* why){if(!ok){std::printf("divergence %s case=%u scenario=%u\n",why,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+template<class T>T get(const void* p,U offset=0){T v;std::memcpy(&v,static_cast<const B*>(p)+offset,sizeof(v));return v;}
+template<class T>void put(void* p,U offset,T v){std::memcpy(static_cast<B*>(p)+offset,&v,sizeof(v));}
+void setup(){
+ for(U i=0;i<sizeof(objects);++i)reinterpret_cast<B*>(objects)[i]=static_cast<B>(i*31+scenario*13+0x47);
+ const U position[]={0xc5000000,0xc1200000,0x80000000,0x00000000,0x3dcccccd,0x41200000,0x45000000,0x7fc12345,0x7f800000,0xff800000,0x00000001,0x7f7fffff,0x3f800001,0x33800000,0xbf800001,0xb3800000};
+ for(U i=0;i<65;++i){
+  put<U>(objects[i],0x330,position[(scenario+i*7)%16]);put<U>(objects[i],0x338,position[(scenario*7+i*3)%16]);
+ }
+ objects[0][0x52c]=scenario%8==0?0x81:0x80;
+ objects[0][0x7e]=0xa5;put<U>(objects[0],0x78,0xdeadbeef);
+ const int counts[]={-3,0,1,2,4,64};porsche::session_ext_primary_count_005e8ae8=counts[scenario%6];
+ for(U i=0;i<64;++i)porsche::session_ext_primary_list_005e8e2c[i]=objects[i+1];
+ if(scenario%11==0)porsche::session_ext_primary_list_005e8e2c[0]=objects[0];
+ if(scenario%13==0)for(U i=0;i<64;++i)porsche::session_ext_primary_list_005e8e2c[i]=objects[1];
+ // Deliberate close finite points, cancellation across signs and cap saturation.
+ if(scenario>=64){
+  put<U>(objects[0],0x330,0x3f800001);put<U>(objects[0],0x338,0xbf800001);
+  for(U i=1;i<65;++i){
+   const float x=static_cast<float>(i)*0.0001234567f;
+   const float z=static_cast<float>(65-i)*0.33333334f;
+   put<float>(objects[i],0x330,x);put<float>(objects[i],0x338,z);
+  }
+ }
+ if(scenario==95){ // A zero-only skipped list must not be dereferenced.
+  porsche::session_ext_primary_count_005e8ae8=0;
+  for(void*& item:porsche::session_ext_primary_list_005e8e2c)item=nullptr;
+ }
+}
+struct Result{U esp0,esp1,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1,scratch;unsigned short sw,cw;};
+Result invoke(void* f){Result r{};void* target=objects[0];
+ __asm {fninit}
+ __asm {fldcw control}
+ __asm {mov eax,esp}
+ __asm {mov r.esp0,eax}
+ __asm {mov eax,ebx}
+ __asm {mov r.ebx0,eax}
+ __asm {mov eax,esi}
+ __asm {mov r.esi0,eax}
+ __asm {mov eax,edi}
+ __asm {mov r.edi0,eax}
+ __asm {mov eax,ebp}
+ __asm {mov r.ebp0,eax}
+ __asm {push target}
+ __asm {call f}
+ __asm {mov eax,dword ptr [esp]}
+ __asm {mov r.scratch,eax}
+ __asm {add esp,4}
+ __asm {fnstsw r.sw}
+ __asm {fnstcw r.cw}
+ __asm {mov eax,esp}
+ __asm {mov r.esp1,eax}
+ __asm {mov eax,ebx}
+ __asm {mov r.ebx1,eax}
+ __asm {mov eax,esi}
+ __asm {mov r.esi1,eax}
+ __asm {mov eax,edi}
+ __asm {mov r.edi1,eax}
+ __asm {mov eax,ebp}
+ __asm {mov r.ebp1,eax}
+ require(r.esp0==r.esp1&&r.ebx0==r.ebx1&&r.esi0==r.esi1&&r.edi0==r.edi1&&r.ebp0==r.ebp1,"cdecl ABI");return r;
+}
+void run(void* original){
+ static B saved[sizeof(objects)];void* saved_list[64];++cases;
+ setup();const Result a=invoke(original);std::memcpy(saved,objects,sizeof(objects));
+ std::memcpy(saved_list,porsche::session_ext_primary_list_005e8e2c,sizeof saved_list);const int saved_count=porsche::session_ext_primary_count_005e8ae8;
+ setup();const Result b=invoke(reinterpret_cast<void*>(porsche::session_player_prepare_00417190));
+ require(std::memcmp(saved,objects,sizeof(objects))==0,"entire player/list object memory");
+ require(std::memcmp(saved_list,porsche::session_ext_primary_list_005e8e2c,sizeof saved_list)==0&&saved_count==porsche::session_ext_primary_count_005e8ae8,"canonical global state");
+ require(a.scratch==b.scratch,"caller argument scratch bits");
+ require(a.sw==b.sw&&a.cw==b.cw,"x87 status/control");
+}
+void relocate(B* body,U offset,U expected,const void* ptr){require(get<U>(body,offset)==expected,"original absolute operand");put<U>(body,offset,addr(ptr));}
+}
+int main(){
+ require(porsche::session_ext_primary_count_005e8ae8==0,"actual Run896 initial count");
+ for(void* p:porsche::session_ext_primary_list_005e8e2c)require(p==nullptr,"actual Run896 initial list");
+ const B constants[]={@DATA_ZERO@,@DATA_QUARTER@};
+ require(std::memcmp(constants,&porsche::rectangle_zero_005b23f8,4)==0&&std::memcmp(constants+4,&porsche::audio_coded_quarter_005b2468,4)==0,"actual original readonly bits before relocation");
+ const B raw[]={@BODY_00417190@};require(sizeof(raw)==193,"full original body");
+ B* oracle=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));require(oracle!=nullptr,"oracle allocation");
+ std::memset(oracle,0xcc,4096);std::memcpy(oracle,raw,sizeof raw);
+ relocate(oracle,0x23,0x5e8ae8,&porsche::session_ext_primary_count_005e8ae8);
+ relocate(oracle,0x33,0x5e8e2c,&porsche::session_ext_primary_list_005e8e2c);
+ relocate(oracle,0x47,0x5b23f8,&porsche::rectangle_zero_005b23f8);
+ relocate(oracle,0x62,0x5b23f8,&porsche::rectangle_zero_005b23f8);
+ relocate(oracle,0x7c,0x5b2468,&porsche::audio_coded_quarter_005b2468);
+ relocate(oracle,0x88,0x5b2468,&porsche::audio_coded_quarter_005b2468);
+ relocate(oracle,0xae,0x5e8ae8,&porsche::session_ext_primary_count_005e8ae8);
+ require(FlushInstructionCache(GetCurrentProcess(),oracle,4096)!=0,"cache flush");
+ unsigned short old_cw;__asm {fnstcw old_cw}
+ const unsigned short controls[]={0x037f,0x007f,0x027f,0x0b7f,0x077f};
+ for(unsigned short cw:controls){control=cw;for(scenario=0;scenario<96;++scenario)run(oracle);}
+ __asm {fninit}
+ __asm {fldcw old_cw}
+ VirtualFree(oracle,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}

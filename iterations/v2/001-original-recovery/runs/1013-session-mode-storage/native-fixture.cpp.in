@@ -1,0 +1,63 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdio>
+#include <cstring>
+#include "session_tick_first_1007.hpp"
+
+using namespace porsche;
+using U = std::uint32_t;
+using B = unsigned char;
+static void check(bool ok) {
+    if (!ok) { std::puts("divergence mode"); std::fflush(stdout); ExitProcess(10); }
+}
+static void relocate(B* p, const B* original, U size) {
+    U va;
+    std::memcpy(&va, original+size-4, 4);
+    check(va==0x606ae0);
+    std::memcpy(p, original, size);
+    const U host=reinterpret_cast<U>(&startup_autobahn_mode_00606ae0);
+    std::memcpy(p+size-4, &host, 4);
+    p[size]=0xc3; // Synthetic fixture RET, not a recovered entry.
+}
+int main() {
+    static const B reset[]={@RESET@}, set_mode[]={@SET@}, read_mode[]={@READ@};
+    check(startup_autobahn_mode_00606ae0==0);
+    B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));
+    check(page!=nullptr);
+    relocate(page,reset,sizeof reset);
+    relocate(page+16,set_mode,sizeof set_mode);
+    relocate(page+32,read_mode,sizeof read_mode);
+    FlushInstructionCache(GetCurrentProcess(),page,4096);
+    // EDI/ESI inputs and control flow are synthetic; only the original MOVs
+    // are executed, not the comparison or surrounding startup routine.
+    const U words[]={0,1,0x12345678,0x80000000};
+    for (U input:words) {
+        U result;
+        __asm {
+            mov edi,input
+            mov esi,edi
+            not esi
+            mov eax,page
+            call eax
+            mov eax,page
+            add eax,32
+            call eax
+            mov result,eax
+        }
+        check(result==input && startup_autobahn_mode_00606ae0==input);
+        __asm {
+            mov esi,input
+            not esi
+            mov eax,page
+            add eax,16
+            call eax
+            mov eax,page
+            add eax,32
+            call eax
+            mov result,eax
+        }
+        check(result==~input && startup_autobahn_mode_00606ae0==~input);
+    }
+    std::puts("PASS cases=4");
+    return 0;
+}

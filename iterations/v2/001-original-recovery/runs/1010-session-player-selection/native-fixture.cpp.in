@@ -1,0 +1,143 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdio>
+#include <cstring>
+#include "session_player_selection_1010.hpp"
+using namespace porsche;
+using B = unsigned char;
+using U = std::uint32_t;
+static B* image;
+static U cases;
+static void check(bool ok, const char* text) {
+    if (!ok) {
+        std::printf("divergence %s case=%u\n", text, cases);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+template<class T> static U address(T p) { return reinterpret_cast<U>(p); }
+static U word(const void* p) { U v; std::memcpy(&v,p,4); return v; }
+static void put(void* p,U v) { std::memcpy(p,&v,4); }
+static B* at(U va) { return image+(va-0x400000); }
+static void copy(U va,const B* data,U size) { std::memcpy(at(va),data,size); }
+static void bind_call(U va,U target,U replacement) {
+    check(*at(va)==0xe8 && va+5+word(at(va+1))==target,"call operand");
+    put(at(va+1),replacement-address(at(va+5)));
+}
+static void bind_data(U va,U target,U replacement) {
+    check(word(at(va))==target,"data operand");
+    put(at(va),replacement);
+}
+static void prepare() {
+    image=static_cast<B*>(VirtualAlloc(nullptr,0x200000,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));
+    check(image!=nullptr,"allocation");
+    static const B raw_00473330[] = {@RAW_00473330@};
+    static const B raw_005b38ec[] = {@RAW_005B38EC@};
+    copy(0x00473330, raw_00473330, sizeof raw_00473330);
+    bind_call(0x473354, 0x484450, address(&quadtree_node_contains_xz_00484450));
+    bind_data(0x47335e, 0x628960, address(&frame_service_root_00628960));
+    bind_call(0x473368, 0x484500, address(&quadtree_lookup_leaf_00484500));
+    bind_data(0x4733ba, 0x5b38ec, address(&session_probe_threshold_005b38ec));
+
+    check(FlushInstructionCache(GetCurrentProcess(),image,0x200000)!=0,"instruction cache");
+    check(word(raw_005b38ec)==word(&session_probe_threshold_005b38ec),"threshold identity");
+    check(frame_service_root_00628960==0,"initial root");
+}
+
+static B arena[2048];
+static U scenario, events[64], used;
+static void record(U id,const void* p,const void* q) {
+    check(used+3<=64,"event bounds");
+    events[used++]=id; events[used++]=address(p); events[used++]=address(q);
+}
+namespace porsche {
+U frame_service_root_00628960;
+std::uint8_t __fastcall quadtree_node_contains_xz_00484450(void* p,void*,const float* pos) {
+    record(1,p,pos);
+    return scenario!=2;
+}
+void* __fastcall quadtree_lookup_leaf_00484500(void* p,void*,const float* pos) {
+    record(2,p,pos);
+    return scenario==0?nullptr:arena+256;
+}
+}
+static std::uint8_t __fastcall contains(void* p,void*,const float* pos) {
+    record(3,p,pos);
+    return scenario!=6;
+}
+static void __fastcall position(void* p,void*,float* out) {
+    record(4,p,nullptr);
+    std::memcpy(out,static_cast<B*>(p)+16,12);
+}
+static const U table[]={0,address(&position),0,address(&contains)};
+static float query[]={1.0f,2.0f,8.0f};
+static void setup() {
+    used=0; std::memset(events,0,sizeof events);
+    std::memset(arena,0xa5,sizeof arena);
+    frame_service_root_00628960=address(arena+128);
+    put(arena+128+0x24,address(arena+192));
+    put(arena+192,address(arena+224));
+    put(arena+0x2c,scenario<2?0:address(arena+256));
+    put(arena+256+0x14,scenario==3?0:address(arena+320));
+    put(arena+320,address(arena+384));
+    put(arena+324,address(arena+384+(scenario==4?0:32)));
+    const U heights[]={0x41000000,0x40c00000,0x40e00000,0x40c00000};
+    for(U i=0;i<4;++i) {
+        B* object=arena+512+64*i;
+        B* item=arena+384+8*i;
+        item[0]=(scenario==5 || (scenario==8 && i==1))?2:1;
+        put(item+4,address(object));
+        put(object,address(table));
+        put(object+8,((0x8001+i)<<16)|0x2a);
+        U y=heights[i];
+        if(scenario==7) y=0x40b00000; // exact 3.5 difference
+        if(scenario==9) y=0x40a00000;
+        if(scenario==10 && i==3) y=0x7fc12345;
+        if(scenario==11 && i==0) y=0x7f800000;
+        if(scenario==12) y=0x40e00000;
+        if(scenario==13) y=0x7fc00000;
+        if(scenario==14) y=0x40b00001;
+        put(object+20,y);
+    }
+}
+struct Result {
+    B state[sizeof arena];
+    U log[64],n;
+    std::int16_t id;
+    unsigned short flags;
+};
+static void invoke(decltype(&session_player_probe_00473330) fn,Result& result) {
+    setup();
+    U before,after;
+    unsigned short sw;
+    __asm { fnclex }
+    __asm { mov before,esp }
+    result.id=fn(arena,nullptr,query,scenario==15?nullptr:reinterpret_cast<void**>(arena+96));
+    __asm { mov after,esp }
+    __asm { fnstsw sw }
+    check(before==after,"RET8");
+    result.flags=sw&0x383f;
+    result.n=used;
+    std::memcpy(result.state,arena,sizeof arena);
+    std::memcpy(result.log,events,sizeof events);
+}
+int main() {
+    prepare();
+    unsigned short saved;
+    __asm { fnstcw saved }
+    const unsigned short modes[]={0x007f,0x027f,0x037f,0x0b7f};
+    for(unsigned short mode:modes) {
+        __asm { fldcw mode }
+        for(scenario=0;scenario<16;++scenario) {
+            ++cases;
+            Result expected{},actual{};
+            invoke(reinterpret_cast<decltype(&session_player_probe_00473330)>(at(0x473330)),expected);
+            invoke(session_player_probe_00473330,actual);
+            check(!std::memcmp(&expected,&actual,sizeof actual),"state, calls, AX or x87");
+        }
+    }
+    __asm { fnclex }
+    __asm { fldcw saved }
+    std::printf("PASS cases=%u\n",cases);
+    return 0;
+}

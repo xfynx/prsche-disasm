@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-18. The latest shared build is [Run1004](iterations/v2/001-original-recovery/runs/1004-effect-c-vtable/README.md): 587 compiled sources, **25 unresolved names / 27 references**, no executable. The effect C table 005b3eb8 closed without new unresolved names.
+Updated 2026-12-20. The latest shared build is [Run1014](iterations/v2/001-original-recovery/runs/1014-session-helper-integration/README.md): 595 compiled sources, **29 unresolved names / 31 references**, no executable. The session helper `0040ca20` closed and five session/player names were exposed; the audit passes with 4,470 native cases, 77 mutations and 1,449 source pins. [Run1015](iterations/v2/001-original-recovery/runs/1015-session-player-refresh/README.md) proves `00499520` and its four-body closure (960 comparisons, 8/8 mutations).
 
 ## Original binary analysis
 
@@ -9,8 +9,8 @@ Updated 2026-12-18. The latest shared build is [Run1004](iterations/v2/001-origi
 
 ## Recovered game
 
-The [Run1004 audit](iterations/v2/001-original-recovery/runs/1004-effect-c-vtable/validation.json) verifies four added sources, nine unique COFF owners, 616 native comparisons and 31 mutations. This is not a successful link. Startup, renderer and gameplay remain unverified.
+The [Run1014 audit](iterations/v2/001-original-recovery/runs/1014-session-helper-integration/validation.json) verifies nine session native batches (4,470 cases, 77 mutations) and 1,449 source pins against 595 compiled sources. This is not a successful link. Startup, renderer and gameplay remain unverified.
 
-Current blockers include the audio backend 00589fe0 and session helper tick 0040ca20.
+Current blockers include the audio backend 00589fe0 and the exposed session names 00474440, 005a2a10, 005a1060 and 0049f160.
 
 The [active plan](iterations/v2/001-original-recovery/PLAN.md) records the remaining blockers and earlier checkpoints, including Run914. The [validation backlog](docs/recovery-validation-backlog.md) covers cross-subsystem and gameplay checks. The [previous status log](https://github.com/xfynx/prsche-disasm/blob/9bc538dcdaaa3915ac5d1e7e77dfd071d2056465/STATUS.md) preserves subsystem caveats, standalone proofs and external-port smoke results.

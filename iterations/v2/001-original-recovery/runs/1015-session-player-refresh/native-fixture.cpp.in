@@ -1,0 +1,136 @@
+// Complete five-body composition versus original PE bodies; external virtual
+// providers and existing vector helpers are explicitly proof-only endpoints.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <cmath>
+#include "session_player_refresh_1015.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];static B* const player=arena+0x1000;static B* const sector=player+8;
+static U scenario,kind,cases,log_count,saved_count,read_count,orientation_count,normal_count,cross_count,kind_mask;
+static U logs[4096],saved_logs[4096];static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void pf(void* p,float v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u kind=%u\n",s,cases,scenario,kind);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<4096,"log capacity");logs[log_count++]=v;}
+static void event(U tag){word(tag);word(rd(player+0x400));word(rd(player+0x404));word(rd(player+0x408));word(rd(sector+0x28));word(sector[2]);}
+static void vec(const float* p){for(U n=0;n<3;++n)word(rd(p+n));}
+static U normalized(const void* p){U a=addr(p);if(a>=addr(arena)&&a<addr(arena)+sizeof arena)return a-addr(arena);return a;}
+static void __fastcall orientation(void* object,void*,float* out){
+ event(0x14);word(normalized(object));word(normalized(out));++orientation_count;
+ out[0]=scenario%5==1?0.0f:1.0f;out[1]=scenario%5==1?0.0f:0.25f;out[2]=scenario%5==1?0.0f:0.5f;
+ if(scenario%8==6){put(sector+0x28,addr(arena+0x6100));porsche::track_road_data_00628bc0=arena+0x8100;}
+}
+static const float* __fastcall sample(void* object,void*,int index){
+ event(0x18);word(normalized(object));word(index);++read_count;require(index>=0&&index<4,"four sample range");
+ return reinterpret_cast<float*>(arena+(object==arena+0x6100?0x7100:0x7000)+index*0x20);
+}
+static const void* const table[]={nullptr,nullptr,nullptr,nullptr,nullptr,reinterpret_cast<void*>(&orientation),reinterpret_cast<void*>(&sample)};
+namespace porsche {
+void* track_road_data_00628bc0=nullptr;
+const U audio_coded_quarter_005b2468=0x3e800000;
+const float rectangle_zero_005b23f8=0.0f;
+void __cdecl vec3_cross_00532880(const float* a,const float* b,float* out){
+ event(0x532880);vec(a);vec(b);++cross_count;float v[3]={a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};std::memcpy(out,v,12);
+ if(scenario%8==7)track_road_data_00628bc0=arena+0x8100;
+}
+void __cdecl vec3_normalize_005328d0(const float* input,float* output){
+ event(0x5328d0);vec(input);++normal_count;const float length=std::sqrt(input[0]*input[0]+input[1]*input[1]+input[2]*input[2]);const float scale=length==0?0:1.0f/length;
+ float v[3]={input[0]*scale,input[1]*scale,input[2]*scale};std::memcpy(output,v,12);
+}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f){
+ R r{};const float* result=nullptr;
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ if(kind==0)reinterpret_cast<void(__cdecl*)(void*)>(f)(player);
+ else if(kind==1||kind==2)result=reinterpret_cast<const float*(__fastcall*)(void*,void*)>(f)(sector,reinterpret_cast<void*>(0x11223344));
+ else if(kind==3)result=reinterpret_cast<const float*(__fastcall*)(void*,void*,int)>(f)(sector,reinterpret_cast<void*>(0x11223344),scenario%4);
+ else reinterpret_cast<void(__fastcall*)(void*,void*)>(f)(sector,reinterpret_cast<void*>(0x11223344));
+ r.result=addr(result);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ log_count=0;read_count=0;orientation_count=0;normal_count=0;cross_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*59u+scenario*17u+3u);
+ porsche::track_road_data_00628bc0=arena+0x8000;put(arena+0x800c,addr(arena+0x9000));put(arena+0x810c,addr(arena+0xa000));
+ for(U j=0;j<2;++j)for(int i=-2;i<4;++i)for(U n=0;n<0x50/4;++n)pf(arena+0x9000+j*0x1000+i*0x50+n*4,1.25f+float(i)*7+float(n)*0.125f+float(j)*100);
+ put(sector,U(scenario%4==0?0xfffffffeu:scenario%4==1?0xffffffffu:scenario%4==2?0:2));
+ sector[2]=scenario%3==0?1:0; // cache independent of signed low16 segment
+ put(sector+0x28,scenario%7==0?0:addr(arena+0x6000));put(arena+0x6000,addr(table));put(arena+0x6100,addr(table));
+ pf(sector+0xc,1.0f);pf(sector+0x10,0.25f);pf(sector+0x14,0.5f);pf(sector+0x18,2);pf(sector+0x1c,3);pf(sector+0x20,4);
+ player[0x7f]=scenario%6==0?0:scenario%6==1?0x80:1;player[0x12]=scenario%9==0?1:0;player[0x11]=scenario%4==0?0:1;
+ pf(player+0x400,7.25f);pf(player+0x404,-8.5f);pf(player+0x408,9.75f);
+ for(U o=0;o<2;++o)for(U i=0;i<4;++i){B* p=arena+0x7000+o*0x100+i*0x20;
+  if(scenario%5==0){pf(p,0);pf(p+4,0);pf(p+8,0);}
+  else if(scenario%5==2){pf(p,float(i%2?-1:1));pf(p+4,float(i%2?1:-1));pf(p+8,0);}
+  else{pf(p,1.5f+float(i)*0.5f+float(o));pf(p+4,2.25f-float(i)*0.25f);pf(p+8,3.75f+float(i));}
+ }
+ if(scenario==22){put(arena+0x7000,0x7fc12345);put(player+0x400,0x80000000);}
+ if(scenario==23){pf(arena+0x7000,1.0e20f);pf(arena+0x7020,-1.0e20f);pf(arena+0x7040,0.5f);pf(arena+0x7060,0.25f);}
+}
+static void* cpp(U k){switch(k){case 0:return reinterpret_cast<void*>(&porsche::session_player_refresh_00499520);case 1:return reinterpret_cast<void*>(&porsche::sector_axis_a_00474420);case 2:return reinterpret_cast<void*>(&porsche::sector_axis_b_00474430);case 3:return reinterpret_cast<void*>(&porsche::sector_sample_vector_004745f0);default:return reinterpret_cast<void*>(&porsche::sector_refresh_axes_00474320);}}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[kind]);std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;U root=addr(porsche::track_road_data_00628bc0);U counts[]={read_count,orientation_count,normal_count,cross_count};
+ init();R b=invoke(cpp(kind));require(a.result==b.result,"used pointer return");require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered virtual and vector calls");require(root==addr(porsche::track_road_data_00628bc0),"road global callback transport");require(counts[0]==read_count&&counts[1]==orientation_count&&counts[2]==normal_count&&counts[3]==cross_count,"endpoint counts");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");kind_mask|=1u<<kind;
+}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");put(p+off+1,target-(addr(p)+off+5));}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");put(p+off,target);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_499520[]={@BODY_00499520@},original_474420[]={@BODY_00474420@},original_474430[]={@BODY_00474430@},original_4745f0[]={@BODY_004745F0@},original_474320[]={@BODY_00474320@};
+ static const B quarter[]={@DATA_005B2468@},zero[]={@DATA_005B23F8@},fallback[]={@DATA_005BB2B0@};
+ require(rd(quarter)==0x3e800000&&rd(&porsche::audio_coded_quarter_005b2468)==rd(quarter),"raw quarter");require(rd(zero)==0&&rd(&porsche::rectangle_zero_005b23f8)==rd(zero),"raw zero");require(!std::memcmp(fallback,porsche::session_player_fallback_vector_005bb2b0,12)&&rd(fallback)==0&&rd(fallback+4)==0&&rd(fallback+8)==0,"raw fallback vector");
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,5*4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ void* original[5]={pages,pages+4096,pages+8192,pages+12288,pages+16384};
+ std::memcpy(original[0],original_499520,sizeof original_499520);std::memcpy(original[1],original_474420,sizeof original_474420);std::memcpy(original[2],original_474430,sizeof original_474430);std::memcpy(original[3],original_4745f0,sizeof original_4745f0);std::memcpy(original[4],original_474320,sizeof original_474320);
+ patch_call(static_cast<B*>(original[0]),0x499520,0x05b,0x4745f0,addr(original[3]));
+ patch_call(static_cast<B*>(original[0]),0x499520,0x139,0x474420,addr(original[1]));
+ patch_call(static_cast<B*>(original[0]),0x499520,0x152,0x474430,addr(original[2]));
+ patch_call(static_cast<B*>(original[0]),0x499520,0x17e,0x532880,addr(&porsche::vec3_cross_00532880));
+ patch_call(static_cast<B*>(original[1]),0x474420,0x003,0x474320,addr(original[4]));
+ patch_call(static_cast<B*>(original[2]),0x474430,0x003,0x474320,addr(original[4]));
+ patch_call(static_cast<B*>(original[4]),0x474320,0x091,0x532880,addr(&porsche::vec3_cross_00532880));
+ patch_call(static_cast<B*>(original[4]),0x474320,0x0a1,0x532880,addr(&porsche::vec3_cross_00532880));
+ patch_call(static_cast<B*>(original[4]),0x474320,0x0e6,0x5328d0,addr(&porsche::vec3_normalize_005328d0));
+ patch_data(static_cast<B*>(original[0]),0x007,0x628bc0,addr(&porsche::track_road_data_00628bc0));
+ patch_data(static_cast<B*>(original[0]),0x0ac,0x5b2468,addr(&porsche::audio_coded_quarter_005b2468));
+ patch_data(static_cast<B*>(original[0]),0x0be,0x5b2468,addr(&porsche::audio_coded_quarter_005b2468));
+ patch_data(static_cast<B*>(original[0]),0x0ce,0x5b2468,addr(&porsche::audio_coded_quarter_005b2468));
+ patch_data(static_cast<B*>(original[0]),0x0dc,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ patch_data(static_cast<B*>(original[0]),0x0ec,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ patch_data(static_cast<B*>(original[0]),0x0fc,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ patch_data(static_cast<B*>(original[3]),0x008,0x5bb2b0,addr(porsche::session_player_fallback_vector_005bb2b0));
+ patch_data(static_cast<B*>(original[4]),0x0ac,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ patch_data(static_cast<B*>(original[4]),0x0c1,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ patch_data(static_cast<B*>(original[4]),0x0d2,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(kind=0;kind<5;++kind)for(scenario=0;scenario<24;++scenario)run(original);}
+ require(kind_mask==31,"five function domains");__asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u kinds=%u\n",cases,kind_mask);return 0;
+}

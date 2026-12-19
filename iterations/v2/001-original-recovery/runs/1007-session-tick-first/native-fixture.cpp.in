@@ -1,0 +1,294 @@
+// Shared config-driven native runner; controlled typed endpoints are fixture-only.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "session_tick_first_1007.hpp"
+using U=std::uint32_t;using I=std::int32_t;using B=unsigned char;
+static B arena[65536],saved[65536];
+static B* const player=arena+0x1000;
+static B* const params=arena+0x3000;
+static B* const tuning=arena+0x4000;
+static B* const vehicle=arena+0x4500;
+static B* const track=arena+0x5000;
+static B* const segments=arena+0x5100;
+static B* const portal=arena+0x6000;
+static B* const other=arena+0x7000;
+static U scenario,cases,log_count,saved_count,dot_count,step_count,math_count,probe_count;
+static U log_words[16384],saved_log[16384];
+static U seen_modes,seen_portal,seen_steps,seen_probe,seen_groups,seen_lanes,seen_tail;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U read32(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void pf(void* p,float v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* x){if(!b){std::printf("divergence %s case=%u scenario=%u\n",x,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<16384,"event capacity");log_words[log_count++]=v;}
+static void event(U tag){word(tag);word(porsche::session_random_state_005d1028);word(porsche::session_random_product_00655a0c);for(U n=0xe94;n<=0xeb8;n+=4)word(read32(player+n));}
+static void call(B* p,U off,U expected,U target){require(p[off]==0xe8&&0x40b650+off+5+read32(p+off+1)==expected,"raw call identity");put(p+off+1,target-(addr(p)+off+5));}
+static void dataw(B* p,U off,U expected,U target){require(read32(p+off)==expected,"raw data identity");put(p+off,target);}
+float _DAT_005b24a8=1.0f;
+float _DAT_005b253c=1.0f/65536.0f;
+namespace porsche {
+ApplicationStateArena application_state_006573e8;
+void* track_road_data_00628bc0=nullptr;
+U session_random_state_005d1028=0xf874af01u,session_random_multiplier_005d102c=1u,session_random_product_00655a0c=0;
+U startup_autobahn_mode_00606ae0=0,startup_sequence_word_00606ac4=0;
+U application_player_object_table_005e8b34[8]={};
+const float rectangle_zero_005b23f8=0.0f,render_surface_half_005b23f0=0.5f,sky_noise_coordinates_005b25f0=0.3f;
+const float session_tick_scalar_005b241c=10.0f;
+const float session_tick_scalar_005b2470=20.0f;
+float session_tick_divisor_005e6e34=0;
+void* __fastcall track_portal_query_004816f0(void* object,void*,I seg,I delta){
+ event(0x4816f0);word(addr(object));word(static_cast<U>(seg));word(static_cast<U>(delta));
+ require(object==track&&seg==static_cast<I>(scenario%6+1),"portal arguments");
+ if(scenario%8==0){seen_portal|=1;return nullptr;}
+ if(scenario%8==1){seen_portal|=2;return portal;}
+ seen_portal|=4;return portal;
+}
+I __fastcall track_segment_advance_004817d0(void* object,void*,I seg,I delta,I hint){
+ event(0x4817d0);word(addr(object));word(static_cast<U>(seg));word(static_cast<U>(delta));word(static_cast<U>(hint));++step_count;
+ require(object==track&&seg==static_cast<I>(scenario%6+1),"segment arguments");
+ // Original parent consumes full EAX, not only AX. Preserve that transport.
+ return scenario%7==0?-1:scenario%7==1?20:static_cast<I>((seg+delta+16)%8);
+}
+float __cdecl vec3_dot_00532910(const float* a,const float* b){
+ event(0x532910);for(U n=0;n<3;++n)word(read32(a+n));for(U n=0;n<3;++n)word(read32(b+n));
+ ++dot_count;
+ return (dot_count+scenario)%2?0.25f:-0.5f;
+}
+// Controlled x87 endpoint, NOT a recovery/substitution for the missing CRT math.
+// Parent proof makes no claim about that callee's original algorithm.
+__declspec(naked) void __cdecl session_middle_math_005a1060(){__asm {inc math_count
+ fabs
+ ret}}
+float __cdecl session_midpoint_00493960(const void* object){
+ event(0x493960);word(addr(object));require(object==player,"midpoint player");
+ return scenario%3==0?0.0f:scenario%3==1?10.0f:100.0f;
+}
+std::int16_t __fastcall session_player_probe_00473330(void* object,void*,const float* pos,void** output){
+ event(0x473330);word(addr(object));for(U n=0;n<3;++n)word(read32(pos+n));word(addr(output));++probe_count;
+ require(object==player+8&&pos==reinterpret_cast<const float*>(player+0x330)&&output==nullptr,"player probe ABI");
+ seen_probe|=1u<<(scenario%2);return static_cast<std::int16_t>(scenario%2);
+}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1;B live0[10],live1[10];};
+using Fn=void(__cdecl*)(void*);
+static R invoke(Fn f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ f(player);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"caller cleanup");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+ return r;
+}
+static void init_case(){
+ using namespace porsche;
+ log_count=dot_count=step_count=math_count=probe_count=0;std::memset(log_words,0,sizeof log_words);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*59u+scenario*17u+3u);
+ for(U i=0;i<application_state_word_count;++i)application_state_006573e8.words_[i]=0x12340000u+i;
+ application_state_006573e8.words_[0]=scenario%4;
+ application_state_006573e8.words_[3]=scenario%3;
+ application_state_006573e8.words_[0x48/4]=(scenario/3)%2;
+ seen_modes|=1u<<(scenario%3);seen_tail|=1u<<(scenario%4);
+ session_random_state_005d1028=scenario%6==0?0u:scenario%6==1?0xffffu:0xf874af01u+scenario*733u;
+ session_random_multiplier_005d102c=0x75bcd15u;session_random_product_00655a0c=0xdeadface;
+ startup_autobahn_mode_00606ae0=(scenario/2)%2;startup_sequence_word_00606ac4=scenario%2?40:400;
+ application_player_object_table_005e8b34[0]=addr(other);track_road_data_00628bc0=track;
+ session_tick_divisor_005e6e34=scenario%4==0?2.0f:scenario%4==1?20.0f:4.0f;
+ put(track,8);put(track+0xc,addr(segments));
+ const U seg=scenario%6+1;put(player+8,seg);
+ put(player+0x760,addr(params));put(player+0x764,addr(tuning));put(player+0x558,addr(vehicle));
+ put(player+0xe94,scenario%8==1?addr(portal):0);
+ put(player+0xe98,0);put(player+0xe9c,(scenario/3)%3);pf(player+0xea0,1.25f);
+ const float speeds[]={0,20,115,200};pf(player+0x35c,speeds[scenario%4]);
+ const float curve_factors[]={0.0f,1.0f,0.5f,4.0f,10.0f,20.0f};
+ pf(params+0x13c,1.0f);pf(params+0x144,curve_factors[scenario%6]);
+ put(params+0x1c0,scenario%3);put(player+0x464,scenario%13);
+ seen_groups|=1u<<(scenario%3);seen_lanes|=1u<<((scenario/3)%3);
+ for(U n=0;n<24;++n)pf(tuning+0x20+n*4,float(scenario%5));
+ for(U n=0;n<64;++n)pf(tuning+0x80+n*4,50.0f+float(n));
+ for(U n=0;n<8;++n){B* row=segments+n*0x50;
+  pf(row+0x1c,float(n)*0.25f);pf(row+0x20,0.5f+float(n)*0.1f);pf(row+0x24,0.75f-float(n)*0.05f);
+  pf(row+0x28,float(n)*0.125f);pf(row+0x2c,float(n)*0.25f);pf(row+0x30,1.0f);
+  pf(row+0x40,1.0f+float(n));pf(row+0x44,1.5f+float(n));
+ }
+ put(portal+0x20,scenario%8==2?0:scenario%8==3?1:scenario%8==4?2:scenario%8==5?3:4);
+ for(U n=0;n<8;++n){B* row=arena+0x6100+n*0x20;put(portal+n*4,addr(row));put(row+4,0x55220000u+n);pf(row+8,0.15f+float(n)*0.2f);put(row+0xc,n%2);}
+ for(U n=0;n<3;++n){pf(vehicle+0x154+n*4,scenario%2?0.0f:1.0f);pf(vehicle+0x164+n*4,0.25f+float(n)*0.1f);}
+ pf(vehicle+0x170,0.25f);pf(vehicle+0x160,1.25f);
+ for(U n=0;n<10;++n){put(session_tick_track_ranges_005e74ac+n*2,n*2);put(session_tick_track_ranges_005e74ac+n*2+1,n*2+3);pf(session_tick_track_ranges_005e74ac+20+n,0.5f+float(n)*0.1f);}
+ pf(player+0xaf8,scenario%2?0.5f:-0.5f);pf(other+0xaf8,0.0f);pf(other+0xb00,-0.01f);
+ pf(player+0x330,1.0f);pf(player+0x334,2.0f);pf(player+0x338,3.0f);
+}
+static void run(B* original){
+ using namespace porsche;
+ ++cases;init_case();R a=invoke(reinterpret_cast<Fn>(original));
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_log,log_words,sizeof log_words);saved_count=log_count;
+ const U random_state=session_random_state_005d1028,random_product=session_random_product_00655a0c;
+ const U dots=dot_count,steps=step_count,maths=math_count,probes=probe_count;
+ if(steps)seen_steps|=1;else seen_steps|=2;
+ init_case();R b=invoke(session_helper_tick_child_0040b650);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(saved_count==log_count&&!std::memcmp(saved_log,log_words,sizeof log_words),"ordered calls and intermediate state");
+ require(random_state==session_random_state_005d1028&&random_product==session_random_product_00655a0c,"canonical random state");
+ require(dots==dot_count&&steps==step_count&&maths==math_count&&probes==probe_count,"endpoint counts");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags and top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live registers");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static const B original[]={@BODY_0040B650@};
+ static const B raw_5b24a8[]={@RAW_005B24A8@};require(!std::memcmp(raw_5b24a8,&_DAT_005b24a8,4),"raw data 005b24a8");
+ static const B raw_5b253c[]={@RAW_005B253C@};require(!std::memcmp(raw_5b253c,&_DAT_005b253c,4),"raw data 005b253c");
+ static const B raw_5b23f8[]={@RAW_005B23F8@};require(!std::memcmp(raw_5b23f8,&porsche::rectangle_zero_005b23f8,4),"raw data 005b23f8");
+ static const B raw_5b23f0[]={@RAW_005B23F0@};require(!std::memcmp(raw_5b23f0,&porsche::render_surface_half_005b23f0,4),"raw data 005b23f0");
+ static const B raw_5b25f0[]={@RAW_005B25F0@};require(!std::memcmp(raw_5b25f0,&porsche::sky_noise_coordinates_005b25f0,4),"raw data 005b25f0");
+ static const B raw_5b241c[]={@RAW_005B241C@};require(!std::memcmp(raw_5b241c,&porsche::session_tick_scalar_005b241c,4),"raw data 005b241c");
+ static const B raw_5b2470[]={@RAW_005B2470@};require(!std::memcmp(raw_5b2470,&porsche::session_tick_scalar_005b2470,4),"raw data 005b2470");
+ static const B raw_5b24e8[]={@RAW_005B24E8@};require(!std::memcmp(raw_5b24e8,&porsche::session_tick_scalar_005b24e8,4),"raw data 005b24e8");
+ static const B raw_5b25f8[]={@RAW_005B25F8@};require(!std::memcmp(raw_5b25f8,&porsche::session_tick_scalar_005b25f8,4),"raw data 005b25f8");
+ static const B raw_5b25fc[]={@RAW_005B25FC@};require(!std::memcmp(raw_5b25fc,&porsche::session_tick_scalar_005b25fc,4),"raw data 005b25fc");
+ static const B raw_5b2618[]={@RAW_005B2618@};require(!std::memcmp(raw_5b2618,&porsche::session_tick_scalar_005b2618,4),"raw data 005b2618");
+ static const B raw_5b261c[]={@RAW_005B261C@};require(!std::memcmp(raw_5b261c,&porsche::session_tick_scalar_005b261c,4),"raw data 005b261c");
+ static const B raw_5b2674[]={@RAW_005B2674@};require(!std::memcmp(raw_5b2674,&porsche::session_tick_scalar_005b2674,4),"raw data 005b2674");
+ static const B raw_5b2678[]={@RAW_005B2678@};require(!std::memcmp(raw_5b2678,&porsche::session_tick_scalar_005b2678,4),"raw data 005b2678");
+ static const B raw_5b267c[]={@RAW_005B267C@};require(!std::memcmp(raw_5b267c,&porsche::session_tick_scalar_005b267c,4),"raw data 005b267c");
+ static const B raw_5b2680[]={@RAW_005B2680@};require(!std::memcmp(raw_5b2680,&porsche::session_tick_scalar_005b2680,4),"raw data 005b2680");
+ static const B raw_5b2688[]={@RAW_005B2688@};require(!std::memcmp(raw_5b2688,&porsche::session_tick_scalar_005b2688,8),"raw data 005b2688");
+ static const B raw_5b2690[]={@RAW_005B2690@};require(!std::memcmp(raw_5b2690,&porsche::session_tick_scalar_005b2690,4),"raw data 005b2690");
+ static const B raw_5b2694[]={@RAW_005B2694@};require(!std::memcmp(raw_5b2694,&porsche::session_tick_scalar_005b2694,4),"raw data 005b2694");
+ static const B raw_5cc378[]={@RAW_005CC378@};require(!std::memcmp(raw_5cc378,&porsche::session_tick_tables_005cc378,48),"raw data 005cc378");
+ static const B raw_5d0d50[]={@RAW_005D0D50@};require(!std::memcmp(raw_5d0d50,&porsche::session_tick_tuning_005d0d50,504),"raw data 005d0d50");
+ for(U n=0;n<30;++n)require(porsche::session_tick_track_ranges_005e74ac[n]==0,"production loader-zero intervals and weights");
+ require(porsche::session_tick_divisor_005e6e34==0,"production loader-zero divisor");
+ B* page=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(page!=nullptr,"VirtualAlloc");std::memcpy(page,original,sizeof original);
+  dataw(page,0xd,0x628bc0,addr(&porsche::track_road_data_00628bc0));
+ dataw(page,0x47,0x5e6e34,addr(&porsche::session_tick_divisor_005e6e34));
+ dataw(page,0x4d,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x70,0x5b2694,addr(&porsche::session_tick_scalar_005b2694));
+ dataw(page,0x85,0x5b2690,addr(&porsche::session_tick_scalar_005b2690));
+ dataw(page,0xb7,0x657430,addr(&porsche::application_state_006573e8) + 0x48);
+ call(page,0xc6,0x4816f0,addr(porsche::track_portal_query_004816f0));
+ dataw(page,0xe2,0x5d102c,addr(&porsche::session_random_multiplier_005d102c));
+ dataw(page,0xeb,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0xf0,0x655a0c,addr(&porsche::session_random_product_00655a0c));
+ dataw(page,0x108,0x6573f4,addr(&porsche::application_state_006573e8) + 0xc);
+ dataw(page,0x111,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0x117,0x657430,addr(&porsche::application_state_006573e8) + 0x48);
+ dataw(page,0x11f,0x5b253c,addr(&_DAT_005b253c));
+ dataw(page,0x179,0x6573f4,addr(&porsche::application_state_006573e8) + 0xc);
+ dataw(page,0x1d7,0x5cc398,addr(&porsche::session_tick_tables_005cc378) + 0x20);
+ dataw(page,0x1e7,0x5b261c,addr(&porsche::session_tick_scalar_005b261c));
+ dataw(page,0x1f9,0x5cc398,addr(&porsche::session_tick_tables_005cc378) + 0x20);
+ dataw(page,0x20d,0x5cc39c,addr(&porsche::session_tick_tables_005cc378) + 0x24);
+ dataw(page,0x21a,0x5b261c,addr(&porsche::session_tick_scalar_005b261c));
+ dataw(page,0x22d,0x5b25f0,addr(&porsche::sky_noise_coordinates_005b25f0));
+ dataw(page,0x242,0x5cc39c,addr(&porsche::session_tick_tables_005cc378) + 0x24);
+ dataw(page,0x252,0x5b25f0,addr(&porsche::sky_noise_coordinates_005b25f0));
+ dataw(page,0x265,0x5cc390,addr(&porsche::session_tick_tables_005cc378) + 0x18);
+ dataw(page,0x27e,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ dataw(page,0x2fb,0x657430,addr(&porsche::application_state_006573e8) + 0x48);
+ call(page,0x318,0x4817d0,addr(porsche::track_segment_advance_004817d0));
+ call(page,0x35e,0x532910,addr(porsche::vec3_dot_00532910));
+ dataw(page,0x36b,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ call(page,0x398,0x532910,addr(porsche::vec3_dot_00532910));
+ call(page,0x3a0,0x5a1060,addr(porsche::session_middle_math_005a1060));
+ dataw(page,0x3a7,0x5b2688,addr(&porsche::session_tick_scalar_005b2688));
+ call(page,0x3c2,0x532910,addr(porsche::vec3_dot_00532910));
+ call(page,0x3ca,0x5a1060,addr(porsche::session_middle_math_005a1060));
+ dataw(page,0x3d1,0x5b2688,addr(&porsche::session_tick_scalar_005b2688));
+ dataw(page,0x40c,0x5e74fc,addr(&porsche::session_tick_track_ranges_005e74ac) + 0x50);
+ dataw(page,0x41c,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x421,0x5e74b0,addr(&porsche::session_tick_track_ranges_005e74ac) + 0x4);
+ dataw(page,0x439,0x5e7500,addr(&porsche::session_tick_track_ranges_005e74ac) + 0x54);
+ dataw(page,0x443,0x5b25fc,addr(&porsche::session_tick_scalar_005b25fc));
+ dataw(page,0x454,0x5b25fc,addr(&porsche::session_tick_scalar_005b25fc));
+ dataw(page,0x45a,0x5b2680,addr(&porsche::session_tick_scalar_005b2680));
+ call(page,0x47e,0x493960,addr(porsche::session_midpoint_00493960));
+ dataw(page,0x485,0x5b267c,addr(&porsche::session_tick_scalar_005b267c));
+ dataw(page,0x48e,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x4a1,0x606ae0,addr(&porsche::startup_autobahn_mode_00606ae0));
+ call(page,0x4bb,0x473330,addr(porsche::session_player_probe_00473330));
+ dataw(page,0x4e6,0x5d0e54,addr(&porsche::session_tick_tuning_005d0d50) + 0x104);
+ dataw(page,0x4ef,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x506,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ dataw(page,0x51c,0x5b23f0,addr(&porsche::render_surface_half_005b23f0));
+ dataw(page,0x52d,0x5d0e4c,addr(&porsche::session_tick_tuning_005d0d50) + 0xfc);
+ dataw(page,0x536,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x54d,0x5b2618,addr(&porsche::session_tick_scalar_005b2618));
+ dataw(page,0x563,0x5b2618,addr(&porsche::session_tick_scalar_005b2618));
+ dataw(page,0x589,0x5d0d58,addr(&porsche::session_tick_tuning_005d0d50) + 0x8);
+ dataw(page,0x592,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x5a9,0x5b2678,addr(&porsche::session_tick_scalar_005b2678));
+ dataw(page,0x5bb,0x5b2678,addr(&porsche::session_tick_scalar_005b2678));
+ dataw(page,0x5c9,0x5d0d50,addr(&porsche::session_tick_tuning_005d0d50));
+ dataw(page,0x5d2,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x5e9,0x5b24e8,addr(&porsche::session_tick_scalar_005b24e8));
+ dataw(page,0x5fb,0x5b24e8,addr(&porsche::session_tick_scalar_005b24e8));
+ dataw(page,0x613,0x5d102c,addr(&porsche::session_random_multiplier_005d102c));
+ dataw(page,0x61c,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0x62b,0x655a0c,addr(&porsche::session_random_product_00655a0c));
+ dataw(page,0x637,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0x65f,0x5b253c,addr(&_DAT_005b253c));
+ dataw(page,0x66f,0x5b2470,addr(&porsche::session_tick_scalar_005b2470));
+ dataw(page,0x692,0x655a0c,addr(&porsche::session_random_product_00655a0c));
+ dataw(page,0x6ab,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0x6ba,0x5b253c,addr(&_DAT_005b253c));
+ dataw(page,0x6da,0x655a0c,addr(&porsche::session_random_product_00655a0c));
+ dataw(page,0x6e4,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0x717,0x5b253c,addr(&_DAT_005b253c));
+ dataw(page,0x72c,0x5b24a8,addr(&_DAT_005b24a8));
+ dataw(page,0x752,0x5b241c,addr(&porsche::session_tick_scalar_005b241c));
+ dataw(page,0x776,0x655a0c,addr(&porsche::session_random_product_00655a0c));
+ dataw(page,0x78f,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0x79e,0x5b253c,addr(&_DAT_005b253c));
+ dataw(page,0x7be,0x655a0c,addr(&porsche::session_random_product_00655a0c));
+ dataw(page,0x7ca,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0x7fd,0x5b253c,addr(&_DAT_005b253c));
+ dataw(page,0x837,0x655a0c,addr(&porsche::session_random_product_00655a0c));
+ dataw(page,0x850,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0x85f,0x5b253c,addr(&_DAT_005b253c));
+ dataw(page,0x87f,0x655a0c,addr(&porsche::session_random_product_00655a0c));
+ dataw(page,0x88b,0x5d1028,addr(&porsche::session_random_state_005d1028));
+ dataw(page,0x8b4,0x5b253c,addr(&_DAT_005b253c));
+ dataw(page,0x8f3,0x6573e8,addr(&porsche::application_state_006573e8));
+ dataw(page,0x902,0x5e8b34,addr(&porsche::application_player_object_table_005e8b34));
+ dataw(page,0x914,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ dataw(page,0x925,0x6573f4,addr(&porsche::application_state_006573e8) + 0xc);
+ dataw(page,0x92c,0x5cc384,addr(&porsche::session_tick_tables_005cc378) + 0xc);
+ dataw(page,0x945,0x5b2674,addr(&porsche::session_tick_scalar_005b2674));
+ dataw(page,0x94b,0x606ac4,addr(&porsche::startup_sequence_word_00606ac4));
+ dataw(page,0x951,0x5b25f8,addr(&porsche::session_tick_scalar_005b25f8));
+ dataw(page,0x95e,0x5b23f8,addr(&porsche::rectangle_zero_005b23f8));
+ dataw(page,0x96f,0x5cc378,addr(&porsche::session_tick_tables_005cc378));
+
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ static const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<72;++scenario)run(page);}
+ require(seen_modes==7&&seen_portal==7&&seen_steps==3&&seen_probe==3&&seen_groups==7&&seen_lanes==7&&seen_tail==15,"material scenario coverage");
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(page,0,MEM_RELEASE);
+ std::printf("PASS cases=%u modes=%u portal=%u steps=%u probe=%u groups=%u lanes=%u tail=%u\n",cases,seen_modes,seen_portal,seen_steps,seen_probe,seen_groups,seen_lanes,seen_tail);
+ return 0;
+}

@@ -4,9 +4,9 @@
 
 ## Effect C accepted; session helper next
 
-The coordinator admitted Runs1001–1004: all four sky effect C slots, the base destructor body and the table itself. The [audit](runs/1004-effect-c-vtable/validation.json) verifies 616 comparisons, 31 mutations and nine COFF owners. Only 005b3eb8 closed. Historical Run1000 findings below are superseded for that table.
+The coordinator admitted Runs1001-1004: all four sky effect C slots, the base destructor body and the table itself. The [audit](runs/1004-effect-c-vtable/validation.json) verifies 616 comparisons, 31 mutations and nine COFF owners. Only 005b3eb8 closed. Historical Run1000 findings below are superseded for that table.
 
-Run1005 owns session tick 0040ca20, Run1006 the outer calls 0049af70 and 0049fd30. The coordinator checked the five bodies against registry entries and full ranges. Next: verify the two middle callees 0040b650 (2,441 bytes) and 0040bfe0 (2,622 bytes) and their typed dependencies before shared admission. Audio 00589fe0 remains open.
+Session cluster integrated: Runs1005-1013 are proved (helper tick 0040ca20, outer calls 0049af70/0049fd30, middle calls 0040b650/0040bfe0, eight vector/field helpers, selection, prepare 00417190, mode storage) and Run1011 replaces Run849 because 004817d0 must return full EAX, not only AX, for three session calls. [Run1014](runs/1014-session-helper-integration/README.md) compiles them against Run1004: **595 sources**, one name closed (0040ca20), five newly exposed, frontier 25/27 -> **29 unresolved names / 31 references**, no executable; the audit passes with 4,470 native cases, 77 mutations and 1,449 source pins. [Run1015](runs/1015-session-player-refresh/README.md) then proves 00499520 and its four-body closure (960 comparisons, 8/8 mutations). Next: the remaining exposed names `00474440`, `005a2a10`, `005a1060`, `0049f160`; the CRT and player callees remain typed boundaries; no game acceptance. Audio 00589fe0 stays open.
 
 ## Registry reconciliation (2026-12-18)
 

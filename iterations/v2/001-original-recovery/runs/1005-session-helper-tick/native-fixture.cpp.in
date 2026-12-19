@@ -1,0 +1,208 @@
+// Run1005: shared runner, original raw-body oracle, proof-only typed endpoints.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "session_helper_tick_1005.hpp"
+using U=std::uint32_t;
+using B=unsigned char;
+namespace {
+B* arena;
+B* helper;
+constexpr U arena_size=0x10000;
+U scenario,cases;
+struct Event { U kind,player; B snapshot[0x30]; };
+struct Log { U count; Event events[4]; };
+Log current_log;
+void require(bool ok,const char* text) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n",text,cases,scenario); std::fflush(stdout); ExitProcess(10); }
+}
+U address(const void* ptr) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(ptr)); }
+template <typename F> U code_address(F ptr) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(ptr)); }
+U load32(const void* ptr) { U v; std::memcpy(&v,ptr,4); return v; }
+void store32(void* ptr,U v) { std::memcpy(ptr,&v,4); }
+U player_offset(U index) { return 0x1000u+index*0x2000u; }
+void setup() {
+    for (U i=0;i<arena_size;++i) { arena[i]=static_cast<B>(i*31u+scenario*13u+0x37u); }
+    current_log=Log{};
+    helper=arena+0x800;
+    for (U i=0;i<4;++i) {
+        B* player=arena+player_offset(i);
+        player[0xd7c]=0x96;
+        player[0xd7d]=0x69;
+        player[0xd9c]=static_cast<B>(0x12u+i*0x31u+scenario);
+        player[0xd9d]=static_cast<B>(0xedu-i*0x23u-scenario);
+        store32(player+0xd90,0xa5a5a5a5u);
+        store32(player+0xda0,0x12345678u+i*0x11000011u+scenario);
+    }
+    if (scenario==4 || scenario==5) {
+        // self+4 aliases destination d7c/d7d of player0. VirtualAlloc is 64K
+        // aligned: altering byte1/byte0 of its pointer selects another valid
+        // player in this same arena. The next copy must reload self+4.
+        require((address(arena)&0xffffu)==0,"64K allocation alignment");
+        helper=arena+0x1000+0xd78;
+        if (scenario==4) {
+            arena[0x1000+0xd9d]=0x30; // copy1 selects arena+3000
+        } else {
+            arena[0x1000+0xd9d]=0x10; // copy1 retains arena+1000
+            arena[0x1000+0xd9c]=0x80; // copy2 selects arena+1080
+            store32(arena+0x1080+0xda0,0x87654321u);
+        }
+    } else if (scenario==6) {
+        helper=arena+0x1000+0xd8c;
+        store32(arena+0x1000+0xda0,address(arena+0x5000));
+    }
+    store32(helper+4,address(arena+0x1000));
+}
+// Every endpoint captures intermediate copied bytes; first three may select a
+// different player for the following call. The final endpoint observes all
+// copied fields. Its volatile register output is intentionally not an ABI return.
+void __cdecl endpoint(U kind,void* raw_player) {
+    B* player=static_cast<B*>(raw_player);
+    require(player>=arena && player+0xdacu<=arena+arena_size,"bounded player pointer");
+    require(current_log.count<4,"endpoint capacity");
+    Event& e=current_log.events[current_log.count++];
+    e.kind=kind; e.player=address(player); std::memcpy(e.snapshot,player+0xd7c,sizeof(e.snapshot));
+    if (kind<4) {
+        // Produce different inputs for the eventual copies, including after
+        // changed player arguments. Do not disturb the intentional aliases.
+        if (scenario<4 || scenario==7) {
+            player[0xd9c]^=static_cast<B>(kind*7u);
+            player[0xd9d]^=static_cast<B>(kind*11u);
+            store32(player+0xda0,load32(player+0xda0)^0x01234567u*kind);
+        }
+        if ((scenario==1 && kind==1) || (scenario==2 && kind<=2) || scenario==3) {
+            store32(helper+4,address(arena+player_offset(kind)));
+        }
+    }
+}
+using Tick=void(__fastcall*)(void*,void*);
+struct Result { U esp0,esp1,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1; unsigned short status,control; };
+Result invoke(void* function) {
+    Result r{};
+    __asm {
+        fnclex
+        mov eax,esp
+        mov r.esp0,eax
+        mov eax,ebx
+        mov r.ebx0,eax
+        mov eax,esi
+        mov r.esi0,eax
+        mov eax,edi
+        mov r.edi0,eax
+        mov eax,ebp
+        mov r.ebp0,eax
+    }
+    reinterpret_cast<Tick>(function)(helper,reinterpret_cast<void*>(0x13572468u));
+    __asm {
+        fnstsw r.status
+        fnstcw r.control
+        mov eax,esp
+        mov r.esp1,eax
+        mov eax,ebx
+        mov r.ebx1,eax
+        mov eax,esi
+        mov r.esi1,eax
+        mov eax,edi
+        mov r.edi1,eax
+        mov eax,ebp
+        mov r.ebp1,eax
+    }
+    require(r.esp0==r.esp1 && r.ebx0==r.ebx1 && r.esi0==r.esi1 && r.edi0==r.edi1 && r.ebp0==r.ebp1,"ABI / RET");
+    return r;
+}
+void run_case(void* original,void* candidate) {
+    static B original_state[arena_size];
+    ++cases;
+    setup(); const Result original_result=invoke(original); const Log original_log=current_log;
+    std::memcpy(original_state,arena,arena_size);
+    setup(); const Result candidate_result=invoke(candidate);
+    require(std::memcmp(&original_log,&current_log,sizeof(Log))==0,"ordered calls / intermediate state");
+    require(std::memcmp(original_state,arena,arena_size)==0,"full memory state / copy order");
+    require(original_result.status==candidate_result.status && original_result.control==candidate_result.control,"x87 preservation");
+    require(current_log.count==4,"exactly four calls");
+}
+void relocate(B* body,U offset,U target,U replacement) {
+    require(body[offset]==0xe8 && 0x40ca20u+offset+5+load32(body+offset+1)==target,"original direct call");
+    store32(body+offset+1,replacement-address(body+offset+5));
+}
+} // namespace
+namespace porsche {
+// Synthetic endpoint register clobbers and RETs are harness code, not original
+// child instructions. Four real children remain external in production.
+__declspec(naked) void __cdecl session_helper_tick_child_0049af70(void*) {
+    __asm {
+        push dword ptr [esp+4]
+        push 1
+        call endpoint
+        add esp,8
+        mov eax,0x12345678
+        mov ecx,0x13579bdf
+        mov edx,0x2468ace0
+        ret
+    }
+}
+__declspec(naked) void __cdecl session_helper_tick_child_0040b650(void*) {
+    __asm {
+        push dword ptr [esp+4]
+        push 2
+        call endpoint
+        add esp,8
+        mov eax,0x87654321
+        mov ecx,0x2468ace0
+        mov edx,0x13579bdf
+        ret
+    }
+}
+__declspec(naked) void __cdecl session_helper_tick_child_0040bfe0(void*) {
+    __asm {
+        push dword ptr [esp+4]
+        push 3
+        call endpoint
+        add esp,8
+        mov eax,0xfedcba98
+        mov ecx,0x6543210f
+        mov edx,0x76543210
+        ret
+    }
+}
+__declspec(naked) void __cdecl session_helper_tick_child_0049fd30(void*) {
+    __asm {
+        push dword ptr [esp+4]
+        push 4
+        call endpoint
+        add esp,8
+        mov eax,0xa5b6c7d8
+        mov ecx,0xfedcba98
+        mov edx,0x12345678
+        ret
+    }
+}
+} // namespace porsche
+int main() {
+    const B raw[]={@BODY_0040CA20@};
+    require(sizeof(raw)==89,"complete original body");
+    arena=static_cast<B*>(VirtualAlloc(nullptr,arena_size,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));
+    B* original=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_COMMIT|MEM_RESERVE,PAGE_EXECUTE_READWRITE));
+    require(arena!=nullptr && original!=nullptr,"oracle allocation");
+    std::memset(original,0xcc,4096); std::memcpy(original,raw,sizeof(raw));
+    relocate(original,7,0x49af70u,code_address(porsche::session_helper_tick_child_0049af70));
+    relocate(original,0x10,0x40b650u,code_address(porsche::session_helper_tick_child_0040b650));
+    relocate(original,0x19,0x40bfe0u,code_address(porsche::session_helper_tick_child_0040bfe0));
+    relocate(original,0x4f,0x49fd30u,code_address(porsche::session_helper_tick_child_0049fd30));
+    require(FlushInstructionCache(GetCurrentProcess(),original,4096)!=0,"oracle cache flush");
+    unsigned short old_cw;
+    __asm { fnstcw old_cw }
+    const unsigned short controls[]={0x037f,0x007f,0x027f,0x0b7f};
+    for (unsigned short cw:controls) {
+        __asm { fldcw cw }
+        for (scenario=0;scenario<8;++scenario) {
+            run_case(original,reinterpret_cast<void*>(porsche::session_extension_helper_b_tick_0040ca20));
+        }
+    }
+    __asm { fnclex }
+    __asm { fldcw old_cw }
+    VirtualFree(original,0,MEM_RELEASE); VirtualFree(arena,0,MEM_RELEASE);
+    std::printf("PASS cases=%u\n",cases); return 0;
+}
