@@ -1,0 +1,96 @@
+// Single self-contained body versus the original PE bytes. The two KERNEL32
+// IAT slots and the three RAS strings are proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "network_library_init_1029.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static U scenario,cases,log_count,saved_count,load_count,proc_count;
+static U logs[512],saved_logs[512];static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<512,"log capacity");logs[log_count++]=v;}
+static void* __stdcall endpoint_load(const char* name){
+ word(0x5b2050);word(name?U(name[0]):0xffffffffu);++load_count;
+ return scenario%4==0?nullptr:reinterpret_cast<void*>(0x3000+scenario);
+}
+static int __stdcall endpoint_proc(void* module,const char* name){
+ word(0x5b205c);word(U(module!=nullptr));word(name?U(name[0]):0xffffffffu);++proc_count;
+ return scenario%3==0?0:int(0x4000+scenario);
+}
+namespace porsche {
+const char ras_library_name_005c11c8[]="rasapi32.dll";
+const char ras_enum_name_005c11b4[]="RasEnumConnectionsA";
+const char ras_projection_name_005c119c[]="RasGetProjectionInfoA";
+void* (__stdcall* load_library_005b2050)(const char*)=&endpoint_load;
+int (__stdcall* get_proc_address_005b205c)(void*,const char*)=&endpoint_proc;
+int network_module_006acff8=0;
+int network_enum_proc_006acff0=0;
+int network_projection_proc_006acff4=0;
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ r.result=U(reinterpret_cast<int(__cdecl*)()>(f)());
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){log_count=0;load_count=0;proc_count=0;std::memset(logs,0,sizeof logs);porsche::network_module_006acff8=0;porsche::network_enum_proc_006acff0=0;porsche::network_projection_proc_006acff4=0;}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0]);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;U g[]={U(porsche::network_module_006acff8),U(porsche::network_enum_proc_006acff0),U(porsche::network_projection_proc_006acff4)},c[]={load_count,proc_count};
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::network_library_init_00583920));
+ if(saved_count!=log_count||std::memcmp(saved_logs,logs,sizeof logs)){for(U i=0;i<512;++i)if(saved_logs[i]!=logs[i]){std::printf("log divergence at %u: original=%08x cpp=%08x count %u/%u\n",i,saved_logs[i],logs[i],saved_count,log_count);break;}}
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered library calls");
+ require(g[0]==U(porsche::network_module_006acff8)&&g[1]==U(porsche::network_enum_proc_006acff0)&&g[2]==U(porsche::network_projection_proc_006acff4),"global state");
+ require(c[0]==load_count&&c[1]==proc_count,"endpoint counts");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_583920[]={@BODY_00583920@};
+ require(porsche::network_module_006acff8==0&&porsche::network_enum_proc_006acff0==0&&porsche::network_projection_proc_006acff4==0,"loader-zero globals");
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_583920,sizeof original_583920);
+ patch_data(pages,0x001,0x6acff8,reinterpret_cast<U>(&porsche::network_module_006acff8));
+ patch_data(pages,0x014,0x5c11c8,reinterpret_cast<U>(porsche::ras_library_name_005c11c8));
+ patch_data(pages,0x01a,0x5b2050,reinterpret_cast<U>(&porsche::load_library_005b2050));
+ patch_data(pages,0x021,0x6acff8,reinterpret_cast<U>(&porsche::network_module_006acff8));
+ patch_data(pages,0x029,0x5b205c,reinterpret_cast<U>(&porsche::get_proc_address_005b205c));
+ patch_data(pages,0x02e,0x5c11b4,reinterpret_cast<U>(porsche::ras_enum_name_005c11b4));
+ patch_data(pages,0x036,0x6acff0,reinterpret_cast<U>(&porsche::network_enum_proc_006acff0));
+ patch_data(pages,0x03b,0x6acff8,reinterpret_cast<U>(&porsche::network_module_006acff8));
+ patch_data(pages,0x040,0x5c119c,reinterpret_cast<U>(porsche::ras_projection_name_005c119c));
+ patch_data(pages,0x049,0x6acff0,reinterpret_cast<U>(&porsche::network_enum_proc_006acff0));
+ patch_data(pages,0x04e,0x6acff4,reinterpret_cast<U>(&porsche::network_projection_proc_006acff4));
+ patch_data(pages,0x069,0x6acff0,reinterpret_cast<U>(&porsche::network_enum_proc_006acff0));
+ patch_data(pages,0x073,0x6acff4,reinterpret_cast<U>(&porsche::network_projection_proc_006acff4));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<16;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
