@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-20. The latest shared build is [Run1021](iterations/v2/001-original-recovery/runs/1021-session-track-ring-link/README.md): 599 compiled sources, **28 unresolved names / 30 references**, no executable. The session helper `0040ca20`, player refresh `00499520`, track relocate `00474440` and ring search `00481400` closed; each admission so far exposed the next callee, so the frontier stays level. The audit passes with 6,550 native cases, 100 mutations and 1,459 source pins.
+Updated 2026-12-20. The latest shared build is [Run1023](iterations/v2/001-original-recovery/runs/1023-session-record-link/README.md): 601 compiled sources, **27 unresolved names / 29 references**, no executable. The session helper `0040ca20`, player refresh `00499520`, track relocate `00474440`, ring search `00481400` and record adjust `00481190` closed; the last admission exposed no new name. The audit passes with 6,710 native cases, 105 mutations and 1,463 source pins.
 
 ## Original binary analysis
 
@@ -9,8 +9,8 @@ Updated 2026-12-20. The latest shared build is [Run1021](iterations/v2/001-origi
 
 ## Recovered game
 
-The [Run1021 audit](iterations/v2/001-original-recovery/runs/1021-session-track-ring-link/validation.json) verifies twelve native batches (6,550 cases, 100 mutations) and 1,459 source pins against 599 compiled sources. This is not a successful link. Startup, renderer and gameplay remain unverified.
+The [Run1023 audit](iterations/v2/001-original-recovery/runs/1023-session-record-link/validation.json) verifies thirteen native batches (6,710 cases, 105 mutations) and 1,463 source pins against 601 compiled sources. This is not a successful link. Startup, renderer and gameplay remain unverified.
 
-Current blockers include the audio backend 00589fe0 and the exposed session names 00481190, 005a2a10, 005a1060 and 0049f160.
+Current blockers include the audio backend 00589fe0 and the session names 005a2a10, 005a1060 and 0049f160.
 
 The [active plan](iterations/v2/001-original-recovery/PLAN.md) records the remaining blockers and earlier checkpoints, including Run914. The [validation backlog](docs/recovery-validation-backlog.md) covers cross-subsystem and gameplay checks. The [previous status log](https://github.com/xfynx/prsche-disasm/blob/9bc538dcdaaa3915ac5d1e7e77dfd071d2056465/STATUS.md) preserves subsystem caveats, standalone proofs and external-port smoke results.
