@@ -1,0 +1,81 @@
+// Single self-contained body versus the original PE bytes. The WSOCK32 IAT
+// slot and the three process globals are proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "network_shutdown_1025.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,call_count,last_arg;
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static int __stdcall endpoint_cleanup(int v){++call_count;last_arg=U(v);return int(scenario&1);}
+namespace porsche {
+int network_handle_006acff8=0,network_host_006acff0=0,network_addr_006acff4=0;
+int (__stdcall* ws_cleanup_005b2088)(int)=&endpoint_cleanup;
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<void(__cdecl*)()>(f)();
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ call_count=0;last_arg=0;
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*59u+scenario*17u+3u);
+ porsche::network_handle_006acff8=scenario%2==0?0:int(scenario);
+ porsche::network_host_006acff0=int(scenario)*3;
+ porsche::network_addr_006acff4=int(scenario)*5;
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0]);std::memcpy(saved,arena,sizeof arena);U h=porsche::network_handle_006acff8,ho=porsche::network_host_006acff0,ad=porsche::network_addr_006acff4,c=call_count,la=last_arg;
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::network_shutdown_005839a0));
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(h==porsche::network_handle_006acff8&&ho==porsche::network_host_006acff0&&ad==porsche::network_addr_006acff4,"global state");
+ require(c==call_count&&la==last_arg,"endpoint call count and argument");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");put(p+off,target);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_5839a0[]={@BODY_005839A0@};
+ require(porsche::network_handle_006acff8==0&&porsche::network_host_006acff0==0&&porsche::network_addr_006acff4==0,"loader-zero globals");
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ void* original[1]={pages};
+ std::memcpy(original[0],original_5839a0,sizeof original_5839a0);
+ patch_data(static_cast<B*>(original[0]),0x001,0x6acff8,reinterpret_cast<U>(&porsche::network_handle_006acff8));
+ patch_data(static_cast<B*>(original[0]),0x015,0x6acff8,reinterpret_cast<U>(&porsche::network_handle_006acff8));
+ patch_data(static_cast<B*>(original[0]),0x01b,0x6acff0,reinterpret_cast<U>(&porsche::network_host_006acff0));
+ patch_data(static_cast<B*>(original[0]),0x021,0x6acff4,reinterpret_cast<U>(&porsche::network_addr_006acff4));
+ patch_data(static_cast<B*>(original[0]),0x00f,0x5b2088,reinterpret_cast<U>(&porsche::ws_cleanup_005b2088));
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
