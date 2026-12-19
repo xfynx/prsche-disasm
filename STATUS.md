@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-20. The latest shared build is [Run1026](iterations/v2/001-original-recovery/runs/1026-network-shutdown-link/README.md): 603 compiled sources, **27 unresolved names / 29 references**, no executable. Run1025/1026 recovered and admitted the network shutdown leaf `005839a0` (FreeLibrary slot identified from the import table); no frontier name changed. The audit passes with 6,870 native cases, 108 mutations and 1,467 source pins.
+Updated 2026-12-20. The latest shared build is [Run1028](iterations/v2/001-original-recovery/runs/1028-registry-autodial-link/README.md): 605 compiled sources, **27 unresolved names / 29 references**, no executable. Run1025-1028 recovered and admitted the network shutdown leaf `005839a0` and the registry autodial leaf `005836a0` (FreeLibrary and ADVAPI32 slots identified from the import table); no frontier name changed. The audit passes with 6,998 native cases, 109 mutations and 1,471 source pins.
 
 ## Original binary analysis
 
