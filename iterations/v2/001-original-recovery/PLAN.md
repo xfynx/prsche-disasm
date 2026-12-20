@@ -1,6 +1,6 @@
 # Original C/C++ recovery handoff
 
-[Run1033](runs/1033-network-chain-link/README.md) is the latest shared build: **610 compiled sources, 27 unresolved names / 29 references**, no executable. Startup, rendering and gameplay remain unverified.
+[Run1068](runs/1068-closure-admission/README.md) is the latest shared build: **649 compiled sources, 26 unresolved names / 28 references**, no executable. Startup, rendering and gameplay remain unverified.
 
 ## Effect C accepted; session helper next
 

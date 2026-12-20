@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-20. The latest shared build is [Run1051](iterations/v2/001-original-recovery/runs/1051-closure-batch-link/README.md): 612 compiled sources, **27 unresolved names / 29 references**, no executable. Runs1025-1051 recovered and admitted network and session-closure bodies (the last admissions in Run1033 and Run1051 changed no frontier name); the frontier last moved in Run1023 (28/30 -> 27/29). The audit passes with 7,734 native cases, 132 mutations and 1,486 source pins.
+Updated 2026-12-20. The latest shared build is [Run1068](iterations/v2/001-original-recovery/runs/1068-closure-admission/README.md): 649 compiled sources, **26 unresolved names / 28 references**, no executable - the first frontier reduction since Run1023, closing `004690f0` through its complete recovered cluster. Runs1038-1079 proved the cluster's bodies and Runs1068 admitted them after a measured declaration reconciliation (38 -> 26 names). The audit passes with 13,494 native cases, 352 mutations and 1,560 source pins.
 
 ## Original binary analysis
 
