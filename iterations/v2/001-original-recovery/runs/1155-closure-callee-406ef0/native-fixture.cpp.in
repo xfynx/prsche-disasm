@@ -1,0 +1,98 @@
+// Single self-contained body versus the original PE bytes. The receiver
+// structure, its embedded state block, the float constants and the ftol
+// boundary are proof-only transport; no production object layout is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "closure_callee_406ef0.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x8000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+static U logs[256],saved_logs[256];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void putf(void* p,float v){std::memcpy(p,&v,4);}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<256,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+float data_005b23f8=0.0f;
+float data_005b24a8=1.0f;
+float data_005b25bc=9.8f;
+long long __cdecl ftol_005a0f98(){
+ long long v;
+ __asm{fistp qword ptr v}
+ word(U(v));word(U(v>>32));
+ return v;
+}
+}
+struct R{unsigned short cw,sw;U before,after,result,b0,b1,s0,s1,d0,d1,p0,p1;B live0[10],live1[10];};
+static R invoke(void* f,void* self){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<void(__cdecl*)(void*)>(f)(self);
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>24);}
+ U* self=reinterpret_cast<U*>(arena+0x2000);
+ U* state=reinterpret_cast<U*>(arena+0x4000);
+ put(self+0x760/4,addr(state));
+ putf(reinterpret_cast<B*>(state)+0x94,(float)(scenario%9)-4.5f+0.25f);
+ put(state+0x54/4,0x51510000u+scenario);
+ putf(reinterpret_cast<B*>(state)+0xf4,(float)((int)(scenario%7)-3)*1.5f);
+ for(U i=0;i<7;++i)putf(reinterpret_cast<B*>(state)+0x60+4*i,(float)((int)((scenario+i)%5)+1)*0.5f);
+}
+static void run(void** original){
+ ++cases;init();U* self=reinterpret_cast<U*>(arena+0x2000);R a=invoke(original[0],self);
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::child_00406ef0),self);
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(addr(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_406ef0[]={@BODY_00406EF0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_406ef0,sizeof original_406ef0);
+ patch_call(pages,0x406ef0,0x011,0x005a0f98,addr(reinterpret_cast<const void*>(static_cast<long long(__cdecl*)()>(&porsche::ftol_005a0f98))));
+ patch_data(pages,0x045,0x005b23f8,addr(&porsche::data_005b23f8));
+ patch_data(pages,0x05b,0x005b24a8,addr(&porsche::data_005b24a8));
+ patch_data(pages,0x087,0x005b25bc,addr(&porsche::data_005b25bc));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
