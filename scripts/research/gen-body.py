@@ -22,6 +22,7 @@ parser.add_argument('--calls', default='')
 parser.add_argument('--data', default='')
 parser.add_argument('--includes', default='')
 parser.add_argument('--decls', default='')
+parser.add_argument('--supplement', default='')
 parser.add_argument('--query', default='')
 args = parser.parse_args()
 
@@ -32,6 +33,14 @@ at = runpy.run_path('scripts/research/verify-v2-native-batch.py')['pe_at']
 pe = (root / 'local/game/Porsche.exe').read_bytes()
 cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 index = [json.loads(l) for l in (root / 'research/binary-index/ghidra/Porsche.exe-ddd748fdbe6d/functions.jsonl').read_text().splitlines()]
+for extra in args.supplement.split(',') if args.supplement else []:
+    for line in (root / extra).read_text().splitlines():
+        if not line.strip():
+            continue
+        e = json.loads(line)
+        index.append(dict(entry_va=e['entry_va'], name='FUN_' + e['entry_va'],
+                          body_bytes=e['body_bytes'], ranges=[[e['entry_va'], e['end_va']]],
+                          source='supplemental:' + extra))
 va = int(args.va, 16)
 calls = {int(k, 16): v for k, v in (p.split('=') for p in args.calls.split(',') if p)}
 data = {int(k, 16): v for k, v in (p.split('=') for p in args.data.split(',') if p)}
