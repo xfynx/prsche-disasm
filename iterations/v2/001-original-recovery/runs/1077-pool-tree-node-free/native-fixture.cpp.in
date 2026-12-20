@@ -1,0 +1,138 @@
+// Single self-contained body versus the original PE bytes. The heap manager
+// pointer, its lock and free-list head, the holder, the node chain, its child
+// subtree and the payload objects are proof-only transport: every pointed-to
+// structure lives in the arena and every endpoint is a logging stub.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "pool_tree_node_free_1077.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+static U logs[64],saved_logs[64];
+static U saved_heap;
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u last=%08x %08x %08x %08x\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count,log_count>3?logs[log_count-4]:0,log_count>2?logs[log_count-3]:0,log_count>1?logs[log_count-2]:0,log_count?logs[log_count-1]:0);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<64,"log capacity");logs[log_count++]=v;}
+// Virtual slot 0 of a payload object: one stack argument (the delete flag) and
+// a callee-cleaned stack, so it is a third-parameter __fastcall.
+static const U vcall_marker=0x5643414cu; // 'VCAL'
+static void __fastcall payload_vtable_stub(void* self, void* unused_edx, void* arg){
+ (void)unused_edx;word(vcall_marker);word(self?U(reinterpret_cast<B*>(self)-arena):0xffffffffu);word(U(reinterpret_cast<std::uintptr_t>(arg)));
+}
+namespace porsche {
+void* heap_manager_005e4fe8=nullptr;
+std::uint32_t __cdecl application_release_0059f050(void* address){
+ word(0x59f050);word(address?U(reinterpret_cast<B*>(address)-arena):0xffffffffu);return 0;
+}
+void __fastcall heap_block_release_0059f420(void* self, void* unused_edx){
+ (void)unused_edx;word(0x59f420);word(self?U(reinterpret_cast<B*>(self)-arena):0xffffffffu);
+}
+void __cdecl heap_enter_005322b0(void* lock){word(0x5322b0);word(lock?U(reinterpret_cast<B*>(lock)-arena):0xffffffffu);}
+void __cdecl heap_leave_005322c0(void* lock){word(0x5322c0);word(lock?U(reinterpret_cast<B*>(lock)-arena):0xffffffffu);}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static void* test_holder;static void* test_node;
+static R invoke(void* f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<void(__fastcall*)(void*,void*,void*)>(f)(test_holder,0,test_node);
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+// Scenario matrix: node-chain length 0..4 walked through [8], a recursive
+// child on the last node, per-node released pointers and virtual payloads,
+// a heap lock value and a pre-populated or empty free-list head.
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*71u+(i>>3)*37u+scenario*29u+11u);
+ const U hb=0x6000+(scenario%2)*0x400;
+ porsche::heap_manager_005e4fe8=arena+hb;
+ put(arena+hb+0x28,0x9000u+scenario);
+ put(arena+hb+0x5c,(scenario%3)?addr(arena+0x2000+scenario*0x10):0u);
+ test_holder=arena+0x5000+(scenario%4)*0x20;
+ put(test_holder,0xdead0000u+scenario);
+ put(static_cast<B*>(test_holder)+4,0xdead1000u+scenario);
+ const U n=scenario%5;
+ test_node=n?arena+0x8000:nullptr;
+ for(U i=0;i<n;++i){
+  B* const node=arena+0x8000+i*0x100;
+  put(node+8,(i+1<n)?addr(arena+0x8000+(i+1)*0x100):0u);
+  put(node+0xc,(i+1==n&&scenario%3)?addr(arena+0x9000):0u);
+  put(node+0x50,((scenario+i)%3)?addr(arena+0xb000+i*0x10):0u);
+  put(node+0x54,((scenario+i)%2)?addr(arena+0xa000+i*0x10):0u);
+  B* const payload=((scenario+i)%2)?arena+0xc000+i*0x20:nullptr;
+  put(node+0x3c,payload?addr(payload):0u);
+  put(arena+0xd000,addr(reinterpret_cast<const void*>(&payload_vtable_stub)));
+  if(payload)put(payload,addr(arena+0xd000));
+  put(node+0x28,0xbad2000u+i);
+  put(node+0x2c,0xbad3000u+i);
+  put(node+4,0xbad1000u+i);
+ }
+ put(arena+0x9000+8,0u);
+ put(arena+0x9000+0xc,0u);
+ put(arena+0x9000+0x3c,0u);
+ put(arena+0x9000+0x50,addr(arena+0x9300));
+ put(arena+0x9000+0x54,addr(arena+0x9400));
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0]);std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;saved_heap=addr(porsche::heap_manager_005e4fe8);
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::pool_tree_node_free_0044c550));
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(saved_heap==addr(porsche::heap_manager_005e4fe8),"heap manager state");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_44c550[]={@BODY_0044C550@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_44c550,sizeof original_44c550);
+ patch_data(pages,0x04a,0x5e4fe8,addr(&porsche::heap_manager_005e4fe8));
+ // The recursive call must re-enter the relocated copy, not the unmapped image.
+ patch_call(pages,0x44c550,0x014,0x44c550,addr(pages));
+ patch_call(pages,0x44c550,0x023,0x59f050,addr(reinterpret_cast<const void*>(static_cast<std::uint32_t(__cdecl*)(void*)>(&porsche::application_release_0059f050))));
+ patch_call(pages,0x44c550,0x02c,0x59f050,addr(reinterpret_cast<const void*>(static_cast<std::uint32_t(__cdecl*)(void*)>(&porsche::application_release_0059f050))));
+ patch_call(pages,0x44c550,0x043,0x59f420,addr(reinterpret_cast<const void*>(static_cast<void(__fastcall*)(void*,void*)>(&porsche::heap_block_release_0059f420))));
+ patch_call(pages,0x44c550,0x055,0x5322b0,addr(reinterpret_cast<const void*>(static_cast<void(__cdecl*)(void*)>(&porsche::heap_enter_005322b0))));
+ patch_call(pages,0x44c550,0x066,0x5322c0,addr(reinterpret_cast<const void*>(static_cast<void(__cdecl*)(void*)>(&porsche::heap_leave_005322c0))));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
