@@ -149,7 +149,10 @@ Run1112: [transform-dispatch-kernels.jsonl](supplemental/transform-dispatch-kern
 adds 16 dispatch-table kernels of0055a930 (00559b70..0055a8a0) omitted from the
 automatic index, each a linear sweep to its first RET against SHA-checked raw PE bytes.
 The eight005b*kernels are not supplemented: Ghidra's625-byte005b0fce body spans them,
-so their boundaries need separate analysis. Semantics require native comparison.
+so their boundaries need separate analysis. Analysis (2026-12-20): each 005b* block
+ends with a `jmp` exactly at the next linker symbol, so they are internal labels of
+the single 005b0fce function, not separate kernels - only 005b0fce needs recovery.
+Semantics require native comparison.
 
 Run368: [mouse-callbacks-368.jsonl](supplemental/mouse-callbacks-368.jsonl) adds
 omitted00537020 completeRET24 and005370b0 exit against SHA-checked raw PE bytes.
