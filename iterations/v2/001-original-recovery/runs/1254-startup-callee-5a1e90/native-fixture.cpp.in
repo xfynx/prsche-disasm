@@ -1,0 +1,120 @@
+// Single self-contained body versus the original PE bytes. This body has no
+// external calls or data references: it is the MSVC stack-allocation probe
+// (size in EAX) that lowers ESP and restores ECX and the return address.
+// The wrapper drives it through ONE shared call site so both invocations
+// return to the same address, pre-touches the pages below ESP so the probe
+// reads stay inside committed stack, and restores ESP itself afterwards.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_5a1e90.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static U scenario,cases;
+static unsigned short test_cw;
+// Requested allocation size per scenario, crossing every branch of the probe.
+static const U size_table[20]={
+ 0,1,4,8,0x10,0xff,0x100,0xfff,0x1000,0x1001,
+ 0x1800,0x1fff,0x2000,0x2004,0x2500,0x3000,0x3008,0x2abc,0x1234,0x0555};
+static U g_size,g_before,g_after,g_eax_out,g_ecx_out,g_ebx_out,g_esi_out,g_edi_out;
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+// Naked driver: no frame of its own survives the probe; all state is captured.
+__declspec(naked) static void invoke_probe(void* f){
+    __asm{
+        push ebp
+        mov ebp, esp
+        push ebx
+        push esi
+        push edi
+        mov ebx, 0x11112222
+        mov esi, 0x33334444
+        mov edi, 0x55556666
+        mov ecx, 0x77778888
+        // Commit pages one at a time below ESP; the probe only READS them.
+        mov edx, esp
+        mov eax, 0x10000
+    touch_page:
+        sub edx, 0x1000
+        mov byte ptr [edx], 0
+        sub eax, 0x1000
+        jnz touch_page
+        mov edx, esp
+        mov g_before, esp
+        mov eax, g_size
+        call dword ptr [ebp + 8]
+        mov g_after, esp
+        mov g_eax_out, eax
+        mov g_ecx_out, ecx
+        mov g_ebx_out, ebx
+        mov g_esi_out, esi
+        mov g_edi_out, edi
+        mov esp, edx
+        pop edi
+        pop esi
+        pop ebx
+        pop ebp
+        ret
+    }
+}
+struct R{unsigned short cw,sw;U result,delta,ecx_out,eax_out,b0,b1,s0,s1,d0,d1,p0,p1,before,after;B live0[10],live1[10];};
+static R invoke(void* f,U size){
+ R r{};
+ g_size=size;
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov ebx,13579bdfh
+ mov esi,2468ace0h
+ mov edi,6a31c5e7h
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ invoke_probe(f);
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ r.delta=g_before-g_after;r.ecx_out=g_ecx_out;r.eax_out=g_eax_out;
+ require(r.before==r.after,"stack balance");
+ require(g_ebx_out==0x11112222u&&g_esi_out==0x33334444u&&g_edi_out==0x55556666u,"body nonvolatile registers");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"caller nonvolatile registers");
+ return r;
+}
+static void run(void** original){
+ ++cases;
+ const U size=size_table[scenario];
+ R a=invoke(original[0],size);
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_005a1e90),size);
+ require(a.delta==size,"original stack delta");
+ require(a.ecx_out==0x77778888u,"original ecx restored");
+ require(a.delta==b.delta,"stack delta");
+ require(a.ecx_out==b.ecx_out,"restored ecx");
+ require(a.eax_out==b.eax_out,"return address");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_5a1e90[]={@BODY_005A1E90@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_5a1e90,sizeof original_5a1e90);
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes_cw[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes_cw[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
