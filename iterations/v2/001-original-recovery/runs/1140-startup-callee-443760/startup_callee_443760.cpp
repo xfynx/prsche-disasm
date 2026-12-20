@@ -174,7 +174,7 @@ L_00443760_1a2:
         mov eax, dword ptr [ecx + 0x14]
         add eax, ecx
         push eax
-        call callee_005345a0
+        call child_005345a0
         mov ecx, dword ptr [data_00611610]
         add esp, 8
         mov esi, eax
@@ -240,20 +240,20 @@ L_00443760_279:
         lea ecx, [esp + 0x14]
         push ecx
         lea ecx, [esp + 0x10]
-        call callee_005239b0
+        call child_005239b0
         test al, al
         je L_00443760_3dc
         mov edx, dword ptr [esp + 0xc]
         push offset string_005cdad8
         push edx
-        call callee_00523e20
+        call child_00523e20
         add esp, 8
         test eax, eax
         jl L_00443760_3dc
         push 1
         push offset string_005cd658
         lea ecx, [esp + 0x14]
-        call callee_00523ad0
+        call child_00523ad0
         cmp eax, ebx
         mov dword ptr [data_006115f8], eax
         jbe L_00443760_3dc
@@ -280,7 +280,7 @@ L_00443760_35f:
         lea edx, [esp + 0x24]
         push edx
         push eax
-        call callee_00523e20
+        call child_00523e20
         add esp, 0x14
         xor esi, esi
 L_00443760_386:
@@ -302,7 +302,7 @@ L_00443760_3aa:
         push eax
         push edx
         lea ecx, [esp + 0x18]
-        call callee_00523ad0
+        call child_00523ad0
         mov ecx, dword ptr [data_006115f4]
         inc esi
         cmp esi, 0x12
@@ -317,7 +317,7 @@ L_00443760_3aa:
         pop ebp
 L_00443760_3dc:
         lea ecx, [esp + 0xc]
-        call callee_00523aa0
+        call child_00523aa0
         pop edi
         pop esi
         pop ebx

@@ -113,7 +113,7 @@ L_004409d0_0df:
         push ebp
         push 0x5cd658
         lea ecx, [esp + 0x28]
-        call callee_00523ad0
+        call child_00523ad0
         mov dword ptr [esp + 0x14], 0x3f800000
         mov ecx, dword ptr [esp + 0x14]
         mov dword ptr [esp + 0x18], 0x3f800000
@@ -392,42 +392,42 @@ L_004409d0_504:
         push ebp
         push 0x5cda90
         lea ecx, [esp + 0x28]
-        call callee_00523ad0
+        call child_00523ad0
         push ebp
         push 0x5cda84
         lea ecx, [esp + 0x28]
         mov dword ptr [esp + 0x68], eax
-        call callee_00523ad0
+        call child_00523ad0
         push 0x30564e45
         push 0x5cda74
         lea ecx, [esp + 0x28]
         mov dword ptr [esp + 0x6c], eax
-        call callee_00523ad0
+        call child_00523ad0
         push 0x30564e45
         push 0x5cda60
         lea ecx, [esp + 0x28]
         mov dword ptr [esp + 0x70], eax
-        call callee_00523ad0
+        call child_00523ad0
         push 0x30564e45
         push 0x5cda50
         lea ecx, [esp + 0x28]
         mov dword ptr [esp + 0x7c], eax
-        call callee_00523ad0
+        call child_00523ad0
         push 0x30564e45
         push 0x5cda3c
         lea ecx, [esp + 0x28]
         mov dword ptr [esp + 0x74], eax
-        call callee_00523ad0
+        call child_00523ad0
         push 0x30564e45
         push 0x5cda2c
         lea ecx, [esp + 0x28]
         mov dword ptr [esp + 0x80], eax
-        call callee_00523ad0
+        call child_00523ad0
         push 0x30564e45
         push 0x5cda18
         lea ecx, [esp + 0x28]
         mov dword ptr [esp + 0x78], eax
-        call callee_00523ad0
+        call child_00523ad0
         push 0x40c00000
         push 0x5cda0c
         lea ecx, [esp + 0x28]
