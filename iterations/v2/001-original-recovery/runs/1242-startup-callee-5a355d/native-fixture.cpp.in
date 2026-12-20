@@ -1,0 +1,117 @@
+// Single self-contained body versus the original PE bytes. The arena is
+// proof-only transport; every callee is a logging stub, so no production data
+// ownership or object layout is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_5a355d.hpp"
+using U=std::uint32_t;using B=unsigned char;
+alignas(4) static B arena[0x6000],saved_arena[0x6000];
+static U scenario,cases,log_count,saved_count;
+static U logs[4096],saved_logs[4096];
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U off(const void* p){return p?U(static_cast<const B*>(p)-arena):0xffffffffu;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<4096,"log capacity");logs[log_count++]=v;}
+// Proof-only boundary stubs. Each logs its arguments and returns a
+// deterministic value for the scenario.
+namespace porsche {
+int __cdecl callee_005a33d0(void* stream){
+ word(0x5a33d0);word(off(stream));
+ return static_cast<int>(scenario%11)-5;
+}
+int __cdecl formatter_stdio_flush_005a76a1(FormatterOriginalDescriptor32* d){
+ word(0x5a76a1);word(off(d));
+ return static_cast<int>(scenario);
+}
+std::int32_t __cdecl formatter_cleanup_file_aux_005a9ab8(std::uint32_t file_id,std::uint32_t offset,std::uint32_t origin){
+ word(0x5a9ab8);word(file_id);word(offset);word(origin);
+ return (scenario%6==0)?-1:static_cast<std::int32_t>(scenario);
+}
+std::int32_t* __cdecl formatter_lowio_errno_005a669e(){
+ word(0x5a669e);
+ return reinterpret_cast<std::int32_t*>(arena+0x2000+scenario*4);
+}
+}
+struct R{unsigned short cw,sw;U result,b0,b1,s0,s1,d0,d1,p0,p1,before,after;B live0[10],live1[10];};
+static R invoke(void* f,void* stream,void* buffer,int count){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov ebx,13579bdfh
+ mov esi,2468ace0h
+ mov edi,6a31c5e7h
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ // __cdecl: three stack arguments; the body ends in a plain RET.
+ U result=reinterpret_cast<U(__cdecl*)(void*,void*,int)>(f)(stream,buffer,count);
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(result==r.result,"return register capture");
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+ return r;
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+ // Flag values chosen to reach every branch: invalid, 0x80 set, size path,
+ // al&1 without al&8, ah&4 set, neutral, and the zero-mask error path.
+ static const U flag_values[8]={0x0000u,0x0099u,0x0109u,0x0101u,0x0409u,0x0042u,0x0083u,0x0020u};
+ U* fields=reinterpret_cast<U*>(arena+0x5000);
+ fields[3]=flag_values[scenario%8];     // descriptor flags at +0xc
+ fields[4]=scenario%40;                 // handle at +0x10
+ fields[6]=0x40+scenario;               // spare word at +0x18
+}
+static void run(void** original){
+ ++cases;init();
+ void* stream=arena+0x5000;
+ void* buffer=arena+0x1000+scenario*8;
+ int count=static_cast<int>(scenario%5);
+ R a=invoke(original[0],stream,buffer,count);
+ std::memcpy(saved_arena,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::callee_005a355d),stream,buffer,count);
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"whole arena/unknown state");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(addr(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_5a355d[]={@BODY_005A355D@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_5a355d,sizeof original_5a355d);
+ patch_call(pages,0x5a355d,0x2a,0x005a33d0,addr(&porsche::callee_005a33d0));
+ patch_call(pages,0x5a355d,0x37,0x005a76a1,addr(&porsche::formatter_stdio_flush_005a76a1));
+ patch_call(pages,0x5a355d,0x67,0x005a9ab8,addr(&porsche::formatter_cleanup_file_aux_005a9ab8));
+ patch_call(pages,0x5a355d,0x7c,0x005a669e,addr(&porsche::formatter_lowio_errno_005a669e));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
