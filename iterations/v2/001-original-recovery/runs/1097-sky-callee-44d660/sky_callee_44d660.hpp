@@ -3,8 +3,8 @@
 #include <cstdint>
 #include "porsche/application_context_base.hpp"
 namespace porsche {
-void __fastcall child_00536220(void* self, void* unused_edx, void* arg);
-void __fastcall child_00423840(void* slot, void* unused_edx);
-void __fastcall child_0044db20(void* self, void* unused_edx, void* arg);
+void __fastcall application_context_child_notify_00536220(void* self, void* unused_edx, void* arg);
+void __fastcall scene_tree_node_advance_00423840(void* slot, void* unused_edx);
+void __fastcall pool_tree_release_0044db20(void* self, void* unused_edx, void* arg);
 void __cdecl child_0044d660();
 }

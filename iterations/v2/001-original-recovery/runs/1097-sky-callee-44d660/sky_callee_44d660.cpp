@@ -24,7 +24,7 @@ L_0044d660_017:
         mov ecx, dword ptr [eax + 0x18]
         push ecx
         mov ecx, dword ptr [esi]
-        call child_00536220
+        call application_context_child_notify_00536220
         jmp L_0044d660_03a
 L_0044d660_02b:
         mov eax, dword ptr [eax + 0x18]
@@ -36,7 +36,7 @@ L_0044d660_02b:
         call dword ptr [edx]
 L_0044d660_03a:
         lea ecx, [esp + 8]
-        call child_00423840
+        call scene_tree_node_advance_00423840
         mov eax, dword ptr [esi + 8]
         mov ecx, dword ptr [eax]
         mov eax, dword ptr [esp + 8]
@@ -56,7 +56,7 @@ L_0044d660_064:
         mov edx, dword ptr [esi + 0xc]
         mov ecx, edi
         push edx
-        call child_0044db20
+        call pool_tree_release_0044db20
         mov ebp, dword ptr [esi + 8]
         push 0
         push 0x20
