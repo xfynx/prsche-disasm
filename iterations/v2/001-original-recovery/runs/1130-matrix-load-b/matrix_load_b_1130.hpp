@@ -9,13 +9,13 @@ extern std::uint32_t transform_offset_dirty_006a3b58;
 extern std::uint32_t transform_src_flag_006a3b34;
 extern std::uint32_t transform_offset_scratch_006a6500[4];
 extern std::uint32_t transform_cache_dirty_005e19c8;
-extern std::uint32_t transform_projection_scale_x_005e19b8;
-extern std::uint32_t transform_projection_scale_y_005e19bc;
+extern const float transform_projection_scale_x_005e19b8;
+extern const float transform_projection_scale_y_005e19bc;
 extern std::uint32_t transform_matrix_cache_006a6510;
 extern std::uint32_t transform_matrix_cache_006a6514;
 extern std::uint32_t transform_offset_cache_006a6520;
 extern std::uint32_t transform_offset_cache_006a6524;
-extern std::uint32_t transform_projection_center_x_005e19c0;
-extern std::uint32_t transform_projection_center_y_005e19c4;
+extern const float transform_projection_center_x_005e19c0;
+extern const float transform_projection_center_y_005e19c4;
 void __cdecl transform_matrix_load_b_005b0df3();
 }
