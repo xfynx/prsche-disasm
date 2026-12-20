@@ -1,0 +1,173 @@
+// Single self-contained body versus the original PE bytes. The arena is
+// proof-only transport; every callee, import slot and CRT error cell is a
+// logging stub, so no production file ownership or descriptor layout is
+// claimed. callee_005a1e90 models the original alloca probe (size in eax):
+// pop return, move esp down, push return.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_5ae591.hpp"
+using U=std::uint32_t;using B=unsigned char;
+alignas(4) static B arena[0x4000],saved_arena[0x4000];
+static U scenario,cases,log_count,saved_count,write_index,setmode_index;
+static U logs[8192],saved_logs[8192];
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<8192,"log capacity");logs[log_count++]=v;}
+// Scenario tables: fd, seek answers, requested size delta, write behaviour.
+static const U fd_table[20]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19};
+static const int cur_table[20]={0x100,-1,0x100,0x100,0x100,0x100,0x100,0x100,0x100,0x100,0x40,0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x80};
+static const int end_table[20]={0x80,0x80,-1,0x100,0x100,0x80,0x80,0x80,0x80,0x80,0x80,0x100,0x100,0x100,0x100,0x100,0x100,0x100,0x100,0x100};
+static const int delta_table[20]={0x180,0,0,-0x80,-0x80,0x40,0x40,0x2500,0x3000,0,0x100,0,0x20,-0x40,0x1500,0x180,0x100,0x2000,0x50,0};
+static int write_ret(U count){
+ const U index=write_index++;
+ switch(scenario){
+  case 5: case 6: return -1;
+  case 8: return index==0?static_cast<int>(count/2):static_cast<int>(count);
+  case 14: return (index%2)==0?0x800:static_cast<int>(count);
+  default: return static_cast<int>(count);
+ }
+}
+static U buffer_checksum(const void* buffer,U count){
+ const B* bytes=static_cast<const B*>(buffer);
+ U sum=0x1234567u;
+ for(U i=0;i<count;++i)sum=(sum<<5)+sum+bytes[i]+i;
+ return sum;
+}
+namespace porsche {
+void* import_SetEndOfFile_005b2240=nullptr;
+static std::uint32_t errno_value=0,doserrno_value=0;
+std::int32_t* __cdecl formatter_lowio_errno_005a669e(){word(0x5a669e);return reinterpret_cast<std::int32_t*>(&errno_value);}
+std::uint32_t* __cdecl formatter_lowio_doserrno_005a66a7(){word(0x5a66a7);return &doserrno_value;}
+std::int32_t __cdecl formatter_output_seek_inner_005a9b1d(std::uint32_t fd,std::uint32_t position,std::uint32_t origin){
+ word(0x5a9b1d);word(fd);word(position);word(origin);
+ if(origin==1)return cur_table[scenario];
+ if(origin==2)return end_table[scenario];
+ return 0;
+}
+void* __cdecl formatter_crt_memset_005abe90(void* dst,int value,std::uint32_t count){
+ word(0x5abe90);word(dst?1u:0u);word(static_cast<U>(value));word(count);
+ return std::memset(dst,value,count);
+}
+std::int32_t __cdecl crt_setmode_005aea10(std::uint32_t fd,std::uint32_t mode){
+ word(0x5aea10);word(fd);word(mode);
+ const std::uint32_t index=setmode_index++;
+ return static_cast<std::int32_t>(index==0?0x4000u+scenario:0x8000u+scenario);
+}
+std::int32_t __cdecl formatter_output_write_inner_005a9eae(std::uint32_t fd,const void* buffer,std::int32_t count){
+ word(0x5a9eae);word(fd);word(buffer?1u:0u);word(static_cast<U>(count));
+ word((buffer&&count>0)?buffer_checksum(buffer,static_cast<U>(count)):0u);
+ return write_ret(static_cast<U>(count));
+}
+std::uint32_t __cdecl formatter_lowio_handle_005ab6e4(std::uint32_t fd){
+ word(0x5ab6e4);word(fd);return 0x700u+fd*4u;
+}
+std::uint32_t __cdecl render_win_last_error_005b213c(){
+ word(0x5b213c);return scenario==4?5u:0x6du;
+}
+__declspec(naked) void callee_005a1e90(){
+ __asm{
+  pop ecx
+  sub esp, eax
+  push ecx
+  ret
+ }
+}
+}
+static void* get_last_error_slot=nullptr;
+static int __stdcall set_end_of_file_stub(void* handle){
+ word(0x5b2240);word(addr(handle));
+ return scenario==4?0:1;
+}
+struct R{unsigned short cw,sw;U result,b0,b1,s0,s1,d0,d1,p0,p1,before,after;B live0[10],live1[10];};
+static R invoke(void* f,U fd,int size){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov ebx,13579bdfh
+ mov esi,2468ace0h
+ mov edi,6a31c5e7h
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ U result=reinterpret_cast<U(__cdecl*)(U,int)>(f)(fd,size);
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(result==r.result,"return register capture");
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+ return r;
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);write_index=0;setmode_index=0;
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+ porsche::import_SetEndOfFile_005b2240=reinterpret_cast<void*>(&set_end_of_file_stub);
+ get_last_error_slot=reinterpret_cast<void*>(&porsche::render_win_last_error_005b213c);
+ porsche::errno_value=scenario+0x10u;
+ porsche::doserrno_value=(scenario==6)?0x83u:5u;
+}
+static void run(void** original){
+ ++cases;init();
+ const U fd=fd_table[scenario];
+ const int size=end_table[scenario]+delta_table[scenario];
+ R a=invoke(original[0],fd,size);
+ std::memcpy(saved_arena,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ const U saved_errno=porsche::errno_value,saved_doserrno=porsche::doserrno_value;
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_005ae591),fd,size);
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"whole arena/unknown state");
+ require(saved_errno==porsche::errno_value&&saved_doserrno==porsche::doserrno_value,"error cells");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(addr(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_5ae591[]={@BODY_005AE591@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_5ae591,sizeof original_5ae591);
+ patch_call(pages,0x5ae591,0x08,0x005a1e90,addr(&porsche::callee_005a1e90));
+ patch_call(pages,0x5ae591,0x17,0x005a9b1d,addr(&porsche::formatter_output_seek_inner_005a9b1d));
+ patch_call(pages,0x5ae591,0x33,0x005a9b1d,addr(&porsche::formatter_output_seek_inner_005a9b1d));
+ patch_call(pages,0x5ae591,0x5b,0x005abe90,addr(&porsche::formatter_crt_memset_005abe90));
+ patch_call(pages,0x5ae591,0x68,0x005aea10,addr(&porsche::crt_setmode_005aea10));
+ patch_call(pages,0x5ae591,0x86,0x005a9eae,addr(&porsche::formatter_output_write_inner_005a9eae));
+ patch_call(pages,0x5ae591,0x9b,0x005a66a7,addr(&porsche::formatter_lowio_doserrno_005a66a7));
+ patch_call(pages,0x5ae591,0xa5,0x005a669e,addr(&porsche::formatter_lowio_errno_005a669e));
+ patch_call(pages,0x5ae591,0xb9,0x005aea10,addr(&porsche::crt_setmode_005aea10));
+ patch_call(pages,0x5ae591,0xcc,0x005a9b1d,addr(&porsche::formatter_output_seek_inner_005a9b1d));
+ patch_call(pages,0x5ae591,0xd4,0x005ab6e4,addr(&porsche::formatter_lowio_handle_005ab6e4));
+ patch_data(pages,0xdf,0x005b2240,addr(&porsche::import_SetEndOfFile_005b2240));
+ patch_call(pages,0x5ae591,0xf0,0x005a669e,addr(&porsche::formatter_lowio_errno_005a669e));
+ patch_data(pages,0xfd,0x005b213c,addr(&get_last_error_slot));
+ patch_call(pages,0x5ae591,0x103,0x005a66a7,addr(&porsche::formatter_lowio_doserrno_005a66a7));
+ patch_call(pages,0x5ae591,0x112,0x005a9b1d,addr(&porsche::formatter_output_seek_inner_005a9b1d));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes_cw[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes_cw[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
