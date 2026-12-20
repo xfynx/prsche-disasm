@@ -1,0 +1,228 @@
+// Differential fixture for 005b0ecc: conditional SSE shuffle of the matrix
+// and offset caches, projection-cell refresh, MXCSR update, and the scratch
+// pointers returned in EDX/ECX with xmm4..xmm7 loaded. Data cells are
+// proof-only transport patched into the original bytes.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "matrix_load_c_1131.hpp"
+
+using U = std::uint32_t;
+using B = unsigned char;
+
+static B arena[0x1000];
+static U scenario, cases, test_mxcsr;
+static unsigned short test_cw;
+
+static void require(bool b, const char* s) {
+    if (!b) { std::printf("divergence %s case=%u scenario=%u\n", s, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+
+namespace porsche {
+std::uint32_t transform_matrix_dirty_006a3b5c;
+const void* transform_matrix_006a3b38;
+__declspec(align(16)) std::uint32_t transform_matrix_scratch_006a64d0[12];
+std::uint32_t transform_offset_dirty_006a3b58;
+std::uint32_t transform_src_flag_006a3b34;
+__declspec(align(16)) std::uint32_t transform_offset_scratch_006a6500[4];
+std::uint32_t transform_cache_dirty_005e19c8;
+std::uint32_t transform_projection_scale_x_005e19b8;
+std::uint32_t transform_matrix_cache_006a6518;
+std::uint32_t transform_projection_scale_y_005e19bc;
+std::uint32_t transform_matrix_cache_006a6514;
+std::uint32_t transform_projection_center_x_005e19c0;
+std::uint32_t transform_offset_cache_006a6528;
+std::uint32_t transform_projection_center_y_005e19c4;
+std::uint32_t transform_offset_cache_006a6524;
+std::uint32_t transform_saved_mxcsr_006a6540;
+std::uint32_t transform_active_mxcsr_006a6544;
+}
+
+static void* call_target;
+static U call_eax, call_edx, call_ecx, call_edi, call_mxcsr;
+__declspec(align(16)) static B cap_xmm[64];
+
+struct R {
+    unsigned short cw, sw;
+    U eax_, edx_, ecx_, edi_, mxcsr, before, after, b0, b1, s0, s1, d0, d1, p0, p1;
+    B live0[10], live1[10], xmm[64];
+};
+
+static R invoke(void* f) {
+    R r{};
+    call_target = f;
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        ldmxcsr dword ptr [test_mxcsr]
+        mov r.before, esp
+        mov r.b0, ebx
+        mov r.s0, esi
+        mov r.p0, ebp
+        push ebx
+        push esi
+        push edi
+        push ebp
+        mov edi, 0x5a5a5a5a
+        mov ebx, dword ptr [call_target]
+        call ebx
+        mov dword ptr [call_eax], eax
+        mov dword ptr [call_edx], edx
+        mov dword ptr [call_ecx], ecx
+        mov dword ptr [call_edi], edi
+        movaps xmmword ptr [cap_xmm], xmm4
+        movaps xmmword ptr [cap_xmm + 16], xmm5
+        movaps xmmword ptr [cap_xmm + 32], xmm6
+        movaps xmmword ptr [cap_xmm + 48], xmm7
+        stmxcsr dword ptr [call_mxcsr]
+        pop ebp
+        pop edi
+        pop esi
+        pop ebx
+        mov r.after, esp
+        mov r.b1, ebx
+        mov r.s1, esi
+        mov r.p1, ebp
+        fnstcw r.cw
+        fnstsw r.sw
+        fstp tbyte ptr r.live0
+        fstp tbyte ptr r.live1
+        fnclex
+        ldmxcsr dword ptr [test_mxcsr]
+    }
+    r.eax_ = call_eax; r.edx_ = call_edx; r.ecx_ = call_ecx; r.edi_ = call_edi; r.mxcsr = call_mxcsr;
+    std::memcpy(r.xmm, cap_xmm, sizeof r.xmm);
+    return r;
+}
+
+static U snapshot[64];
+static U snapshot_count;
+static void snap() {
+    using namespace porsche;
+    snapshot_count = 0;
+    snapshot[snapshot_count++] = transform_matrix_dirty_006a3b5c;
+    snapshot[snapshot_count++] = transform_offset_dirty_006a3b58;
+    snapshot[snapshot_count++] = transform_cache_dirty_005e19c8;
+    snapshot[snapshot_count++] = U(transform_matrix_006a3b38);
+    snapshot[snapshot_count++] = transform_src_flag_006a3b34;
+    for (U i = 0; i < 12; ++i) snapshot[snapshot_count++] = transform_matrix_scratch_006a64d0[i];
+    for (U i = 0; i < 4; ++i) snapshot[snapshot_count++] = transform_offset_scratch_006a6500[i];
+    snapshot[snapshot_count++] = transform_matrix_cache_006a6518;
+    snapshot[snapshot_count++] = transform_matrix_cache_006a6514;
+    snapshot[snapshot_count++] = transform_offset_cache_006a6528;
+    snapshot[snapshot_count++] = transform_offset_cache_006a6524;
+    snapshot[snapshot_count++] = transform_projection_scale_x_005e19b8;
+    snapshot[snapshot_count++] = transform_projection_scale_y_005e19bc;
+    snapshot[snapshot_count++] = transform_projection_center_x_005e19c0;
+    snapshot[snapshot_count++] = transform_projection_center_y_005e19c4;
+    snapshot[snapshot_count++] = transform_saved_mxcsr_006a6540;
+    snapshot[snapshot_count++] = transform_active_mxcsr_006a6544;
+}
+
+static void init() {
+    using namespace porsche;
+    for (U i = 0; i < sizeof arena; ++i)
+        arena[i] = B(i * 167u + (i >> 3) * 13u + scenario * 97u + 5u);
+    const U pats[8] = {0x3f800001u,0xc0e00000u,0x80000000u,0x007fffffu,
+                       0x7f7fffffu,0x7fc12345u,0x7f800000u,0x3eaaaaabu};
+    transform_matrix_006a3b38 = arena + 0x100 + scenario * 0x20;
+    transform_src_flag_006a3b34 = U(arena + 0x400 + scenario * 0x10);
+    transform_matrix_dirty_006a3b5c = (scenario & 1) ? 1u : 0u;
+    transform_offset_dirty_006a3b58 = (scenario & 2) ? 1u : 0u;
+    transform_cache_dirty_005e19c8 = (scenario & 4) ? 1u : 0u;
+    for (U i = 0; i < 12; ++i) transform_matrix_scratch_006a64d0[i] = 0xcccc0000u + i;
+    for (U i = 0; i < 4; ++i) transform_offset_scratch_006a6500[i] = 0xdddd0000u + i;
+    transform_matrix_cache_006a6518 = pats[(scenario + 1) % 8];
+    transform_matrix_cache_006a6514 = pats[(scenario + 2) % 8];
+    transform_offset_cache_006a6528 = pats[(scenario + 3) % 8];
+    transform_offset_cache_006a6524 = pats[(scenario + 4) % 8];
+    transform_projection_scale_x_005e19b8 = pats[(scenario + 5) % 8];
+    transform_projection_scale_y_005e19bc = pats[(scenario + 6) % 8];
+    transform_projection_center_x_005e19c0 = pats[(scenario + 7) % 8];
+    transform_projection_center_y_005e19c4 = pats[(scenario) % 8];
+    transform_saved_mxcsr_006a6540 = 0xeeee0000u + scenario;
+    transform_active_mxcsr_006a6544 = 0xffff0000u + scenario;
+}
+
+static void run(void** original) {
+    using namespace porsche;
+    ++cases;
+    test_mxcsr = 0x1f80u | ((scenario & 3u) << 13) | (scenario & 0x3fu);
+    init();
+    R a = invoke(original[0]);
+    snap();
+    U sa[64]; std::memcpy(sa, snapshot, sizeof snapshot); U na = snapshot_count;
+
+    init();
+    R b = invoke(reinterpret_cast<void*>(&transform_matrix_load_c_005b0ecc));
+    snap();
+    require(na == snapshot_count && !std::memcmp(sa, snapshot, na * sizeof(U)), "globals");
+    require(a.edx_ == b.edx_, "return edx");
+    require(a.ecx_ == b.ecx_, "return ecx");
+    require(a.edi_ == b.edi_, "scratch register edi");
+    require(a.mxcsr == b.mxcsr, "mxcsr");
+    require(!std::memcmp(a.xmm, b.xmm, sizeof a.xmm), "xmm4..xmm7");
+    require(a.cw == b.cw, "x87 control word");
+    require((a.sw & 0x383f) == (b.sw & 0x383f), "x87 status top");
+    require(a.before == a.after && b.before == b.after, "stack cleanup");
+    require(a.b0 == a.b1 && a.s0 == a.s1 && a.p0 == a.p1, "nonvolatile original");
+    require(b.b0 == b.b1 && b.s0 == b.s1 && b.p0 == b.p1, "nonvolatile cpp");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+}
+
+static U rd(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void patch_data(B* p, U off, U expected, U target) {
+    require(rd(p + off) == expected, "raw data identity");
+    std::memcpy(p + off, &target, 4);
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B body[] = {@BODY_5B0ECC@};
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memset(pages, 0xcc, 4096);
+    std::memcpy(pages, body, sizeof body);
+
+    patch_data(pages, 0x002, 0x6a3b5c, reinterpret_cast<U>(&porsche::transform_matrix_dirty_006a3b5c));
+    patch_data(pages, 0x00b, 0x6a3b38, reinterpret_cast<U>(&porsche::transform_matrix_006a3b38));
+    patch_data(pages, 0x010, 0x6a64d0, reinterpret_cast<U>(porsche::transform_matrix_scratch_006a64d0));
+    patch_data(pages, 0x016, 0x6a3b5c, reinterpret_cast<U>(&porsche::transform_matrix_dirty_006a3b5c));
+    patch_data(pages, 0x054, 0x6a3b58, reinterpret_cast<U>(&porsche::transform_offset_dirty_006a3b58));
+    patch_data(pages, 0x05d, 0x6a3b34, reinterpret_cast<U>(&porsche::transform_src_flag_006a3b34));
+    patch_data(pages, 0x062, 0x6a6500, reinterpret_cast<U>(porsche::transform_offset_scratch_006a6500));
+    patch_data(pages, 0x068, 0x6a3b58, reinterpret_cast<U>(&porsche::transform_offset_dirty_006a3b58));
+    patch_data(pages, 0x082, 0x5e19c8, reinterpret_cast<U>(&porsche::transform_cache_dirty_005e19c8));
+    patch_data(pages, 0x08b, 0x5e19c8, reinterpret_cast<U>(&porsche::transform_cache_dirty_005e19c8));
+    patch_data(pages, 0x095, 0x5e19b8, reinterpret_cast<U>(&porsche::transform_projection_scale_x_005e19b8));
+    patch_data(pages, 0x09b, 0x6a6518, reinterpret_cast<U>(&porsche::transform_matrix_cache_006a6518));
+    patch_data(pages, 0x0a1, 0x5e19bc, reinterpret_cast<U>(&porsche::transform_projection_scale_y_005e19bc));
+    patch_data(pages, 0x0ad, 0x6a6514, reinterpret_cast<U>(&porsche::transform_matrix_cache_006a6514));
+    patch_data(pages, 0x0b3, 0x5e19c0, reinterpret_cast<U>(&porsche::transform_projection_center_x_005e19c0));
+    patch_data(pages, 0x0b9, 0x6a6528, reinterpret_cast<U>(&porsche::transform_offset_cache_006a6528));
+    patch_data(pages, 0x0bf, 0x5e19c4, reinterpret_cast<U>(&porsche::transform_projection_center_y_005e19c4));
+    patch_data(pages, 0x0c5, 0x6a6524, reinterpret_cast<U>(&porsche::transform_offset_cache_006a6524));
+    patch_data(pages, 0x0cc, 0x6a6540, reinterpret_cast<U>(&porsche::transform_saved_mxcsr_006a6540));
+    patch_data(pages, 0x0d2, 0x6a6540, reinterpret_cast<U>(&porsche::transform_saved_mxcsr_006a6540));
+    patch_data(pages, 0x0de, 0x6a6544, reinterpret_cast<U>(&porsche::transform_active_mxcsr_006a6544));
+    patch_data(pages, 0x0e5, 0x6a6544, reinterpret_cast<U>(&porsche::transform_active_mxcsr_006a6544));
+    patch_data(pages, 0x0ea, 0x6a64d0, reinterpret_cast<U>(porsche::transform_matrix_scratch_006a64d0));
+    patch_data(pages, 0x0ef, 0x6a6500, reinterpret_cast<U>(porsche::transform_offset_scratch_006a6500));
+
+    void* original[1] = {pages};
+    unsigned short saved_cw; __asm fnstcw saved_cw
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario) run(original);
+    }
+    __asm { fnclex
+        fldcw saved_cw }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
