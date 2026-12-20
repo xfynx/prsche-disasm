@@ -4,5 +4,5 @@
 namespace porsche {
 std::int32_t __cdecl child_005240a0(void*, void*);
 std::int32_t __cdecl crt_atoi_005a1f4a(const char*);
-void __cdecl child_00523ad0();
+int __fastcall child_00523ad0(void* self, void* unused_edx, std::uint32_t, std::uint32_t);
 }
