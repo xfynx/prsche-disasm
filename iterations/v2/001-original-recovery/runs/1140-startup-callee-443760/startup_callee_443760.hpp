@@ -21,7 +21,7 @@ void __fastcall child_00447920(void* self, void* unused_edx, void* arg1, std::ui
 void __cdecl callee_00444130(void* a0, void* a1, void* a2, void* a3, void* a4, void* a5, void* a6);
 std::uint8_t __fastcall child_005239b0(void* self, void* unused_edx, void* arg);
 int __cdecl child_00523e20(void* a, void* b);
-void __cdecl child_00523ad0();
+int __fastcall child_00523ad0(void* self, void* unused_edx, std::uint32_t, std::uint32_t);
 void __fastcall child_00523aa0(void* self, void* unused_edx);
 void __cdecl child_005345a0(void* self, void* argument);
 extern std::uint32_t sky_global_00611614;

@@ -9,7 +9,7 @@ int __cdecl formatter_005a0fbf(char* out, const char* format, ...);
 void __fastcall scene_stage_table_load_0044d270(void* self, void* unused_edx, const char* path, std::uint32_t zero);
 std::uint8_t __fastcall child_005239b0(void* self, void* unused_edx, void* arg);
 int __cdecl child_00523e20(void* a, void* b);
-void __cdecl child_00523ad0();
+int __fastcall child_00523ad0(void* self, void* unused_edx, std::uint32_t, std::uint32_t);
 void* __fastcall callee_00523bc0(void* self, void* unused_edx, void* a, void* b, void* c);
 void* __cdecl application_context_member_storage_004211d0(std::uint32_t bytes, std::uint32_t mode);
 void __cdecl callee_00441440(void* a0, void* a1, void* a2, void* a3);
