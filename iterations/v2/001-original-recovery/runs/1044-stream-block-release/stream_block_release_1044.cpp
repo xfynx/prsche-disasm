@@ -11,7 +11,7 @@ __declspec(naked) void __cdecl sim_stream_block_release_0045dd10() {
         test esi, esi
         je L_0045dd10_01b
         mov ecx, esi
-        call stream_block_teardown_00460ab0
+        call sim_stream_teardown_child_00460ab0
         push esi
         call application_release_0059f050
         add esp, 4

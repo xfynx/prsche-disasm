@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void __fastcall stream_block_teardown_00460ab0(void*);
+void __fastcall sim_stream_teardown_child_00460ab0(void* self, void* unused_edx);
 std::uint32_t __cdecl application_release_0059f050(void*);
 void __fastcall scene_flare_teardown_0045db10(void*,void*);
 std::uint32_t __cdecl free_00531f90(void*);
