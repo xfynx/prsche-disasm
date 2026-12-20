@@ -1,0 +1,149 @@
+// Single self-contained body versus the original PE bytes. The body is pure
+// register/stack red-black tree surgery: it has no call and no absolute data
+// operand, so the original bytes are copied verbatim and no relocation is
+// patched. Scenario state is a valid red-black tree built in the arena; the
+// four pointer arguments point at the tree root and the leftmost/rightmost
+// cells. The arena, the three cells, the return register and x87 state are
+// compared between the original and the translation.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "stage_tree_grow_1067.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static U scenario,cases,log_count;
+static U logs[32];
+static unsigned short test_cw;
+
+struct Node { B color; B pad[3]; Node* parent; Node* left; Node* right; };
+static_assert(sizeof(Node)==16,"node layout");
+static Node* pool;
+static int keys[64];
+static U used;
+static Node* tree_root;
+static Node* order[64];
+static U order_count;
+static Node* target;
+static Node* root_cell;
+static Node* left_cell;
+static Node* right_cell;
+
+// The original body's color convention: 0 = red, 1 = black.
+static void word(U v){ if(log_count<32) logs[log_count++]=v; }
+static int keyof(Node* n){ return keys[n-pool]; }
+static Node* make(int k){
+ Node* n=&pool[used];keys[used]=k;order[order_count++]=n;++used;
+ std::memset(n,0,sizeof *n);n->color=0;return n;
+}
+static void rotl(Node* x){
+ Node* y=x->right;x->right=y->left;if(y->left)y->left->parent=x;
+ y->parent=x->parent;
+ if(!x->parent)tree_root=y;else if(x==x->parent->left)x->parent->left=y;else x->parent->right=y;
+ y->left=x;x->parent=y;
+}
+static void rotr(Node* x){
+ Node* y=x->left;x->left=y->right;if(y->right)y->right->parent=x;
+ y->parent=x->parent;
+ if(!x->parent)tree_root=y;else if(x==x->parent->right)x->parent->right=y;else x->parent->left=y;
+ y->right=x;x->parent=y;
+}
+static void insert_fix(Node* z){
+ while(z->parent&&z->parent->color==0){
+  Node* gp=z->parent->parent;
+  if(z->parent==gp->left){
+   Node* y=gp->right;
+   if(y&&y->color==0){z->parent->color=1;y->color=1;gp->color=0;z=gp;}
+   else{if(z==z->parent->right){z=z->parent;rotl(z);}z->parent->color=1;gp->color=0;rotr(gp);}
+  }else{
+   Node* y=gp->left;
+   if(y&&y->color==0){z->parent->color=1;y->color=1;gp->color=0;z=gp;}
+   else{if(z==z->parent->left){z=z->parent;rotr(z);}z->parent->color=1;gp->color=0;rotl(gp);}
+  }
+ }
+ tree_root->color=1;
+}
+static void insert(int k){
+ Node* z=make(k);Node* y=nullptr;Node* x=tree_root;
+ while(x){y=x;if(k<keyof(x))x=x->left;else x=x->right;}
+ z->parent=y;
+ if(!y)tree_root=z;else if(k<keyof(y))y->left=z;else y->right=z;
+ insert_fix(z);
+}
+static Node* minimum(Node* n){while(n->left)n=n->left;return n;}
+static Node* maximum(Node* n){while(n->right)n=n->right;return n;}
+
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+typedef void* (__cdecl *Fn)(void*,void**,void**,void**);
+static R invoke(void* f,void* node,Node** root,Node** lm,Node** rm){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ void* ret=reinterpret_cast<Fn>(f)(node,reinterpret_cast<void**>(root),reinterpret_cast<void**>(lm),reinterpret_cast<void**>(rm));
+ r.result=reinterpret_cast<U>(ret);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(((i*2654435761u)>>13)^(scenario*97u+i/131u));
+ pool=reinterpret_cast<Node*>(arena+0x4000);
+ used=0;order_count=0;tree_root=nullptr;
+ int n=6+int(scenario%15);
+ int perm[64];
+ for(int i=0;i<n;++i)perm[i]=i;
+ for(int i=n-1;i>0;--i){int j=int((U(i)*7u+scenario*13u+5u)%U(i+1));int t=perm[i];perm[i]=perm[j];perm[j]=t;}
+ for(int i=0;i<n;++i)insert(perm[i]);
+ root_cell=tree_root;
+ left_cell=minimum(tree_root);
+ right_cell=maximum(tree_root);
+ target=order[(scenario*5u+3u)%order_count];
+ word(U(n));word(U((scenario*5u+3u)%order_count));
+}
+static void run(void** original){
+ ++cases;init();
+ Node* t=target;
+ R a=invoke(original[0],t,&root_cell,&left_cell,&right_cell);
+ Node* aroot=root_cell;Node* al=left_cell;Node* am=right_cell;
+ static B snapshot[sizeof arena];std::memcpy(snapshot,arena,sizeof arena);
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::sim_stage_tree_grow_0043fae0),t,&root_cell,&left_cell,&right_cell);
+ require(aroot==root_cell&&al==left_cell&&am==right_cell,"root/left/right cells");
+ require(!std::memcmp(snapshot,arena,sizeof arena),"arena");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_43fae0[]={@BODY_0043FAE0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_43fae0,sizeof original_43fae0);
+ // No call and no absolute data operand in this body: nothing to patch.
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
