@@ -78,6 +78,12 @@ for i in ins:
     text = i.mnemonic + (' ' + op if op else '')
     if i.mnemonic.startswith(('rep ', 'repne ')):
         text = i.mnemonic.split()[0] + ' ' + i.mnemonic.split()[1]
+    elif i.mnemonic in ('fmul', 'fmulp') and op.startswith('st('):
+        text = i.mnemonic + ' ' + (op + ',st' if i.mnemonic == 'fmulp' else 'st,' + op)
+    elif i.mnemonic == 'faddp' and op.startswith('st('):
+        text = 'faddp ' + op + ',st'
+    elif i.mnemonic in ('fadd', 'fsub', 'fsubr', 'fdiv', 'fdivr') and op.startswith('st('):
+        text = i.mnemonic + ' st,' + op
     asm.append('        ' + text)
 
 header = '// Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39\n#pragma once\n#include <cstdint>\n'
