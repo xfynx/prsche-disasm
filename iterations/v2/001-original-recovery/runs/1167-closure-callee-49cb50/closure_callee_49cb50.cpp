@@ -53,7 +53,7 @@ L_0049cb50_093:
 L_0049cb50_0a3:
         mov eax, dword ptr [esi + 0x760]
         mov dword ptr [esp + 0x10], 0
-        fld dword ptr [data_005b24a8]
+        fld dword ptr [_DAT_005b24a8]
         fdiv dword ptr [eax + 0x94]
         mov dword ptr [esp + 0x20], 0
         mov edi, 0x15
@@ -135,7 +135,7 @@ L_0049cb50_1cb:
         mov eax, dword ptr [esi + 0x760]
         fld dword ptr [edx + 0x58]
         fmul dword ptr [data_005b3ca0]
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fdivr dword ptr [eax + 0x90]
         fstp dword ptr [eax + 0x90]
         mov eax, dword ptr [edi]
@@ -410,10 +410,10 @@ L_0049cb50_5c3:
         fld dword ptr [eax + 0xc4]
         fmul dword ptr [data_005b3284]
         mov ecx, dword ptr [esi + 0x760]
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fld dword ptr [eax + 0xc0]
         fmul dword ptr [data_005b3284]
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fmul dword ptr [ecx + 0x10c]
         fstp dword ptr [ecx + 0x10c]
         mov eax, dword ptr [esi + 0x760]
@@ -427,7 +427,7 @@ L_0049cb50_616:
         fld dword ptr [ecx + 0xf4]
         fmul dword ptr [data_005b2600]
         fld st(0)
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fld st(1)
         fadd dword ptr [eax + 0xc0]
         fdiv st,st(1)
@@ -439,7 +439,7 @@ L_0049cb50_616:
         fxch st(1)
         fstp st(0)
         fld st(0)
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fmul dword ptr [ecx + 0xf4]
         fmul dword ptr [data_005b2680]
         fstp dword ptr [ecx + 0xf4]
@@ -447,7 +447,7 @@ L_0049cb50_616:
         fadd st(0),st(0)
         mov eax, dword ptr [esi + 0x760]
         fdiv st,st(1)
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fmul dword ptr [data_005b23f0]
         fmul dword ptr [eax + 0xf0]
         fstp dword ptr [eax + 0xf0]
@@ -499,13 +499,13 @@ L_0049cb50_6ea:
         fild dword ptr [eax + 0x114]
         fmul dword ptr [data_005b253c]
         fmul dword ptr [data_005b3714]
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fmul dword ptr [data_005b23f0]
         fild dword ptr [eax + 0x118]
         mov eax, dword ptr [esi + 0x760]
         fmul dword ptr [data_005b253c]
         fmul dword ptr [data_005b3714]
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fmul dword ptr [data_005b23f0]
         fstp dword ptr [esp + 0x20]
         fld dword ptr [esp + 0x20]
@@ -582,7 +582,7 @@ L_0049cb50_820:
         mov eax, dword ptr [esi + 0x760]
         fild dword ptr [ecx + 0x134]
         fmul dword ptr [data_005b253c]
-        fsubr dword ptr [data_005b24a8]
+        fsubr dword ptr [_DAT_005b24a8]
         fmul dword ptr [data_005b2694]
         fadd dword ptr [eax + 0x114]
         fstp dword ptr [eax + 0x114]
@@ -590,13 +590,13 @@ L_0049cb50_820:
         mov eax, dword ptr [esi + 0x760]
         fild dword ptr [edx + 0x134]
         fmul dword ptr [data_005b253c]
-        fsubr dword ptr [data_005b24a8]
+        fsubr dword ptr [_DAT_005b24a8]
         fmul dword ptr [data_005b2694]
         fadd dword ptr [eax + 0x118]
         fstp dword ptr [eax + 0x118]
         mov eax, dword ptr [esi + 0x760]
         fld dword ptr [eax + 0x11c]
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fmul dword ptr [data_005b23f0]
         fdivr dword ptr [eax + 0x12c]
         fstp dword ptr [eax + 0x12c]
@@ -612,7 +612,7 @@ L_0049cb50_820:
         fild dword ptr [edx + 0x124]
         fmul dword ptr [data_005b253c]
         fmul dword ptr [data_005b3060]
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fmul dword ptr [eax + 0xf4]
         fstp dword ptr [eax + 0xf4]
         mov ecx, dword ptr [esi + 0x558]
@@ -620,7 +620,7 @@ L_0049cb50_820:
         fild dword ptr [ecx + 0x124]
         fmul dword ptr [data_005b253c]
         fmul dword ptr [data_005b3060]
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fdivr dword ptr [eax + 0x12c]
         fstp dword ptr [eax + 0x12c]
         mov edx, dword ptr [esi + 0x558]
@@ -632,7 +632,7 @@ L_0049cb50_820:
         mov eax, dword ptr [esi + 0x760]
         fld dword ptr [eax + 0x120]
         fmul dword ptr [data_005b2460]
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fdivr dword ptr [eax + 0x12c]
         fstp dword ptr [eax + 0x12c]
         mov eax, dword ptr [esi + 0x558]
@@ -643,7 +643,7 @@ L_0049cb50_820:
         fmul dword ptr [data_005b253c]
         fmul dword ptr [data_005b3f30]
         fld st(1)
-        fcomp dword ptr [data_005b24a8]
+        fcomp dword ptr [_DAT_005b24a8]
         fnstsw ax
         test ah, 1
         je L_0049cb50_a84
@@ -651,7 +651,7 @@ L_0049cb50_820:
         fmul dword ptr [data_005b3354]
         fxch st(1)
 L_0049cb50_a84:
-        fcom dword ptr [data_005b24a8]
+        fcom dword ptr [_DAT_005b24a8]
         fnstsw ax
         test ah, 1
         je L_0049cb50_a97
@@ -669,7 +669,7 @@ L_0049cb50_a97:
         fadd st(0),st(0)
         mov eax, dword ptr [esi + 0x760]
         fdiv st,st(1)
-        fadd dword ptr [data_005b24a8]
+        fadd dword ptr [_DAT_005b24a8]
         fmul dword ptr [data_005b23f0]
         fmul dword ptr [eax + 0xf0]
         fstp dword ptr [eax + 0xf0]
@@ -696,7 +696,7 @@ L_0049cb50_b2d:
         fnstsw ax
         test ah, 0x40
         jne L_0049cb50_b54
-        fld dword ptr [data_005b24a8]
+        fld dword ptr [_DAT_005b24a8]
         fdiv dword ptr [edx + ecx - 0x130]
         fstp dword ptr [edx + ecx - 0x20]
         jmp L_0049cb50_b5c
@@ -763,7 +763,7 @@ L_0049cb50_bfe:
         add ecx, 4
         fld dword ptr [eax + ecx - 0x24]
         fmul dword ptr [eax + 0x94]
-        fdivr dword ptr [data_005b24a8]
+        fdivr dword ptr [_DAT_005b24a8]
         fstp dword ptr [eax + ecx - 0x44]
         mov edx, dword ptr [esi + 0x760]
         mov eax, dword ptr [esp + 0x20]
@@ -918,11 +918,11 @@ L_0049cb50_d7b:
         fmul dword ptr [data_005b26b0]
         fstp dword ptr [eax + 0x1b4]
         mov eax, dword ptr [esi + 0x760]
-        fld dword ptr [data_005b24a8]
+        fld dword ptr [_DAT_005b24a8]
         fdiv dword ptr [eax + 0x1b4]
         fstp dword ptr [eax + 0x1b8]
         mov esi, dword ptr [esi + 0x760]
-        fld dword ptr [data_005b24a8]
+        fld dword ptr [_DAT_005b24a8]
         fdiv dword ptr [esi + 0xf4]
         fstp dword ptr [esi + 0x1bc]
         pop esi

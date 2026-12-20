@@ -1,6 +1,6 @@
 # Run1167: closure callee 0049cb50
 
-Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 010: 5 mutations detected.
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 011: 5 mutations detected.
 
 One 3,674-byte body at `0049cb50..0049d9a9`, an unowned callee of the 00414db0 frontier closure. [Scope evidence](scope-evidence.json) pins every instruction, body hash and relocation. The registry had no owner for `0049cb50`.
 
@@ -23,7 +23,7 @@ No owner conflict for `0049cb50`.
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 010 receipt](../../../../../local/experiments/v2-closure-callee-49cb50-1167/010/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 5/5 mutations detected**. Four x87 control words cross 20 scenarios that vary the model-string match, the state loop count (0..3), the resource flag, the part-record contents and every global float cell. Each case compares the ordered endpoint log with arguments, the whole arena (self record, resource, state and 20 part records), every global cell, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 011 receipt](../../../../../local/experiments/v2-closure-callee-49cb50-1167/011/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 5/5 mutations detected**. Four x87 control words cross 20 scenarios that vary the model-string match, the state loop count (0..3), the resource flag, the part-record contents and every global float cell. Each case compares the ordered endpoint log with arguments, the whole arena (self record, resource, state and 20 part records), every global cell, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 
 Kept mutations cover the cursor divide, the reciprocal shift, the 16-tap loop start, the state-scan start and the gear-count load.
 

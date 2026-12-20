@@ -1017,7 +1017,7 @@ L_004a2dc0_16e7:
         pop ebx
         ret
 L_004a2dc0_1700:
-        fld dword ptr [data_005b24a8]
+        fld dword ptr [_DAT_005b24a8]
         pop edi
         pop esi
         mov dword ptr [data_005e6e34], 0x41100000
@@ -1061,7 +1061,7 @@ L_004a2dc0_17ec:
         pop ebx
         ret
 L_004a2dc0_17fb:
-        fld dword ptr [data_005b24a8]
+        fld dword ptr [_DAT_005b24a8]
         pop edi
         pop esi
         pop ebx

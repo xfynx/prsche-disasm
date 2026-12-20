@@ -12,7 +12,7 @@ extern std::uint32_t data_005b2460;
 extern std::uint32_t data_005b2468;
 extern std::uint32_t data_005b246c;
 extern std::uint32_t data_005b2480;
-extern std::uint32_t data_005b24a8;
+extern float _DAT_005b24a8;
 extern std::uint32_t data_005b253c;
 extern std::uint32_t data_005b2580;
 extern std::uint32_t data_005b2600;

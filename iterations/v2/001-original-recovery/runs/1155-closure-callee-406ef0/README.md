@@ -1,6 +1,6 @@
 # Run1155: closure callee 00406ef0
 
-Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 001: 6 mutations detected.
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: 6 mutations detected.
 
 One 192-byte body at `00406ef0..00406faf` (44 instructions), an unowned callee of the 00414db0 frontier closure. [Scope evidence](scope-evidence.json) pins every instruction, body hash, one call relocation (`005a0f98`) and three float-constant relocations (`005b23f8`, `005b24a8`, `005b25bc`). The registry had no owner for `00406ef0`.
 
@@ -17,11 +17,11 @@ No return value is used; the last `EAX` is `0x3f800000` from the fixed-state sto
 
 ## State ownership
 
-No registry owner and no new global storage. The three float constants are read-only views declared locally (`data_005b23f8`, `data_005b24a8`, `data_005b25bc`) and held at their original values; the ftol boundary is declared locally as `ftol_005a0f98`. The receiver structure, its `0x760` state block and every written field live in the fixture arena. `00406ef0` itself is declared locally as `child_00406ef0(void*)`.
+No registry owner and no new global storage. The three float constants are read-only views declared locally (`data_005b23f8`, `_DAT_005b24a8`, `data_005b25bc`) and held at their original values; the ftol boundary is declared locally as `ftol_005a0f98`. The receiver structure, its `0x760` state block and every written field live in the fixture arena. `00406ef0` itself is declared locally as `child_00406ef0(void*)`.
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-closure-callee-406ef0-1155/001/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 6/6 mutations detected**. Four x87 control words cross 20 scenarios whose state fields cover negative, zero-adjacent and positive ratios and varied divisors so the sign gate, the special index and both stored tables run. Each case compares the ordered ftol log with converted values, the whole arena (receiver, state block and both tables), the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers. The arena fill is a non-periodic LCG.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-closure-callee-406ef0-1155/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 6/6 mutations detected**. Four x87 control words cross 20 scenarios whose state fields cover negative, zero-adjacent and positive ratios and varied divisors so the sign gate, the special index and both stored tables run. Each case compares the ordered ftol log with converted values, the whole arena (receiver, state block and both tables), the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers. The arena fill is a non-periodic LCG.
 
 Mutations cover the loop count, the sign gate, a divisor offset, an `edx` store, the `9.8` multiply and a fixed-state store. No control was dropped.
 

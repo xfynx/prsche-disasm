@@ -1,6 +1,6 @@
 # Run1168: closure callee 004a2dc0
 
-Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 005: 4 mutations detected.
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 006: 4 mutations detected.
 
 One 6,157-byte body at `004a2dc0..004a45cc`, an unowned callee of the 00414db0 frontier closure. [Scope evidence](scope-evidence.json) pins every instruction, body hash and relocation. The registry had no owner for `004a2dc0`.
 
@@ -23,7 +23,7 @@ No owner conflict for `004a2dc0`.
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 005 receipt](../../../../../local/experiments/v2-closure-callee-4a2dc0-1168/005/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 4/4 mutations detected**. Four x87 control words cross 20 scenarios that vary the class code (0..5), the name argument, the `00657430` flag, the buffer contents and every global float cell, with the compare stub matching exactly one call per scenario to walk different branches of the chain. Each case compares the ordered endpoint log with arguments, every global cell (including the whole 30-dword track table), the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 006 receipt](../../../../../local/experiments/v2-closure-callee-4a2dc0-1168/006/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 4/4 mutations detected**. Four x87 control words cross 20 scenarios that vary the class code (0..5), the name argument, the `00657430` flag, the buffer contents and every global float cell, with the compare stub matching exactly one call per scenario to walk different branches of the chain. Each case compares the ordered endpoint log with arguments, every global cell (including the whole 30-dword track table), the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 
 Kept mutations cover the table fill count, two scale-cell stores and the initial scale.
 

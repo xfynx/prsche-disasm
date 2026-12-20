@@ -1,6 +1,6 @@
 # Run1136: startup callee 004068a0
 
-Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 001: 11 mutations detected.
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: 11 mutations detected.
 
 One 73-byte body at `004068a0..004068e8`, an unowned callee of the startup path, reached from the 00414db0 frontier closure. [Scope evidence](scope-evidence.json) pins every instruction, body hash and relocation. The registry had no owner for `004068a0`.
 
@@ -14,7 +14,7 @@ One 73-byte body at `004068a0..004068e8`, an unowned callee of the startup path,
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-startup-callee-4068a0-1136/001/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 11/11 mutations detected**. Four x87 control words cross 20 scenarios with distinct nonzero divisors and seeded group contents; each case compares the ordered endpoint log, the whole reciprocal group, the divisor cell, the whole arena, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-startup-callee-4068a0-1136/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 11/11 mutations detected**. Four x87 control words cross 20 scenarios with distinct nonzero divisors and seeded group contents; each case compares the ordered endpoint log, the whole reciprocal group, the divisor cell, the whole arena, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 
 Mutations cover the count clear, the seed, the table stride, the counter step and source, the end bound, the divide direction, the store offset, the loop condition and both call targets. No control was dropped.
 

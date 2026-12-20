@@ -31,7 +31,7 @@ L_00406ef0_033:
         fchs
 L_00406ef0_052:
         fst dword ptr [esi + ecx*4 + 0xef4]
-        fld dword ptr [data_005b24a8]
+        fld dword ptr [_DAT_005b24a8]
         fdiv st,st(1)
         fstp dword ptr [esi + ecx*4 + 0xf10]
         fstp st(0)

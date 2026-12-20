@@ -11,5 +11,5 @@ struct StartupReciprocalGroup {
     std::uint32_t end;
 };
 extern StartupReciprocalGroup data_005e7550_group;
-extern float data_005b24a8;
+extern float _DAT_005b24a8;
 }

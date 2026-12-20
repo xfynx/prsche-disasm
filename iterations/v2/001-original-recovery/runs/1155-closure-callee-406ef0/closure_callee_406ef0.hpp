@@ -3,7 +3,7 @@
 #include <cstdint>
 namespace porsche {
 extern float data_005b23f8;
-extern float data_005b24a8;
+extern float _DAT_005b24a8;
 extern float data_005b25bc;
 long long __cdecl ftol_005a0f98();
 void __cdecl child_00406ef0(void* self);

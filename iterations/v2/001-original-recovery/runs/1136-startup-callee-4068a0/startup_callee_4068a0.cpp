@@ -16,7 +16,7 @@ L_004068a0_018:
         add eax, 4
         inc ecx
         cmp eax, offset data_005e7550_group.end
-        fdivr dword ptr [data_005b24a8]
+        fdivr dword ptr [_DAT_005b24a8]
         mov dword ptr [esp], ecx
         fstp dword ptr [eax - 4]
         jl L_004068a0_018
