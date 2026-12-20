@@ -1,0 +1,112 @@
+// Single self-contained body versus the original PE bytes. The format text,
+// the argument blob and every callee are proof-only transport; no production
+// object layout or data ownership is claimed. The terminal exit is captured by
+// a longjmp so the non-returning original path can be compared with the
+// translated body.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <csetjmp>
+#define PORSCHE_DEFINE_SHARED_RUNTIME_GLOBALS_FIXTURE
+#include "closure_callee_4dba70.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+static U logs[512],saved_logs[512];
+static U terminal_code,saved_terminal;
+static U saved_word74,saved_word78;
+static unsigned short test_cw,cap_cw,cap_sw,saved_cw,saved_sw,initial_cw;
+static B cap_live0[10],cap_live1[10],saved_live0[10],saved_live1[10];
+static std::jmp_buf escape;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count);
+ CONTEXT* c=info->ContextRecord;
+ std::printf("eip=%08x eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n",c->Eip,c->Eax,c->Ebx,c->Ecx,c->Edx,c->Esi,c->Edi,c->Ebp,c->Esp);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<512,"log capacity");logs[log_count++]=v;}
+static U hashstr(const char* p){U h=2166136261u;for(;p&&*p;++p){h=(h^U(static_cast<B>(*p)))*16777619u;}return h;}
+namespace porsche {
+void __cdecl diagnostic_handler_stub(const char* text){word(0x5debf0);word(hashstr(text));}
+void (__cdecl* diagnostic_handler_005debf0)(const char*)=&diagnostic_handler_stub;
+int __cdecl callee_005a299e(char* out,const char* format,void* arguments){
+ word(0x5a299e);word(addr(out));word(hashstr(format));word(addr(arguments));
+ if(out)std::snprintf(out,0x100,"MSG(%s)%08x",format?format:"",U(reinterpret_cast<std::uintptr_t>(arguments)));
+ return 0;
+}
+void __cdecl callee_005a246e(unsigned int code){word(0x5a246e);word(code);terminal_code=code;std::longjmp(escape,1);}
+}
+static void invoke(void* f,const char* format,void* arguments){
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi}
+ reinterpret_cast<void(__cdecl*)(const char*,void*)>(f)(format,arguments);
+}
+static void capture(){
+ __asm{fnstcw cap_cw
+ fnstsw cap_sw
+ fstp tbyte ptr cap_live0
+ fstp tbyte ptr cap_live1
+ fnclex}
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);terminal_code=0xffffffffu;
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>24);}
+ char* format=reinterpret_cast<char*>(arena+0x1000);
+ char* arguments=reinterpret_cast<char*>(arena+0x1200);
+ U flen=3+(scenario%20);
+ for(U i=0;i<flen;++i)format[i]=static_cast<char>(64+((scenario*5+i)%26));
+ format[flen]=0;
+ U alen=4+(scenario%16);
+ for(U i=0;i<alen;++i)arguments[i]=static_cast<char>(48+((scenario*3+i)%10));
+ arguments[alen]=0;
+ porsche::shared_runtime_word_005deb74=0;
+ porsche::shared_runtime_word_005deb78=0;
+ porsche::diagnostic_handler_005debf0=&porsche::diagnostic_handler_stub;
+}
+static void run(void** original){
+ ++cases;
+ init();
+ if(setjmp(escape)==0){invoke(original[0],reinterpret_cast<const char*>(arena+0x1000),arena+0x1200);require(false,"original reached no terminal");}
+ capture();
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ saved_terminal=terminal_code;saved_word74=porsche::shared_runtime_word_005deb74;saved_word78=porsche::shared_runtime_word_005deb78;
+ saved_cw=cap_cw;saved_sw=cap_sw;std::memcpy(saved_live0,cap_live0,10);std::memcpy(saved_live1,cap_live1,10);
+ init();
+ if(setjmp(escape)==0){invoke(reinterpret_cast<void*>(&porsche::child_004dba70),reinterpret_cast<const char*>(arena+0x1000),arena+0x1200);require(false,"translation reached no terminal");}
+ capture();
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(saved_terminal==terminal_code,"terminal code");
+ require(saved_word74==porsche::shared_runtime_word_005deb74&&saved_word78==porsche::shared_runtime_word_005deb78,"diagnostic source globals");
+ require(saved_cw==cap_cw&&(saved_sw&0x383f)==(cap_sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(saved_live0,cap_live0,10)&&!std::memcmp(saved_live1,cap_live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(addr(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_4dba70[]={@BODY_004DBA70@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_4dba70,sizeof original_4dba70);
+ patch_call(pages,0x4dba70,0x18,0x005a299e,addr(reinterpret_cast<const void*>(static_cast<int(__cdecl*)(char*,const char*,void*)>(&porsche::callee_005a299e))));
+ patch_data(pages,0x23,0x005deb74,addr(&porsche::shared_runtime_word_005deb74));
+ patch_data(pages,0x2e,0x005deb78,addr(&porsche::shared_runtime_word_005deb78));
+ patch_data(pages,0x38,0x005debf0,addr(&porsche::diagnostic_handler_005debf0));
+ patch_call(pages,0x4dba70,0x41,0x005a246e,addr(&porsche::callee_005a246e));
+ void* original[1]={pages};
+ __asm fnstcw initial_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw initial_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
