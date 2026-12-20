@@ -1,0 +1,92 @@
+// Single self-contained body versus the original PE bytes. Both endpoint
+// functions are proof-only transport; the receiver and its +0x80 sub-object
+// live in the arena.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_callee_440690.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,receiver,argument;
+static void* call_target;
+static U logs[8],saved_logs[8];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U rel(const void* p){return p?addr(p)-addr(arena):0xffffffffu;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<8,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+void __fastcall scene_mapped_file_close_0059f8a0(void* self,void*){word(0x59f8a0);word(rel(self));}
+std::uint32_t __cdecl application_release_0059f050(void* p){word(0x59f050);word(rel(p));return 0;}
+}
+struct R{unsigned short cw,sw;U before,after,result,b0,b1,s0,s1,d0,d1,p0,p1;B live0[10],live1[10];};
+static R invoke(void* f){
+ R r{};
+ call_target=f;
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ __asm{mov ecx,receiver
+ xor edx,edx
+ push argument
+ call dword ptr [call_target]
+ mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ receiver=(scenario%5==4)?0:addr(arena+0x1000+scenario*0x40);
+ argument=U(scenario)&3u;
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0]);
+ U c=log_count;U l[8];std::memcpy(l,logs,sizeof l);std::memcpy(saved,arena,sizeof arena);
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::child_00440690));
+ require(c==log_count&&!std::memcmp(l,logs,sizeof l),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena/unknown state");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel_=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel_,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_440690[]={@BODY_00440690@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_440690,sizeof original_440690);
+ patch_call(pages,0x440690,0x009,0x59f8a0,addr(reinterpret_cast<const void*>(&porsche::scene_mapped_file_close_0059f8a0)));
+ patch_call(pages,0x440690,0x016,0x59f050,addr(reinterpret_cast<const void*>(&porsche::application_release_0059f050)));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
