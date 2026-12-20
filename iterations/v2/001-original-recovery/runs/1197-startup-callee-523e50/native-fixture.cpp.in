@@ -1,0 +1,146 @@
+// Single self-contained body versus the original PE bytes. Every callee is
+// proof-only transport: the stubs log their arguments and are deterministic, so
+// the original body (patched to the same stubs) and the C++ translation must
+// agree exactly.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_523e50.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+enum{LOG_CAP=4096};
+static U logs[LOG_CAP],saved_logs[LOG_CAP];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u last=%08x %08x %08x\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count,log_count>2?logs[log_count-3]:0,log_count>1?logs[log_count-2]:0,log_count?logs[log_count-1]:0);
+ CONTEXT* c=info->ContextRecord;
+ std::printf("eip=%08x eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n",c->Eip,c->Eax,c->Ebx,c->Ecx,c->Edx,c->Esi,c->Edi,c->Ebp,c->Esp);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<LOG_CAP,"log capacity");logs[log_count++]=v;}
+static U rel(const void* p){U a=addr(p);return a>=addr(arena)&&a<addr(arena)+sizeof arena?a-addr(arena):a;}
+
+namespace porsche {
+// Unowned boundary stubs of the 00523e50 body. Deterministic per scenario.
+char* __cdecl callee_00523dc0(char* text){
+ word(0x523dc0);word(rel(text));
+ char* s=text;
+ while(*s==' '||*s=='\t')++s;
+ return s;
+}
+char* __cdecl callee_00523d70(char* current,char* end){
+ word(0x523d70);word(rel(current));word(rel(end));
+ while(current<end&&*current!='\n'&&*current!='\r')++current;
+ while(current<end&&(*current=='\n'||*current=='\r'||*current==' '||*current=='\t'))++current;
+ return current<end?current:nullptr;
+}
+}
+
+// Table layout read from the body: +0x00 index, +0xaf8 line pointers,
+// +0x15e8 count, +0x15ec key slots, +0x177c value slots, +0x1910 end pointer.
+enum{TABLE_OFF=0x1000,TABLE_SIZE=0x1914,STRINGS_OFF=0x3000,END_OFF=0x8000,MAX_LINES=400};
+static B* T;
+static B* strp;
+static B* line_ptrs[MAX_LINES];
+static U line_count,arg_index;
+
+static void line(const char* s){line_ptrs[line_count++]=strp;while(*s)*strp++=B(*s++);*strp++=0;}
+static void line_bytes(const void* p,U n){line_ptrs[line_count++]=strp;std::memcpy(strp,p,n);strp+=n;}
+static void table_word(U off,U v){std::memcpy(T+off,&v,4);}
+static void line_ptr(U slot,U ptr){std::memcpy(T+0xaf8+slot*4,&ptr,4);}
+
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B((i*i*7u+i*131u+scenario*37u+(i>>5))^(i>>2));
+ T=arena+TABLE_OFF;std::memset(T,0,TABLE_SIZE);
+ strp=arena+STRINGS_OFF;line_count=0;arg_index=scenario%3;
+ char buf[256];
+ switch(scenario){
+ case 0: break;
+ case 4: line("[section]\n");line("a=b\n");break;
+ case 5: line("justtext\n");line("a=b\n");break;
+ case 6: line("=value\n");break;
+ case 7: line("k=v; tail\n");break;
+ case 8: for(U i=0;i<300;++i){std::snprintf(buf,sizeof buf,"k%03u=v%03u\n",i,i*7);line(buf);}break;
+ case 9: {static const B raw[7]={'k','=',0,0,0,'v','\n'};line_bytes(raw,7);line("a=b\n");}break;
+ case 10: line("a=b\n");line("tail");break;
+ case 11: line("a=b\n");table_word(0xaf8+2*4,addr(arena+END_OFF+4));arena[END_OFF+4]='k';break;
+ case 12: line("");break;
+ case 13: line("k=v\r\n");break;
+ case 14: arg_index=2;line("a=1\n");line("b=2\n");line("c=3\n");break;
+ case 15: {char big[201];std::memset(big,'x',sizeof big);big[0]='k';big[5]='=';big[200]=0;line(big);}break;
+ case 16: line("k=\n");break;
+ case 17: for(U i=0;i<101;++i){std::snprintf(buf,sizeof buf,"k%03u=v%03u\n",i,i);line(buf);}break;
+ case 18: line("a=b\n");line("");line("  spaced key  =  spaced value  \n");line("c=d\n");break;
+ case 19: line("a=b\n");line("[x]\n");line("c=d\n");break;
+ default: line("alpha=one\n");if(scenario%2)line("  beta  =  two  \n");break;
+ }
+ for(U i=0;i<line_count;++i)line_ptr(i,addr(line_ptrs[i]));
+ // The next-line stub walks to the end pointer, so the tail must be a NUL run.
+ std::memset(strp,0,arena+END_OFF-strp);
+ table_word(0x1910,addr(arena+END_OFF));
+}
+
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,U a,U b){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<void(__cdecl*)(U,U)>(f)(a,b);
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void run(void** original){
+ ++cases;init();
+ R a=invoke(original[0],addr(T),arg_index);
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_00523e50),addr(T),arg_index);
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel32=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel32,4);}
+#define FADDR(sig,fn) addr(reinterpret_cast<const void*>(static_cast<sig>(&porsche::fn)))
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_523e50[]={@BODY_00523E50@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_523e50,sizeof original_523e50);
+ patch_call(pages,0x523e50,0x0a3,0x00523dc0,FADDR(char*(__cdecl*)(char*),callee_00523dc0));
+ patch_call(pages,0x523e50,0x110,0x00523dc0,FADDR(char*(__cdecl*)(char*),callee_00523dc0));
+ patch_call(pages,0x523e50,0x12a,0x00523d70,FADDR(char*(__cdecl*)(char*,char*),callee_00523d70));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
