@@ -66,7 +66,10 @@ for i in ins:
         op = op.replace(f'0x{target:x}', symbol if '[' in op else 'offset ' + symbol)
         off = i.address - va + i.bytes.find(target.to_bytes(4, 'little'))
         rel.append(dict(offset=off, type=6, target=f'{target:08x}', symbol=symbol))
-    asm.append('        ' + i.mnemonic + (' ' + op if op else ''))
+    text = i.mnemonic + (' ' + op if op else '')
+    if i.mnemonic.startswith(('rep ', 'repne ')):
+        text = i.mnemonic.split()[0] + ' ' + i.mnemonic.split()[1]
+    asm.append('        ' + text)
 
 header = '// Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39\n#pragma once\n#include <cstdint>\n'
 header += ''.join(f'#include "{p}"\n' for p in includes)
