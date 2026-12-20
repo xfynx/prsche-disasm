@@ -1,0 +1,100 @@
+// Single self-contained body versus the original PE bytes. The element array is
+// proof-only transport: it is fixture-owned and no production layout is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_4489e0.hpp"
+using U=std::uint32_t;using B=unsigned char;
+alignas(4) static B arena[0x10000],saved_arena[0x10000];
+static U scenario,cases;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void put(U at,U v){std::memcpy(arena+at,&v,4);}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static const U n_table[20]={1,2,3,4,8,15,16,17,20,24,32,33,40,48,64,5,9,31,12,2};
+static const U hole_table[20]={0,1,0,2,3,7,0,15,16,5,31,32,10,47,63,0,8,30,11,1};
+struct R{unsigned short cw,sw;U result,b0,b1,s0,s1,d0,d1,p0,p1,before,after;B live0[10],live1[10];};
+static R invoke(void* f,void* first,U hole,U length,U key,U f1,U f2,U f3){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<void(__cdecl*)(void*,U,U,U,U,U,U)>(f)(first,hole,length,key,f1,f2,f3);
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack balance");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+ return r;
+}
+static U elem_key(U k,U n){
+ switch(scenario%5){
+  case 0:return k;
+  case 1:return n-k;
+  case 2:return 7;
+  case 3:return (k*2654435761u)>>8;
+  default:return k/2;
+ }
+}
+static void init(){
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+ const U n=n_table[scenario];
+ for(U k=0;k<n;++k){
+  put(0x1000+k*0x10,elem_key(k,n));
+  put(0x1000+k*0x10+4,0x22220000u+k*3u+scenario);
+  put(0x1000+k*0x10+8,0x33330000u+k*5u);
+  put(0x1000+k*0x10+0xc,0x44440000u+k*7u);
+ }
+}
+static U hole_value(){return hole_table[scenario]%n_table[scenario];}
+static U value_key(){
+ const U hole=hole_value();
+ switch(scenario%4){
+  case 0:return rd(arena+0x1000+hole*0x10);
+  case 1:return 0;
+  case 2:return 0xffffffffu;
+  default:return 0x80000000u+scenario;
+ }
+}
+static void run(void** original){
+ ++cases;init();
+ R a=invoke(original[0],arena+0x1000,hole_value(),n_table[scenario],value_key(),0xaaaa0001u+scenario,0xbbbb0002u+scenario,0xcccc0003u+scenario);
+ std::memcpy(saved_arena,arena,sizeof arena);
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_004489e0),arena+0x1000,hole_value(),n_table[scenario],value_key(),0xaaaa0001u+scenario,0xbbbb0002u+scenario,0xcccc0003u+scenario);
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"whole arena/unknown state");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_4489e0[]={@BODY_004489E0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_4489e0,sizeof original_4489e0);
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes_cw[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes_cw[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
