@@ -20,7 +20,7 @@ extern std::uint32_t data_0606ad0;
 extern std::uint32_t data_0606acc;
 extern std::uint32_t frame_reset_secondary_table_005e8c24[];
 extern std::uint32_t data_005e8bd0;
-extern std::uint32_t application_active_player_count_005e8b58;
+extern std::int32_t application_active_player_count_005e8b58;
 extern std::uint32_t session_ext_primary_count_005e8ae8;
 extern std::uint32_t data_005e8e28;
 extern std::uint32_t application_audio_source_storage_005e8bfc;

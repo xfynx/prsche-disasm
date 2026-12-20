@@ -1,6 +1,6 @@
 # Run1139: startup callee 00411130
 
-Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: 7 mutations detected.
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 003: 7 mutations detected.
 
 One 831-byte body at `00411130..0041146e`, the `child_00411130` startup-frontier callee. [Scope evidence](scope-evidence.json) pins every instruction, body hash, relocation and data consumer.
 
@@ -25,6 +25,6 @@ Admission would expose these unowned callees: `0049c3a0`, `0049c4c0`, `0040f160`
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-startup-callee-411130-1139/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 7/7 mutations detected** (`alloc-size`, `clear-count`, `slot-stride`, `primary-gate`, `suballoc-count`, `slot-table-base`, `sentinel-word`). Four x87 control words cross 20 scenarios with `A = scenario%4`, `B = (scenario/4)%5`, so `A+B` ranges 0..7 and both first-loop branches, both insert loops and the empty paths run. Each case compares the ordered endpoint log with arguments, every global, the slot storage/table, the player and secondary tables, the object arena, the whole allocation heap, return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 003 receipt](../../../../../local/experiments/v2-startup-callee-411130-1139/003/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 7/7 mutations detected** (`alloc-size`, `clear-count`, `slot-stride`, `primary-gate`, `suballoc-count`, `slot-table-base`, `sentinel-word`). Four x87 control words cross 20 scenarios with `A = scenario%4`, `B = (scenario/4)%5`, so `A+B` ranges 0..7 and both first-loop branches, both insert loops and the empty paths run. Each case compares the ordered endpoint log with arguments, every global, the slot storage/table, the player and secondary tables, the object arena, the whole allocation heap, return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 
 Attempt 001 is preserved: the compiler rejected `mov [esp+0x10], startup_slot_storage_0065808c` with C2415 (array name used as an immediate); the source now carries the required `offset` and attempt 002 passes. No controls were dropped. No owner conflict: `00411130` was unowned in `functions.json` and no existing body range covers it.

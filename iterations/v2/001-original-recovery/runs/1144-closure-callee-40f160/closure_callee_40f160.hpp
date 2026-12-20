@@ -11,7 +11,7 @@ extern std::uint32_t data_005e8ae8;
 extern std::uint32_t data_005e8aec[];
 extern std::uint32_t data_005e8b10[];
 extern std::uint32_t data_005e8b34[];
-extern std::uint32_t data_005e8b58;
+extern std::int32_t application_active_player_count_005e8b58;
 extern std::uint32_t data_005e8b5c;
 extern std::uint32_t data_005e8b60[];
 extern std::uint32_t data_005e8b88[];

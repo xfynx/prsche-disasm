@@ -17,13 +17,13 @@ __declspec(naked) void __cdecl child_0040f160(void* context) {
         and eax, 0x80
         mov dword ptr [esp + 0x14], eax
         jne L_0040f160_078
-        mov eax, dword ptr [data_005e8b58]
+        mov eax, dword ptr [application_active_player_count_005e8b58]
         lea edx, [ebp + 0x50c]
         mov dword ptr [eax*4 + data_005e8b34], ebp
         mov dword ptr [eax*4 + data_005e8b88], ebp
         mov dword ptr [eax*4 + data_005e8bac], ebp
         inc eax
-        mov dword ptr [data_005e8b58], eax
+        mov dword ptr [application_active_player_count_005e8b58], eax
         mov ecx, dword ptr [ebp + 0x558]
         mov eax, dword ptr [ecx]
         or ecx, 0xffffffff

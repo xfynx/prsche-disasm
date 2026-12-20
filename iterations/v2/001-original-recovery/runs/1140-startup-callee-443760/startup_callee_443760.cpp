@@ -18,10 +18,10 @@ __declspec(naked) void __cdecl child_00443760() {
         je L_00443760_027
         mov ecx, eax
         call child_0043fef0
-        mov dword ptr [data_00611614], eax
+        mov dword ptr [sky_global_00611614], eax
         jmp L_00443760_02d
 L_00443760_027:
-        mov dword ptr [data_00611614], ebx
+        mov dword ptr [sky_global_00611614], ebx
 L_00443760_02d:
         push 0xc
         call startup_network_allocate_0059ef90
@@ -34,10 +34,10 @@ L_00443760_02d:
         push ecx
         mov ecx, eax
         call scene_stage_table_ctor_0044d0b0
-        mov dword ptr [data_006115e8], eax
+        mov dword ptr [sky_global_006115e8], eax
         jmp L_00443760_05b
 L_00443760_055:
-        mov dword ptr [data_006115e8], ebx
+        mov dword ptr [sky_global_006115e8], ebx
 L_00443760_05b:
         mov edx, dword ptr [data_0065b300]
         lea eax, [esp + 0x14]
@@ -49,7 +49,7 @@ L_00443760_05b:
         lea ecx, [esp + 0x14]
         push 0x10000
         push ecx
-        mov ecx, dword ptr [data_006115e8]
+        mov ecx, dword ptr [sky_global_006115e8]
         call scene_stage_table_load_0044d270
         push offset data_00657444
         call child_00441070
@@ -67,10 +67,10 @@ L_00443760_05b:
         push ecx
         call resource_open_0059d8e0
         push eax
-        mov dword ptr [data_00611600], eax
+        mov dword ptr [sky_global_00611600], eax
         call render_debug_font_create_0053c6c0
         mov edx, dword ptr [data_0065b300]
-        mov dword ptr [data_006115fc], eax
+        mov dword ptr [sky_global_006115fc], eax
         push edx
         lea eax, [esp + 0x38]
         push offset string_005cdd90
@@ -81,10 +81,10 @@ L_00443760_05b:
         push ecx
         call resource_open_0059d8e0
         push eax
-        mov dword ptr [data_00611608], eax
+        mov dword ptr [sky_global_00611608], eax
         call render_debug_font_create_0053c6c0
         push esi
-        mov dword ptr [data_00611604], eax
+        mov dword ptr [sky_global_00611604], eax
         call render_service_set_ops_0053c8d0
         push 0x28
         call startup_network_allocate_0059ef90
@@ -97,15 +97,15 @@ L_00443760_05b:
         push ecx
         mov ecx, eax
         call child_0044a5e0
-        mov dword ptr [data_006115ec], eax
+        mov dword ptr [sky_global_006115ec], eax
         jmp L_00443760_139
 L_00443760_133:
-        mov dword ptr [data_006115ec], ebx
+        mov dword ptr [sky_global_006115ec], ebx
 L_00443760_139:
         push 0x14
         call application_allocate_array_0059eff0
         push 0x6c
-        mov dword ptr [data_0061160c], eax
+        mov dword ptr [sky_global_0061160c], eax
         call application_allocate_array_0059eff0
         add esp, 8
         cmp eax, ebx
@@ -133,10 +133,10 @@ L_00443760_166:
         add eax, 0x34
         dec ecx
         jne L_00443760_166
-        mov dword ptr [data_00611610], edi
+        mov dword ptr [sky_global_00611610], edi
         jmp L_00443760_1a0
 L_00443760_19a:
-        mov dword ptr [data_00611610], ebx
+        mov dword ptr [sky_global_00611610], ebx
 L_00443760_1a0:
         xor esi, esi
 L_00443760_1a2:
@@ -152,7 +152,7 @@ L_00443760_1a2:
         push ebx
         push eax
         call resource_open_0059d8e0
-        mov ecx, dword ptr [data_0061160c]
+        mov ecx, dword ptr [sky_global_0061160c]
         add esi, 4
         add esp, 0x18
         cmp esi, 0x14
@@ -160,22 +160,22 @@ L_00443760_1a2:
         jb L_00443760_1a2
         lea ecx, [esp + 0x94]
         call render_resource_node_state_ctor_005379d0
-        mov eax, dword ptr [data_00611610]
-        mov edx, dword ptr [data_006115ec]
+        mov eax, dword ptr [sky_global_00611610]
+        mov edx, dword ptr [sky_global_006115ec]
         lea ecx, [esp + 0x94]
         mov edi, 3
         mov dword ptr [eax + 0x2c], edx
         mov dword ptr [eax + 0x30], ecx
         mov dword ptr [eax + 0x20], edi
         mov dword ptr [eax + 0x24], 0x8000
-        mov edx, dword ptr [data_0061160c]
+        mov edx, dword ptr [sky_global_0061160c]
         push ebx
         mov ecx, dword ptr [edx]
         mov eax, dword ptr [ecx + 0x14]
         add eax, ecx
         push eax
         call child_005345a0
-        mov ecx, dword ptr [data_00611610]
+        mov ecx, dword ptr [sky_global_00611610]
         add esp, 8
         mov esi, eax
         push ebx
@@ -183,8 +183,8 @@ L_00443760_1a2:
         call child_00447920
         push esi
         call render_display_release_texture_00533f80
-        mov eax, dword ptr [data_00611610]
-        mov ecx, dword ptr [data_006115ec]
+        mov eax, dword ptr [sky_global_00611610]
+        mov ecx, dword ptr [sky_global_006115ec]
         add eax, 0x34
         lea edx, [esp + 0x98]
         add esp, 4
@@ -199,7 +199,7 @@ L_00443760_1a2:
         mov eax, offset string_005cdd80
 L_00443760_279:
         push eax
-        mov eax, dword ptr [data_0061160c]
+        mov eax, dword ptr [sky_global_0061160c]
         mov ecx, dword ptr [eax + 4]
         push ecx
         call shape_find_entry_0053c640
@@ -220,7 +220,7 @@ L_00443760_279:
         push esi
         push edi
         call callee_00444130
-        mov ecx, dword ptr [data_00611610]
+        mov ecx, dword ptr [sky_global_00611610]
         add esp, 0x34
         add ecx, 0x34
         push ebx
@@ -255,14 +255,14 @@ L_00443760_279:
         lea ecx, [esp + 0x14]
         call child_00523ad0
         cmp eax, ebx
-        mov dword ptr [data_006115f8], eax
+        mov dword ptr [sky_global_006115f8], eax
         jbe L_00443760_3dc
         lea eax, [eax + eax*8]
         shl eax, 1
         push eax
         call application_allocate_array_0059eff0
-        mov ecx, dword ptr [data_006115f8]
-        mov dword ptr [data_006115f4], eax
+        mov ecx, dword ptr [sky_global_006115f8]
+        mov dword ptr [sky_global_006115f4], eax
         add esp, 4
         xor eax, eax
         cmp ecx, ebx
@@ -303,13 +303,13 @@ L_00443760_3aa:
         push edx
         lea ecx, [esp + 0x18]
         call child_00523ad0
-        mov ecx, dword ptr [data_006115f4]
+        mov ecx, dword ptr [sky_global_006115f4]
         inc esi
         cmp esi, 0x12
         lea edx, [edi + ecx]
         mov byte ptr [edx + esi - 1], al
         jl L_00443760_386
-        mov ecx, dword ptr [data_006115f8]
+        mov ecx, dword ptr [sky_global_006115f8]
         mov eax, ebp
         add edi, 0x12
         cmp eax, ecx

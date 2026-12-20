@@ -1,6 +1,6 @@
 # Run1144: closure callee 0040f160
 
-Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: 7 mutations detected.
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 003: 7 mutations detected.
 
 One 670-byte body at `0040f160..0040f3fd`, an unowned callee of the 00414db0 frontier closure. [Scope evidence](scope-evidence.json) pins every instruction, body hash, relocation and data consumer. The registry had no owner for `0040f160`.
 
@@ -23,11 +23,11 @@ Reuses the registry-owned, native-differential-verified `formatter_entry_005a0fb
 
 Duplicate owner recorded for the data symbol `005e8e50`: `network_group_text_005e8e50` (`network_groups.hpp`), `application_object_heap_name_005e8e50` (`application_heap_init.hpp`) and the address view `application_core_address_005e8e50` (`application_context_core_candidate.hpp`). This body uses it as a formatter format string, so the packet declares `string_005e8e50` locally as proof-only transport and does not claim a production layout.
 
-The other 22 data cells and tables have no registry owner; the fixture declares them as proof-only transport. No owner conflict for this VA.
+The cell `005e8b58` was reconciled to its proved owner Run853 (`application_active_player_count_005e8b58`, `std::int32_t`) instead of the local `data_` uint32 view. The other 22 data cells and tables have no registry owner; the fixture declares them as proof-only transport. No owner conflict for this VA.
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-closure-callee-40f160-1144/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 7/7 mutations detected**. Four x87 control words cross 20 scenarios whose flag word covers each branch (bits 0, 1, 2, 4, 0x10, 0x18, 0x40, 0x80) and whose table indices, car name, `00657414` gate and context cells vary. Each case compares the ordered endpoint log with arguments, all global cells and tables, the whole arena (context, flag block and copied name), the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 003 receipt](../../../../../local/experiments/v2-closure-callee-40f160-1144/003/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 7/7 mutations detected**. Four x87 control words cross 20 scenarios whose flag word covers each branch (bits 0, 1, 2, 4, 0x10, 0x18, 0x40, 0x80) and whose table indices, car name, `00657414` gate and context cells vary. Each case compares the ordered endpoint log with arguments, all global cells and tables, the whole arena (context, flag block and copied name), the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 
 Attempt 001 is preserved: the `count-field` mutation was masked because the formatter stub writes 17 bytes over `context+0x515..0x525`, which includes `+0x524`. It was dropped and replaced by `state-field` (`+0x52c`), which is outside the stub's write range.
 
