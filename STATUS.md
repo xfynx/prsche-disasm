@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-20. The latest shared build is [Run1033](iterations/v2/001-original-recovery/runs/1033-network-chain-link/README.md): 610 compiled sources, **27 unresolved names / 29 references**, no executable. Runs1025-1033 recovered and admitted the network shutdown leaf `005839a0`, the registry autodial leaf `005836a0`, the RAS library init `00583920`, the winsock probe `005839d0` and the host lookup `00583740`; the frontier last moved in Run1023 (28/30 -> 27/29). The audit passes with 7,414 native cases, 116 mutations and 1,481 source pins.
+Updated 2026-12-20. The latest shared build is [Run1051](iterations/v2/001-original-recovery/runs/1051-closure-batch-link/README.md): 612 compiled sources, **27 unresolved names / 29 references**, no executable. Runs1025-1051 recovered and admitted network and session-closure bodies (the last admissions in Run1033 and Run1051 changed no frontier name); the frontier last moved in Run1023 (28/30 -> 27/29). The audit passes with 7,734 native cases, 132 mutations and 1,486 source pins.
 
 ## Original binary analysis
 
