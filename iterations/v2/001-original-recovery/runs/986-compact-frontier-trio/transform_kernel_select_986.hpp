@@ -37,20 +37,15 @@ extern std::uint32_t transform_arg_enable_006a3b50;
 extern std::uint32_t transform_shadow_arg_006a3b54;
 
 // Unrecovered kernel table entries (typed external boundaries only).
-void __cdecl transform_primary_kernel_005b10b8(std::int32_t count, const float* source, float* destination);
-void __cdecl transform_primary_kernel_005b11f3(std::int32_t count, const float* source, float* destination);
+// 005b0fce is one function; 005b1016..005b11f3 are internal entries addressed
+// as offsets from it by transform_kernel_select_986.cpp.
 void __cdecl transform_primary_kernel_00559d40(std::int32_t count, const float* source, float* destination);
 void __cdecl transform_primary_kernel_00559b70(std::int32_t count, const float* source, float* destination);
-void __cdecl transform_primary_kernel_005b1070(std::int32_t count, const float* source, float* destination);
-void __cdecl transform_primary_kernel_005b11ae(std::int32_t count, const float* source, float* destination);
 void __cdecl transform_primary_kernel_00559da0(std::int32_t count, const float* source, float* destination);
 void __cdecl transform_primary_kernel_00559be0(std::int32_t count, const float* source, float* destination);
-void __cdecl transform_primary_kernel_005b1016(std::int32_t count, const float* source, float* destination);
-void __cdecl transform_primary_kernel_005b1157(std::int32_t count, const float* source, float* destination);
 void __cdecl transform_primary_kernel_00559e30(std::int32_t count, const float* source, float* destination);
 void __cdecl transform_primary_kernel_00559c80(std::int32_t count, const float* source, float* destination);
 void __cdecl transform_primary_kernel_005b0fce(std::int32_t count, const float* source, float* destination);
-void __cdecl transform_primary_kernel_005b1112(std::int32_t count, const float* source, float* destination);
 void __cdecl transform_primary_kernel_00559ee0(std::int32_t count, const float* source, float* destination);
 void __cdecl transform_primary_kernel_0055a270(std::int32_t count, const float* source, float* destination);
 void __cdecl transform_primary_kernel_0055a060(std::int32_t count, const float* source, float* destination);

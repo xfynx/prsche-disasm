@@ -449,31 +449,53 @@ static void log_secondary(U id, I count, float* dst) {
     event(id, static_cast<U>(count), addr32(dst), 0u, 0u, 0u);
 }
 
+// 005b0fce is one function with eight internal entry labels; each entry pushes
+// its own id into log_block. Offsets are relative to the function base.
+static void __cdecl log_block(U id) {
+    const U en = (side == 0u) ? orig_ks.shadow_en_6a3b20 : porsche::transform_shadow_enable_006a3b20;
+    const U sarg = (side == 0u) ? orig_ks.shadow_src_arg_6a3b24 : porsche::transform_shadow_src_arg_006a3b24;
+    const float* ssrc = (side == 0u) ? orig_ks.shadow_src_6a3b28 : porsche::transform_shadow_source_006a3b28;
+    float* sdst = (side == 0u) ? orig_ks.shadow_dest_6a3b18 : porsche::transform_shadow_dest_006a3b18;
+    event(id, en, sarg, addr32(ssrc), addr32(sdst));
+    if (pri_mutates_sec != 0u) {
+        if (side == 0u) {
+            orig_ks.active_sec_6a3b0c = &porsche::transform_secondary_kernel_0055a790;
+        } else {
+            porsche::transform_active_secondary_006a3b0c = &porsche::transform_secondary_kernel_0055a790;
+        }
+    }
+}
+
+static porsche::TransformPrimaryKernelFn kernel_entry(U offset) {
+    return reinterpret_cast<porsche::TransformPrimaryKernelFn>(
+        reinterpret_cast<B*>(&porsche::transform_primary_kernel_005b0fce) + offset);
+}
+
 static void init_orig_kernel_tables() {
     orig_ks.tbl_5df364[0] = nullptr;
     orig_ks.tbl_5df364[1] = nullptr;
-    orig_ks.tbl_5df364[2] = &porsche::transform_primary_kernel_005b10b8;
-    orig_ks.tbl_5df364[3] = &porsche::transform_primary_kernel_005b11f3;
+    orig_ks.tbl_5df364[2] = kernel_entry(0xeau);
+    orig_ks.tbl_5df364[3] = kernel_entry(0x225u);
     orig_ks.tbl_5df364[4] = &porsche::transform_primary_kernel_00559d40;
     orig_ks.tbl_5df364[5] = &porsche::transform_primary_kernel_00559b70;
-    orig_ks.tbl_5df364[6] = &porsche::transform_primary_kernel_005b1070;
-    orig_ks.tbl_5df364[7] = &porsche::transform_primary_kernel_005b11ae;
+    orig_ks.tbl_5df364[6] = kernel_entry(0xa2u);
+    orig_ks.tbl_5df364[7] = kernel_entry(0x1e0u);
     orig_ks.tbl_5df364[8] = &porsche::transform_primary_kernel_00559da0;
     orig_ks.tbl_5df364[9] = &porsche::transform_primary_kernel_00559be0;
-    orig_ks.tbl_5df364[10] = &porsche::transform_primary_kernel_005b1016;
-    orig_ks.tbl_5df364[11] = &porsche::transform_primary_kernel_005b1157;
+    orig_ks.tbl_5df364[10] = kernel_entry(0x48u);
+    orig_ks.tbl_5df364[11] = kernel_entry(0x189u);
     orig_ks.tbl_5df364[12] = &porsche::transform_primary_kernel_00559e30;
     orig_ks.tbl_5df364[13] = &porsche::transform_primary_kernel_00559c80;
-    orig_ks.tbl_5df364[14] = &porsche::transform_primary_kernel_005b0fce;
-    orig_ks.tbl_5df364[15] = &porsche::transform_primary_kernel_005b1112;
+    orig_ks.tbl_5df364[14] = kernel_entry(0x0u);
+    orig_ks.tbl_5df364[15] = kernel_entry(0x144u);
     orig_ks.tbl_5df364[16] = nullptr;
     orig_ks.tbl_5df364[17] = nullptr;
-    orig_ks.tbl_5df364[18] = &porsche::transform_primary_kernel_005b10b8;
-    orig_ks.tbl_5df364[19] = &porsche::transform_primary_kernel_005b11f3;
+    orig_ks.tbl_5df364[18] = kernel_entry(0xeau);
+    orig_ks.tbl_5df364[19] = kernel_entry(0x225u);
     orig_ks.tbl_5df364[20] = &porsche::transform_primary_kernel_00559d40;
     orig_ks.tbl_5df364[21] = &porsche::transform_primary_kernel_00559b70;
-    orig_ks.tbl_5df364[22] = &porsche::transform_primary_kernel_005b1070;
-    orig_ks.tbl_5df364[23] = &porsche::transform_primary_kernel_005b11ae;
+    orig_ks.tbl_5df364[22] = kernel_entry(0xa2u);
+    orig_ks.tbl_5df364[23] = kernel_entry(0x1e0u);
     orig_ks.tbl_5df364[24] = &porsche::transform_primary_kernel_00559ee0;
     orig_ks.tbl_5df364[25] = &porsche::transform_primary_kernel_0055a270;
     orig_ks.tbl_5df364[26] = &porsche::transform_primary_kernel_0055a060;
@@ -491,6 +513,23 @@ static void init_orig_kernel_tables() {
     orig_ks.tbl_5df3e4[5] = nullptr;
     orig_ks.tbl_5df3e4[6] = &porsche::transform_secondary_kernel_0055a790;
     orig_ks.tbl_5df3e4[7] = nullptr;
+
+    // The multi-entry stub must place every entry at its exact offset.
+    const B* const kernel_base =
+        reinterpret_cast<const B*>(&porsche::transform_primary_kernel_005b0fce);
+    static const U entry_offsets[8] = {0x0u, 0x48u, 0xa2u, 0xeau, 0x144u, 0x189u, 0x1e0u, 0x225u};
+    static const U entry_ids[8] = {0x5b0fceu, 0x5b1016u, 0x5b1070u, 0x5b10b8u,
+                                   0x5b1112u, 0x5b1157u, 0x5b11aeu, 0x5b11f3u};
+    for (U i = 0u; i < 8u; ++i) {
+        const U start = entry_offsets[i];
+        const U end = (i + 1u < 8u) ? entry_offsets[i + 1u] : 0x271u;
+        require(kernel_base[start] == 0x68u, "kernel-entry-push");
+        require(read32(kernel_base + start + 1u) == entry_ids[i], "kernel-entry-id");
+        require(kernel_base[start + 13u] == 0xc3u, "kernel-entry-ret");
+        for (U at = start + 14u; at < end; ++at) {
+            require(kernel_base[at] == 0x90u, "kernel-entry-pad");
+        }
+    }
 }
 
 static void assert_production_initial_state() {
@@ -628,20 +667,574 @@ void __fastcall scene_flare_final_effect_build_00459d30(void* self, void* edx) {
     mock_459d30(self, edx);
 }
 
-void __cdecl transform_primary_kernel_005b10b8(std::int32_t c, const float* s, float* d) { log_primary(0x5b10b8u, c, s, d); }
-void __cdecl transform_primary_kernel_005b11f3(std::int32_t c, const float* s, float* d) { log_primary(0x5b11f3u, c, s, d); }
 void __cdecl transform_primary_kernel_00559d40(std::int32_t c, const float* s, float* d) { log_primary(0x559d40u, c, s, d); }
 void __cdecl transform_primary_kernel_00559b70(std::int32_t c, const float* s, float* d) { log_primary(0x559b70u, c, s, d); }
-void __cdecl transform_primary_kernel_005b1070(std::int32_t c, const float* s, float* d) { log_primary(0x5b1070u, c, s, d); }
-void __cdecl transform_primary_kernel_005b11ae(std::int32_t c, const float* s, float* d) { log_primary(0x5b11aeu, c, s, d); }
 void __cdecl transform_primary_kernel_00559da0(std::int32_t c, const float* s, float* d) { log_primary(0x559da0u, c, s, d); }
 void __cdecl transform_primary_kernel_00559be0(std::int32_t c, const float* s, float* d) { log_primary(0x559be0u, c, s, d); }
-void __cdecl transform_primary_kernel_005b1016(std::int32_t c, const float* s, float* d) { log_primary(0x5b1016u, c, s, d); }
-void __cdecl transform_primary_kernel_005b1157(std::int32_t c, const float* s, float* d) { log_primary(0x5b1157u, c, s, d); }
 void __cdecl transform_primary_kernel_00559e30(std::int32_t c, const float* s, float* d) { log_primary(0x559e30u, c, s, d); }
 void __cdecl transform_primary_kernel_00559c80(std::int32_t c, const float* s, float* d) { log_primary(0x559c80u, c, s, d); }
-void __cdecl transform_primary_kernel_005b0fce(std::int32_t c, const float* s, float* d) { log_primary(0x5b0fceu, c, s, d); }
-void __cdecl transform_primary_kernel_005b1112(std::int32_t c, const float* s, float* d) { log_primary(0x5b1112u, c, s, d); }
+// 005b0fce is one 625-byte function with eight internal entry labels
+// (0x0, 0x48, 0xa2, 0xea, 0x144, 0x189, 0x1e0, 0x225). Each entry pushes its
+// own id, logs it and returns; the gaps are nop padding so every entry
+// starts at its exact offset and the whole stub is exactly 0x271 bytes.
+__declspec(naked) void __cdecl transform_primary_kernel_005b0fce(
+    std::int32_t, const float*, float*) {
+    __asm {
+        // +0x0 (id 0x5b0fce)
+        push 0x5b0fceu
+        call log_block
+        add esp, 4
+        ret
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        // +0x48 (id 0x5b1016)
+        push 0x5b1016u
+        call log_block
+        add esp, 4
+        ret
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        // +0xa2 (id 0x5b1070)
+        push 0x5b1070u
+        call log_block
+        add esp, 4
+        ret
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        // +0xea (id 0x5b10b8)
+        push 0x5b10b8u
+        call log_block
+        add esp, 4
+        ret
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        // +0x144 (id 0x5b1112)
+        push 0x5b1112u
+        call log_block
+        add esp, 4
+        ret
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        // +0x189 (id 0x5b1157)
+        push 0x5b1157u
+        call log_block
+        add esp, 4
+        ret
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        // +0x1e0 (id 0x5b11ae)
+        push 0x5b11aeu
+        call log_block
+        add esp, 4
+        ret
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        // +0x225 (id 0x5b11f3)
+        push 0x5b11f3u
+        call log_block
+        add esp, 4
+        ret
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+    }
+}
 void __cdecl transform_primary_kernel_00559ee0(std::int32_t c, const float* s, float* d) { log_primary(0x559ee0u, c, s, d); }
 void __cdecl transform_primary_kernel_0055a270(std::int32_t c, const float* s, float* d) { log_primary(0x55a270u, c, s, d); }
 void __cdecl transform_primary_kernel_0055a060(std::int32_t c, const float* s, float* d) { log_primary(0x55a060u, c, s, d); }

@@ -6,31 +6,39 @@ namespace porsche {
 
 std::uint32_t transform_source_stride_005df35c = 12u;
 
+// 005b0fce is one 625-byte function; 005b1016..005b11f3 are internal entry
+// labels (each block jumps exactly to the next linker symbol), so the table
+// stores offsets into it instead of separate function addresses.
+static TransformPrimaryKernelFn primary_entry(std::uint32_t offset) {
+    return reinterpret_cast<TransformPrimaryKernelFn>(
+        reinterpret_cast<unsigned char*>(&transform_primary_kernel_005b0fce) + offset);
+}
+
 TransformPrimaryKernelFn transform_primary_kernels_005df364[32] = {
     nullptr,
     nullptr,
-    &transform_primary_kernel_005b10b8,
-    &transform_primary_kernel_005b11f3,
+    primary_entry(0xeau),
+    primary_entry(0x225u),
     &transform_primary_kernel_00559d40,
     &transform_primary_kernel_00559b70,
-    &transform_primary_kernel_005b1070,
-    &transform_primary_kernel_005b11ae,
+    primary_entry(0xa2u),
+    primary_entry(0x1e0u),
     &transform_primary_kernel_00559da0,
     &transform_primary_kernel_00559be0,
-    &transform_primary_kernel_005b1016,
-    &transform_primary_kernel_005b1157,
+    primary_entry(0x48u),
+    primary_entry(0x189u),
     &transform_primary_kernel_00559e30,
     &transform_primary_kernel_00559c80,
-    &transform_primary_kernel_005b0fce,
-    &transform_primary_kernel_005b1112,
+    primary_entry(0x0u),
+    primary_entry(0x144u),
     nullptr,
     nullptr,
-    &transform_primary_kernel_005b10b8,
-    &transform_primary_kernel_005b11f3,
+    primary_entry(0xeau),
+    primary_entry(0x225u),
     &transform_primary_kernel_00559d40,
     &transform_primary_kernel_00559b70,
-    &transform_primary_kernel_005b1070,
-    &transform_primary_kernel_005b11ae,
+    primary_entry(0xa2u),
+    primary_entry(0x1e0u),
     &transform_primary_kernel_00559ee0,
     &transform_primary_kernel_0055a270,
     &transform_primary_kernel_0055a060,

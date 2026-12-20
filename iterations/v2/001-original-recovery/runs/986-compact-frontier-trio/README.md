@@ -1,4 +1,4 @@
-# Run986: compact frontier trio (`005897c0`, `00459b50`, `0055a930`)
+﻿# Run986: compact frontier trio (`005897c0`, `00459b50`, `0055a930`)
 
 Recovers and natively proves three compact unproved frontier functions from `Porsche.exe` SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39` matching their exact Run983 linker symbols (`local/experiments/v2-sky-cluster-admission-3-983/build-001.log`).
 
@@ -19,7 +19,7 @@ Files:
    - Reuses canonical Run983 storage/providers: `startup_network_allocate_0059ef90`, `application_allocate_array_0059eff0` (`application_alloc.cpp`), `application_state_006573e8` (`00657d9c`, `application_state.cpp`), `scene_sky_find_name_00460b50`, `scene_sky_texture_get_00460c80` (`scene_flare_resolve_786.cpp`), `scene_flare_slot_00460c60` (`sky_texture_table_type_954.cpp`), `scene_mode_ctor_005379f0` (`scene_blur_stage_726.cpp`), `scene_blur_program_ctor_00468240`, `scene_blur_program_setup_004685e0` (`scene_blur_program_736.cpp`).
    - Owns `.rdata` strings `scene_flare_horizon_names_005cef14[4][6]` (`"hor0".."hor3"`, 24B), `scene_flare_horz_text_005cef6c[5]` (`"horz"`), `scene_flare_hzcl_text_005cef74[5]` (`"hzcl"`), and vtable `scene_flare_final_effect_vtable_005b3e54[4]` (16B).
    - Transitive externals (5):
-     - `scene_flare_base_init_0045aaa0` (`?scene_flare_base_init_0045aaa0@porsche@@YIPAXPAX0I@Z`, 18B — already proved standalone in Run900 `flare_base_init_900.cpp`, whose admission also references `scene_flare_vtable_005b3e70`).
+     - `scene_flare_base_init_0045aaa0` (`?scene_flare_base_init_0045aaa0@porsche@@YIPAXPAX0I@Z`, 18B вЂ” already proved standalone in Run900 `flare_base_init_900.cpp`, whose admission also references `scene_flare_vtable_005b3e70`).
      - Unrecovered direct/vtable callees (4): `scene_flare_final_effect_slot0_00459d20` (`3B`, `ret 0x10`), `scene_flare_final_effect_render_0045a1a0` (`215B`), `scene_flare_final_effect_dtor_00459cb0` (`109B`), `scene_flare_final_effect_build_00459d30` (`1,136B`).
 3. `0055a930..0055aa9f` (368B, SHA-256 `baef956eaafc478f8174c7536e03fc9a411b6f63b254487bb6b5450a460acf98`):
    - `?transform_vector_dispatch_0055a930@porsche@@YAIIHPBMPAM@Z` (`unsigned int __cdecl porsche::transform_vector_dispatch_0055a930(unsigned int,int,float const *,float *)`), closing `camera_transform_848.obj` (`build-001.log` line 731).
@@ -29,8 +29,8 @@ Files:
 
 ## Verification and admission readiness
 
-- Authoritative **attempt 005** (`local/experiments/v2-compact-frontier-trio-986/005/receipt.json`): PASS at both `/Od` and `/O2` with `PASS cases=41` (82 comparisons across `/Od` and `/O2`: 8 scenarios for `005897c0`, 10 for `00459b50`, 23 for `0055a930`) and `12/12` material mutations detected (`exit_code=10`, `divergence `).
-- Preserved prior attempts `001`..`004`: `001` (self-pointer normalization in `mock_459d30`), `002` (`audio-ch-signed` masked by inner `int8_t` loop bound), `003` (`WinError 740` launch block on `mutation-flare-setup-order.exe` due to `setup` in executable filename), `004` (`kernel-select-bit0-mask` needed a case with bit `0x20000` set and bit `0x10000` clear).
+- Authoritative **attempt 006** (`local/experiments/v2-compact-frontier-trio-986/006/receipt.json`): PASS at both `/Od` and `/O2` with `PASS cases=41` (82 comparisons across `/Od` and `/O2`: 8 scenarios for `005897c0`, 10 for `00459b50`, 23 for `0055a930`) and `12/12` material mutations detected (`exit_code=10`, `divergence `).
+- Preserved prior attempts `001`..`005`: `001` (self-pointer normalization in `mock_459d30`), `002` (`audio-ch-signed` masked by inner `int8_t` loop bound), `003` (`WinError 740` launch block on `mutation-flare-setup-order.exe` due to `setup` in executable filename), `004` (`kernel-select-bit0-mask` needed a case with bit `0x20000` set and bit `0x10000` clear).
 - `functions.json` / `body_ranges` overlaps: zero. Run983 duplicate storage: zero (`dumpbin /symbols` verified on `o2-0.obj`, `o2-1.obj`, `o2-2.obj`).
 - Admission readiness: `audio_voice_backend_986.cpp`, `scene_flare_final_effect_986.cpp`, and `transform_kernel_select_986.cpp` are separated by subsystem so each can be admitted independently once its transitive callees (`00589fe0`; `0045aaa0`+`00459d20`..`00459d30`; or the 26 transform kernels) are closed, avoiding net frontier growth (`+1`, `+5`, `+26`).
 
