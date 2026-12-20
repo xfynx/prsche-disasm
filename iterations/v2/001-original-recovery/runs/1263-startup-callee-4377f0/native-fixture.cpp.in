@@ -1,0 +1,80 @@
+// Single self-contained body versus the original PE bytes. The arena carries
+// the object image; the vtable pointer cell is proof-only transport. The body
+// has no calls.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_4377f0.hpp"
+using U=std::uint32_t;using B=unsigned char;
+alignas(4) static B arena[0x10000],saved_arena[0x10000];
+static U scenario,cases;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+namespace porsche {
+const void* startup_vtable_005b358c[4]={reinterpret_cast<const void*>(0x11111111u),reinterpret_cast<const void*>(0x22222222u),
+ reinterpret_cast<const void*>(0x33333333u),reinterpret_cast<const void*>(0x44444444u)};
+}
+struct R{unsigned short cw,sw;U b0,b1,s0,s1,d0,d1,p0,p1,before,after;B live0[10],live1[10];};
+static R invoke(void* f,void* self){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov ebx,13579bdfh
+ mov esi,2468ace0h
+ mov edi,6a31c5e7h
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<void(__fastcall*)(void*,void*)>(f)(self,reinterpret_cast<void*>(0x9abcdef0u));
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack balance");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+ return r;
+}
+static void init(){
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+}
+static void run(void** original){
+ ++cases;init();
+ void* self=arena+0x100;
+ R a=invoke(original[0],self);
+ std::memcpy(saved_arena,arena,sizeof arena);
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_004377f0),self);
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"whole arena/unknown state");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_4377f0[]={@BODY_004377F0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_4377f0,sizeof original_4377f0);
+ patch_data(pages,0x00c,0x005b358c,addr(&porsche::startup_vtable_005b358c));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes_cw[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes_cw[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
