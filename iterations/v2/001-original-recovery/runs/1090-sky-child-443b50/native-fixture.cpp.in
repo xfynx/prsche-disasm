@@ -1,0 +1,144 @@
+// Single self-contained body versus the original PE bytes. The module words
+// 006115e8..00611614 and every call target are proof-only transport; the
+// pointed-to blocks live in the arena and are filled deterministically.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "sky_child_443b50.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count,seed_eax;
+static U logs[256],saved_logs[256];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U off(const void* p){return p?U(reinterpret_cast<const B*>(p)-arena):0xffffffffu;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<256,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+std::uint32_t sky_global_006115e8=0,sky_global_006115ec=0,sky_global_006115f4=0,
+ sky_global_006115f8=0,sky_global_006115fc=0,sky_global_00611600=0,
+ sky_global_00611604=0,sky_global_00611608=0,sky_global_0061160c=0,
+ sky_global_00611610=0,sky_global_00611614=0;
+void __fastcall child_0044d660(void* self, void*){word(0x44d660);word(off(self));}
+void __fastcall child_0044d160(void* self, void*){word(0x44d160);word(off(self));}
+void __fastcall child_004478f0(void* self, void*){word(0x4478f0);word(off(self));}
+void __fastcall child_0044a690(void* self, void*){word(0x44a690);word(off(self));}
+void __fastcall child_0043ff80(void* self, void*){word(0x43ff80);word(off(self));}
+void __cdecl child_004410a0(){word(0x4410a0);}
+std::uint32_t __cdecl application_release_0059f050(void* p){word(0x59f050);word(off(p));return 0;}
+std::uint32_t __cdecl free_00531f90(void* p){word(0x531f90);word(off(p));return 0;}
+void __cdecl render_font_destroy_0053c8b0(void* font){word(0x53c8b0);word(off(font));}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov eax, seed_eax
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<void(__cdecl*)()>(f)();
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*29u+scenario*5u+3u);
+ seed_eax=0x12340000u+scenario*0x00010001u;
+ porsche::sky_global_006115e8=(scenario&1)?addr(arena+0x2000):0;
+ porsche::sky_global_006115ec=(scenario&2)?addr(arena+0x2400):0;
+ porsche::sky_global_006115f4=(scenario&4)?addr(arena+0x5400):0;
+ porsche::sky_global_006115f8=0x7000u+scenario;
+ porsche::sky_global_006115fc=addr(arena+0x4000);
+ porsche::sky_global_00611600=(scenario&8)?addr(arena+0x4400):0;
+ porsche::sky_global_00611604=addr(arena+0x4800);
+ porsche::sky_global_00611608=(scenario&0x10)?addr(arena+0x4c00):0;
+ porsche::sky_global_0061160c=addr(arena+0x2800);
+ porsche::sky_global_00611610=((scenario>>1)&1)?addr(arena+0x3000):0;
+ porsche::sky_global_00611614=((scenario>>3)&1)?addr(arena+0x5000):0;
+ U values[5];U count=(scenario>>2)&3;
+ for(U i=0;i<5;++i)values[i]=((scenario>>i)&1)?addr(arena+0x6000+i*0x40):0;
+ std::memcpy(arena+0x2800,values,sizeof values);
+ std::memcpy(arena+0x2ffc,&count,4);
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0]);
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ U g[11];g[0]=porsche::sky_global_006115e8;g[1]=porsche::sky_global_006115ec;g[2]=porsche::sky_global_006115f4;g[3]=porsche::sky_global_006115f8;g[4]=porsche::sky_global_006115fc;g[5]=porsche::sky_global_00611600;g[6]=porsche::sky_global_00611604;g[7]=porsche::sky_global_00611608;g[8]=porsche::sky_global_0061160c;g[9]=porsche::sky_global_00611610;g[10]=porsche::sky_global_00611614;
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::child_00443b50));
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena");
+ require(g[0]==porsche::sky_global_006115e8&&g[1]==porsche::sky_global_006115ec&&g[2]==porsche::sky_global_006115f4&&g[3]==porsche::sky_global_006115f8&&g[4]==porsche::sky_global_006115fc&&g[5]==porsche::sky_global_00611600&&g[6]==porsche::sky_global_00611604&&g[7]==porsche::sky_global_00611608&&g[8]==porsche::sky_global_0061160c&&g[9]==porsche::sky_global_00611610&&g[10]==porsche::sky_global_00611614,"module words");
+ require(a.result==b.result,"used return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_443b50[]={@BODY_00443B50@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_443b50,sizeof original_443b50);
+ patch_data(pages,0x002,0x6115e8,addr(&porsche::sky_global_006115e8));
+ patch_data(pages,0x00f,0x6115e8,addr(&porsche::sky_global_006115e8));
+ patch_data(pages,0x02b,0x6115e8,addr(&porsche::sky_global_006115e8));
+ patch_data(pages,0x032,0x61160c,addr(&porsche::sky_global_0061160c));
+ patch_data(pages,0x04c,0x61160c,addr(&porsche::sky_global_0061160c));
+ patch_data(pages,0x058,0x611610,addr(&porsche::sky_global_00611610));
+ patch_data(pages,0x063,0x61160c,addr(&porsche::sky_global_0061160c));
+ patch_data(pages,0x09a,0x6115ec,addr(&porsche::sky_global_006115ec));
+ patch_data(pages,0x0a0,0x611610,addr(&porsche::sky_global_00611610));
+ patch_data(pages,0x0b9,0x6115f4,addr(&porsche::sky_global_006115f4));
+ patch_data(pages,0x0bf,0x6115ec,addr(&porsche::sky_global_006115ec));
+ patch_data(pages,0x0cb,0x6115f4,addr(&porsche::sky_global_006115f4));
+ patch_data(pages,0x0d1,0x6115f8,addr(&porsche::sky_global_006115f8));
+ patch_data(pages,0x0dc,0x6115fc,addr(&porsche::sky_global_006115fc));
+ patch_data(pages,0x0e8,0x611600,addr(&porsche::sky_global_00611600));
+ patch_data(pages,0x0f3,0x611604,addr(&porsche::sky_global_00611604));
+ patch_data(pages,0x0ff,0x611608,addr(&porsche::sky_global_00611608));
+ patch_data(pages,0x10b,0x611614,addr(&porsche::sky_global_00611614));
+ patch_data(pages,0x128,0x611614,addr(&porsche::sky_global_00611614));
+ patch_call(pages,0x443b50,0x008,0x44d660,addr(&porsche::child_0044d660));
+ patch_call(pages,0x443b50,0x01b,0x44d160,addr(&porsche::child_0044d160));
+ patch_call(pages,0x443b50,0x021,0x59f050,addr(&porsche::application_release_0059f050));
+ patch_call(pages,0x443b50,0x03a,0x531f90,addr(&porsche::free_00531f90));
+ patch_call(pages,0x443b50,0x051,0x59f050,addr(&porsche::application_release_0059f050));
+ patch_call(pages,0x443b50,0x085,0x4478f0,addr(&porsche::child_004478f0));
+ patch_call(pages,0x443b50,0x08f,0x59f050,addr(&porsche::application_release_0059f050));
+ patch_call(pages,0x443b50,0x0aa,0x44a690,addr(&porsche::child_0044a690));
+ patch_call(pages,0x443b50,0x0b0,0x59f050,addr(&porsche::application_release_0059f050));
+ patch_call(pages,0x443b50,0x0c4,0x59f050,addr(&porsche::application_release_0059f050));
+ patch_call(pages,0x443b50,0x0d5,0x4410a0,addr(&porsche::child_004410a0));
+ patch_call(pages,0x443b50,0x0e1,0x53c8b0,addr(&porsche::render_font_destroy_0053c8b0));
+ patch_call(pages,0x443b50,0x0ed,0x531f90,addr(&porsche::free_00531f90));
+ patch_call(pages,0x443b50,0x0f8,0x53c8b0,addr(&porsche::render_font_destroy_0053c8b0));
+ patch_call(pages,0x443b50,0x104,0x531f90,addr(&porsche::free_00531f90));
+ patch_call(pages,0x443b50,0x118,0x43ff80,addr(&porsche::child_0043ff80));
+ patch_call(pages,0x443b50,0x11e,0x59f050,addr(&porsche::application_release_0059f050));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
