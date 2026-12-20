@@ -3,6 +3,8 @@
 
 #include <cstdint>
 
+#include "porsche/startup_service_516950.hpp"
+
 namespace porsche {
 
 // Logged endpoints for unproved children in this packet.
@@ -10,9 +12,9 @@ void __cdecl child_00415e70(void);
 void __cdecl child_00414cb0(std::uint32_t first, std::uint32_t second, std::uint32_t third);
 void __cdecl child_00406b40(void);
 void __cdecl child_00412190(void);
-void __cdecl child_004066d0(void);
+// Canonical owner: Run853, session_input_reset_853.cpp (functions.json 004066d0).
+void __cdecl frame_reset_service_004066d0();
 void __cdecl child_00411470(void);
-void __cdecl child_00516950(void);
 void __cdecl child_00443b50(void);
 void __cdecl child_00406af0(void);
 void __cdecl child_004030d0(void);

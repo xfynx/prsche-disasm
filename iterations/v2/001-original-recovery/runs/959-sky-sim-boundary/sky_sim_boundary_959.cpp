@@ -21,14 +21,14 @@ __declspec(naked) void __cdecl sky_sim_boundary_00414f80() {
         call child_00414cb0
         call child_00406b40
         call child_00412190
-        call child_004066d0
+        call frame_reset_service_004066d0
         call child_00411470
-        call child_00516950
+        call startup_service_noop_00516950
         call child_00443b50
         call child_00406af0
         call child_004030d0
-        call child_00516950
-        call child_00516950
+        call startup_service_noop_00516950
+        call startup_service_noop_00516950
         mov ecx, dword ptr [data_0606ad0]
         push ecx
         call child_00414c20
