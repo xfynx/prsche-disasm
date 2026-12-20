@@ -1,0 +1,90 @@
+// Single self-contained body versus the original PE bytes. The body has no
+// callees and no global data: it walks the caller-owned table at self+0x15e8
+// (count) / self+0x15ec (entry pointers) and compares each entry text with the
+// name argument. The table and the name live in the arena.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_524030.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario);
+ CONTEXT* c=info->ContextRecord;
+ std::printf("eip=%08x eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n",c->Eip,c->Eax,c->Ebx,c->Ecx,c->Edx,c->Esi,c->Edi,c->Ebp,c->Esp);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,void* self,U name){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ r.result=U(reinterpret_cast<int(__cdecl*)(void*,const char*)>(f)(self,reinterpret_cast<const char*>(name)));
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+enum{SELF_OFF=0x2000,NAME_OFF=0x4000,STR_OFF=0x5000};
+static const char* names[6]={"alpha","beta","gamma","delta","epsilon",""};
+static void init(){
+ for(U i=0;i<sizeof arena;++i)arena[i]=B((i*i*7u+i*131u+scenario*37u+(i>>5))^(i>>2));
+ int n=(scenario==18)?-1:int(scenario%5);
+ *reinterpret_cast<int*>(arena+SELF_OFF+0x15e8)=n;
+ U** table=reinterpret_cast<U**>(arena+SELF_OFF+0x15ec);
+ char* target=reinterpret_cast<char*>(arena+NAME_OFF);
+ char* str=reinterpret_cast<char*>(arena+STR_OFF);
+ const char* t=names[scenario%6];
+ std::strcpy(target,t);
+ for(int i=0;i<n;++i){const char* s=names[(scenario*5+i*3+2)%6];std::strcpy(str,s);table[i]=reinterpret_cast<U*>(str);str+=16;}
+ if(n>0&&scenario%4==0)std::strcpy(reinterpret_cast<char*>(table[n-1]),t);
+ if(n>1&&scenario%4==1)std::strcpy(reinterpret_cast<char*>(table[1]),t);
+ if(n>0&&scenario%4==2)std::strcpy(reinterpret_cast<char*>(table[0]),t);
+}
+static void run(void** original){
+ ++cases;init();
+ U name=addr(arena+NAME_OFF);
+ void* self=arena+SELF_OFF;
+ R a=invoke(original[0],self,name);
+ std::memcpy(saved,arena,sizeof arena);
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_00524030),self,name);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"used return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_524030[]={@BODY_00524030@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_524030,sizeof original_524030);
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
