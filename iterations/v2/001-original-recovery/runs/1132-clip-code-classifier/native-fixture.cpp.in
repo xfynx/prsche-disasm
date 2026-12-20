@@ -1,0 +1,117 @@
+// Single self-contained body versus the original PE bytes. The six bound cells
+// are proof-only transport; the vertex and clip byte live in the arena.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "clip_code_classifier_1132.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x400],saved[sizeof arena];
+static U scenario,cases;
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+namespace porsche {
+int clip_bound_x_min_006b4b1c=0;
+int clip_bound_x_max_006b4b14=0;
+int clip_bound_y_min_006b4b18=0;
+int clip_bound_y_max_006b4b00=0;
+int clip_bound_z_min_006b4b10=0;
+int clip_bound_w_max_006a6568=0;
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,e1;B live0[10],live1[10];};
+static R invoke(void* f,const void* v,B* o){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<void(__cdecl*)(const float*,unsigned char*)>(f)(static_cast<const float*>(v),o);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ mov r.e1,eax
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static U mix(U s,U k){return (s*2654435761u)^(k*2246822519u);}
+static void init(){
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*71u+(i>>8)*13u+scenario*29u+8u);
+ int base=int(mix(scenario,1)%401u)-200;
+ int xmin=base,xmax=base+80,ymin=base-25,ymax=base+55,zmin=base+7,wmax=base+33;
+ int vx=base+int(mix(scenario,2)%201u)-100;
+ int vy=base+int(mix(scenario,3)%201u)-100;
+ int vz=base+int(mix(scenario,4)%201u)-100;
+ int vw=int(mix(scenario,5)%401u)-200;
+ switch(scenario%10){
+  case 0: vx=xmin-1; break;
+  case 1: vx=xmax+1; break;
+  case 2: vy=ymin-1; break;
+  case 3: vx=xmin+40; vy=ymax+1; vz=zmin-1; vw=0; break;
+  case 4: vw=-1-int(mix(scenario,6)%1000u); break;
+  case 5: vw=wmax+1; break;
+  case 6: vx=xmin+40; vy=ymin+10; vz=zmin+int(mix(scenario,7)%50u); vw=0; break;
+  case 7: vx=xmin+40; vy=ymin+10; vz=zmin-1; vw=0; break;
+  case 8: vx=xmin; vy=ymin; vz=zmin; vw=wmax; break;
+  case 9: vx=xmax+1; vy=ymax+1; vz=zmin+5; vw=wmax+1; break;
+ }
+ porsche::clip_bound_x_min_006b4b1c=xmin;
+ porsche::clip_bound_x_max_006b4b14=xmax;
+ porsche::clip_bound_y_min_006b4b18=ymin;
+ porsche::clip_bound_y_max_006b4b00=ymax;
+ porsche::clip_bound_z_min_006b4b10=zmin;
+ porsche::clip_bound_w_max_006a6568=wmax;
+ put(arena+0x100,U(vx));put(arena+0x104,U(vy));put(arena+0x108,U(vz));put(arena+0x10c,U(vw));
+ arena[0x200]=0x5a;
+}
+static void run(void** original){
+ ++cases;init();
+ R a=invoke(original[0],arena+0x100,arena+0x200);
+ std::memcpy(saved,arena,sizeof arena);
+ int g[]={porsche::clip_bound_x_min_006b4b1c,porsche::clip_bound_x_max_006b4b14,
+          porsche::clip_bound_y_min_006b4b18,porsche::clip_bound_y_max_006b4b00,
+          porsche::clip_bound_z_min_006b4b10,porsche::clip_bound_w_max_006a6568};
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::transform_clip_code_0057d9f0),arena+0x100,arena+0x200);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(g[0]==porsche::clip_bound_x_min_006b4b1c&&g[1]==porsche::clip_bound_x_max_006b4b14&&
+         g[2]==porsche::clip_bound_y_min_006b4b18&&g[3]==porsche::clip_bound_y_max_006b4b00&&
+         g[4]==porsche::clip_bound_z_min_006b4b10&&g[5]==porsche::clip_bound_w_max_006a6568,"bound globals");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+ // The body is void and only AL is used; the upper EAX bits are preserved entry garbage.
+ require((a.e1&0xff)==(b.e1&0xff),"used return register");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_57d9f0[]={@BODY_0057D9F0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_57d9f0,sizeof original_57d9f0);
+ patch_data(pages,0x007,0x6b4b1c,reinterpret_cast<U>(&porsche::clip_bound_x_min_006b4b1c));
+ patch_data(pages,0x019,0x6b4b14,reinterpret_cast<U>(&porsche::clip_bound_x_max_006b4b14));
+ patch_data(pages,0x026,0x6b4b18,reinterpret_cast<U>(&porsche::clip_bound_y_min_006b4b18));
+ patch_data(pages,0x034,0x6b4b00,reinterpret_cast<U>(&porsche::clip_bound_y_max_006b4b00));
+ patch_data(pages,0x053,0x6a6568,reinterpret_cast<U>(&porsche::clip_bound_w_max_006a6568));
+ patch_data(pages,0x068,0x6b4b10,reinterpret_cast<U>(&porsche::clip_bound_z_min_006b4b10));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
