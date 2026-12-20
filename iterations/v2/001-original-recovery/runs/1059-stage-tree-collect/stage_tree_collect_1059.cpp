@@ -35,9 +35,9 @@ L_00455430_033:
         mov ecx, ebp
         mov eax, esp
         mov dword ptr [eax], esi
-        call scene_map_head_00455250
+        call sim_stage_tree_child_00455250
         mov ecx, eax
-        call scene_map_node_dispose_00455810
+        call sim_stage_tree_leaf_00455810
         mov ecx, dword ptr [ebp]
         mov eax, dword ptr [esp + 0x10]
         cmp eax, dword ptr [ecx]

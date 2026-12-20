@@ -3,8 +3,8 @@
 #include <cstdint>
 namespace porsche {
 void __fastcall scene_tree_node_advance_00423840(void*, void*);
-void* __fastcall scene_map_head_00455250(void*, void*);
-void __fastcall scene_map_node_dispose_00455810(void*, void*, void*);
+void* __fastcall sim_stage_tree_child_00455250(void* self, void* unused_edx);
+std::uint32_t __fastcall sim_stage_tree_leaf_00455810(void* self, void* unused_edx, void* node);
 void __fastcall scene_map_key_release_00455b30(void*, void*, void*);
 void __cdecl sim_arena_deallocate_0050e1f0(void* block, unsigned int count);
 void __cdecl application_context_clear_004237d0(void*, std::uint32_t, std::uint32_t);
