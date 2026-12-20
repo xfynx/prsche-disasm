@@ -63,7 +63,7 @@ L_00455430_06a:
         mov ebx, dword ptr [esi + 8]
         push 1
         push esi
-        call application_deallocate_0050e1f0
+        call sim_arena_deallocate_0050e1f0
         add esp, 8
         mov esi, ebx
         test ebx, ebx

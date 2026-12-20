@@ -31,14 +31,14 @@ L_00455ff0_02c:
         add esp, 4
         push ecx
         mov ecx, esi
-        call scene_pool_insert_00456270
+        call sim_pool_node_insert_00456270
         push edi
         call scene_node_link_004562f0
         mov ebx, dword ptr [eax]
         add esp, 4
         mov ecx, esi
         push edi
-        call scene_pool_remove_004562c0
+        call sim_scene_entry_remove_004562c0
         test ebx, ebx
         mov edi, ebx
         jne L_00455ff0_02c
@@ -56,7 +56,7 @@ L_00455ff0_077:
         mov eax, dword ptr [esi]
         push 1
         push eax
-        call application_deallocate_0050e1f0
+        call sim_arena_deallocate_0050e1f0
         push esi
         call application_release_0059f050
         add esp, 0xc
