@@ -24,7 +24,7 @@ Each block loops `count` times over one source element (`ebx`, advanced by `005d
 
 Native differential `/Od` and `/O2` against the original bytes, 4 x87 control words `{0x037f,0x007f,0x027f,0x0b7f}` x 20 scenarios = 80 cases, comparing the destination/source arena, helper call log, all referenced globals, the return register, x87 control/status/top, both live 80-bit registers, MXCSR flags, stack balance and nonvolatile registers.
 
-Receipt: `local/experiments/v2-transform-kernel-5b0fce-1111/003/receipt.json` PASS. 4 mutations killed (`x87-matrix-column`, `x87-center-add`, `sse-shuffle`, `sse-rcp`).
+Receipt: `local/experiments/v2-transform-kernel-5b0fce-1111/005/receipt.json` PASS. 4 mutations killed (`x87-matrix-column`, `x87-center-add`, `sse-shuffle`, `sse-rcp`).
 
 ## Dropped controls
 
