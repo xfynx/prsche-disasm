@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void* __cdecl scene_node_owner_00456300(void*);
+void* __cdecl sim_scene_entry_release_00456300(void* node);
 void __fastcall scene_pool_insert_00456270(void*, void*);
 void* __cdecl scene_node_link_004562f0(void*);
 void __fastcall scene_pool_remove_004562c0(void*, void*);

@@ -23,11 +23,11 @@ L_0043eda0_01d:
         mov ecx, dword ptr [esi + 0xc]
         push ecx
         mov ecx, edi
-        call resource_node_release_0043f7b0
+        call sim_list_node_unlink_0043f7b0
         mov ebx, dword ptr [esi + 8]
         push 1
         push esi
-        call resource_array_release_0043f750
+        call sim_list_array_release_0043f750
         add esp, 8
         mov esi, ebx
         test ebx, ebx

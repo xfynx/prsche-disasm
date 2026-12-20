@@ -11,7 +11,7 @@ __declspec(naked) void __cdecl sim_stage_block_release_004553f0() {
         test esi, esi
         je L_004553f0_01b
         mov ecx, esi
-        call scene_stage_tree_collect_00455430
+        call sim_stage_tree_collect_00455430
         push esi
         call application_release_0059f050
         add esp, 4

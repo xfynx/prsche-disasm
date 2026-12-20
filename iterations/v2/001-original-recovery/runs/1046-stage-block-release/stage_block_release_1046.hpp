@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void __fastcall scene_stage_tree_collect_00455430(void*,void*);
+void __fastcall sim_stage_tree_collect_00455430(void* self, void* unused_edx);
 void __fastcall teardown_secondary_destroy_0059f1c0(void*,void*);
 std::uint32_t __cdecl application_release_0059f050(void*);
 extern void* scene_stage_tree_root_00627df0;

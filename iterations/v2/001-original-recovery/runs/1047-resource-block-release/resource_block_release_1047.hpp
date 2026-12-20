@@ -2,8 +2,8 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void __fastcall resource_node_release_0043f7b0(void* owner, void* unused_edx, void* node);
-void __cdecl resource_array_release_0043f750(void* node, std::uint32_t count);
+void __fastcall sim_list_node_unlink_0043f7b0(void* self, void* unused_edx, void* node);
+void __cdecl sim_list_array_release_0043f750(void* block, std::uint32_t count);
 void __cdecl application_context_clear_004237d0(void* address, std::uint32_t bytes, std::uint32_t value);
 std::uint32_t __cdecl application_release_0059f050(void* address);
 extern void* scene_stage_root_006115c0;

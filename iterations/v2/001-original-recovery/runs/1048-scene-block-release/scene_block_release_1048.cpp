@@ -26,7 +26,7 @@ __declspec(naked) void __cdecl sim_scene_block_release_00455ff0() {
         je L_00455ff0_05c
 L_00455ff0_02c:
         push edi
-        call scene_node_owner_00456300
+        call sim_scene_entry_release_00456300
         mov ecx, dword ptr [eax]
         add esp, 4
         push ecx
