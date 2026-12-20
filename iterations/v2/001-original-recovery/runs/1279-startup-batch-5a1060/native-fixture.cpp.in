@@ -1,0 +1,116 @@
+// One 20-byte x87 register-entry wrapper versus the original PE bytes.
+// Both callees are proof-only logging stubs: 005a4f68 logs the stored double's
+// high word, 005a107d logs it and applies a deterministic x87 transform. No
+// production data ownership is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_batch_5a1060_1279.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static U scenario,cases,log_count,saved_count;
+enum{LOG_CAP=1024};
+static U logs[LOG_CAP],saved_logs[LOG_CAP];
+static unsigned short test_cw;
+static double input_value;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<LOG_CAP,"log capacity");logs[log_count++]=v;}
+
+namespace porsche {
+void __cdecl math_log_check(U v){word(0x5a4f68);word(v);}
+void __cdecl math_log_core(U v){word(0x5a107d);word(v);}
+// Same call-frame shape as the original: reads the stored double's high word.
+void __declspec(naked) __cdecl math_check_005a4f68(){
+ __asm{
+  mov eax, dword ptr [esp+8]
+  push eax
+  call math_log_check
+  add esp, 4
+  ret
+ }
+}
+void __declspec(naked) __cdecl math_core_005a107d(){
+ __asm{
+  mov eax, dword ptr [esp+8]
+  push eax
+  call math_log_core
+  add esp, 4
+  fsqrt
+  ret
+ }
+}
+} // namespace porsche
+
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ fld qword ptr input_value
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp
+ cld
+ mov eax,f
+ call eax
+ mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ static const double values[20]={
+  1.0,-1.0,0.5,-0.5,2.5,0.0,-0.0,1e-300,1e300,1.5,
+  3.141592653589793,-1e-40,123456.789,-2.0,0.9999,1.0001,1e10,-1e10,7.0,-7.5};
+ input_value=values[scenario%20];
+ // Build the same bit pattern for non-finite scenarios without libm.
+ if(scenario%20==9){U bits[2]={0,0x7ff00000};std::memcpy(&input_value,bits,8);}
+ if(scenario%20==8){U bits[2]={0,0xfff00000};std::memcpy(&input_value,bits,8);}
+ if(scenario%20==11){U bits[2]={1,0x7ff80000};std::memcpy(&input_value,bits,8);}
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0]);
+ std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::session_middle_math_005a1060));
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(a.result==b.result,"used return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel32=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel32,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_5a1060[]={@BODY_005A1060@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_5a1060,sizeof original_5a1060);
+ patch_call(pages,0x5a1060,0x06,0x5a4f68,addr(&porsche::math_check_005a4f68));
+ patch_call(pages,0x5a1060,0x0b,0x5a107d,addr(&porsche::math_core_005a107d));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
