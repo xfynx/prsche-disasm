@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void* __cdecl sim_stage_tree_rebalance_0043fae0(void*, void*, void*, void*);
+void* __cdecl sim_stage_tree_grow_0043fae0(void* node, void** root, void** leftmost, void** rightmost);
 void __cdecl heap_enter_005322b0(void*);
 void __cdecl heap_leave_005322c0(void*);
 extern void* heap_manager_005e4fe8;

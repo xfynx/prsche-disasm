@@ -19,7 +19,7 @@ __declspec(naked) void __fastcall sim_stage_tree_insert_0043fa80(void* self, voi
         push eax
         mov eax, dword ptr [esp + 0x1c]
         push eax
-        call sim_stage_tree_rebalance_0043fae0
+        call sim_stage_tree_grow_0043fae0
         mov ecx, dword ptr [heap_manager_005e4fe8]
         mov ebx, eax
         mov edx, dword ptr [ecx + 0x28]
