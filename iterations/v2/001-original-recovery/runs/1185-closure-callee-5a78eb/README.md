@@ -1,0 +1,23 @@
+# Run1185: closure callee 005a78eb
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte counts and hashes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: 10 mutations detected.
+
+One 473-byte body at `005a78eb..005a7ac3`, a `00414db0` frontier-closure callee reached from `005a7886` (Run1182). [Scope evidence](scope-evidence.json) pins every instruction, body hash and the four call plus six data relocations.
+
+## Recovered behavior
+
+`std::int32_t __cdecl child_005a78eb(std::uint32_t fd, const void* buffer, std::uint32_t length)` - the CRT low-level read wrapper for a file descriptor with text-mode translation. A zero `length` returns `0` immediately. Otherwise it resolves the descriptor record `formatter_cleanup_handle_table_006c01e0[fd >> 5] + (fd & 0x1f) * 0x24`: a flags bit `0x2` returns `0`, and when the text bits `0x48` are set and the peek byte at `+5` is not `'\n'`, it moves that byte into the caller buffer, decrements the count, arms a one-byte offset and resets the peek byte to `'\n'`. It then reads through the descriptor's OS handle at `+0` with `ReadFile(handle, destination, count, &bytes_read, NULL)` (IAT slot `005b21f4`). On failure it consults `GetLastError` (IAT slot `005b213c`): error `5` stores `9` (EBADF) through `formatter_lowio_errno_005a669e` and `5` through `formatter_lowio_doserrno_005a66a7`; error `0x6d` (broken pipe) returns `0`; any other error goes through `formatter_output_map_error_005a662b` and returns `-1`. On success it accumulates the byte count, maintains the `0x80`/`0x4` descriptor flags from the last byte, and translates the just-read buffer in place: CRLF collapses to LF, a lone CR becomes CRLF, and `0x1a` sets the EOF bit `0x2`. A CR at the end of the chunk triggers a one-byte re-read and, when the pending byte must be pushed back, `formatter_output_seek_inner_005a9b1d(fd, -1, 1)`. It returns the translated byte count on the text path and the read byte count on the binary path. Full frame; cdecl cleanup by the caller.
+
+## State ownership
+
+Reused canonical `formatter_cleanup_handle_table_006c01e0` (`porsche/formatter_cleanup.hpp`), `formatter_lowio_errno_005a669e` / `formatter_lowio_doserrno_005a66a7` (`porsche/formatter_lowio.hpp`) and `formatter_output_map_error_005a662b` / `formatter_output_seek_inner_005a9b1d` (`porsche/formatter_output.hpp`). Packet-local IAT slot externs, typed `__stdcall` function pointers following the Run1027/Run1029 convention: `read_file_005b21f4` (`KERNEL32!ReadFile`) and `get_last_error_005b213c` (`KERNEL32!GetLastError`). `render_loader.hpp` already declares `005b213c` in function form as `render_win_last_error_005b213c`; this packet keeps the pointer-variable form under a distinct name so the memory-indirect original instruction stays instruction-preserving, while `005b21f4` has no shared declaration. `005a78eb` was absent from `source/recovered/functions.json`; no owner conflict.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-closure-callee-5a78eb-1185/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 10/10 mutations detected**. Four x87 control words cross 20 scenarios with file descriptors `0`..`0xb`, `0x1f`, `0x20`..`0x25`, `0x40`, `0x41`, `0x3ff`, lengths `0`, `1`, `2`, `3`, `5`, `8`, `0x10`, `0x20`, `0x40`, `0x80`, descriptor flags over `0`, `1`, `2`, `0x48`, `0x40`, `0x08`, `0x80`, `0x82`, `0x49`, `0x42`, peek bytes `'\n'`, `'\r'`, `'z'`, read outcomes success with CR/LF/EOF/normal fills, zero bytes and failures, and `GetLastError` results `5`, `0x6d`, `0xd`, `0`, `0x20`. Each case compares the whole 8 KiB arena (descriptor records, peek bytes, errno cells, buffer and unknown bytes), the ordered callee log with arguments, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+Mutations are material: invalid flag mask, text flag mask, descriptor stride, handle index shift, peek compare, read count argument, errno value, doserrno value, EOF flag and return register.
+
+Attempt 001 is preserved. The `errno-value` control was not detected there because the only failing read with `GetLastError()==5` landed in a zero-length scenario, which returns before the descriptor logic; the zero length moved to the last slot of the length table. No control was dropped.
+
+Not admitted: no startup or gameplay acceptance. All four direct callees are owned in the registry; grouped admission would expose only the two external IAT import boundaries (`ReadFile`, `GetLastError`).
