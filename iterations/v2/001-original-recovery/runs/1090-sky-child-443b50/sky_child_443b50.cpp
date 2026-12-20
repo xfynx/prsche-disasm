@@ -15,7 +15,7 @@ __declspec(naked) void __cdecl child_00443b50() {
         cmp esi, ebp
         je L_00443b50_029
         mov ecx, esi
-        call child_0044d160
+        call sim_record_child_0044d160
         push esi
         call application_release_0059f050
         add esp, 4

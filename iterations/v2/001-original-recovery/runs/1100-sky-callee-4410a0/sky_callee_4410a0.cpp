@@ -16,7 +16,7 @@ __declspec(naked) void __cdecl child_004410a0() {
         push edi
         je L_004410a0_028
         mov ecx, esi
-        call child_0044d160
+        call sim_record_child_0044d160
         push esi
         call application_release_0059f050
         add esp, 4

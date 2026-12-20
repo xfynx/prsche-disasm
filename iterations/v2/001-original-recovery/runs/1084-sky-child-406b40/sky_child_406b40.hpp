@@ -3,7 +3,7 @@
 #include <cstdint>
 #include "porsche/startup_service_516950.hpp"
 namespace porsche {
-void __cdecl child_0040aaa0(std::uint32_t value);
+void __cdecl child_0040aaa0(void* self);
 void __cdecl child_0040aed0();
 extern std::int32_t data_005e8b58;
 extern std::uint32_t data_005e8b34[];

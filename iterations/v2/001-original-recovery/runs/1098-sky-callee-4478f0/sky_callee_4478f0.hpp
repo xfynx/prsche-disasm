@@ -3,5 +3,5 @@
 #include <cstdint>
 #include "porsche/render_display.hpp"
 namespace porsche {
-void __cdecl child_004478f0();
+void __fastcall child_004478f0(void* self, void* unused_edx);
 }

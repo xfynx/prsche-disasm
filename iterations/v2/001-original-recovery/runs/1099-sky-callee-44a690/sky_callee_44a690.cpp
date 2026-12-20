@@ -4,7 +4,7 @@
 #error Original instruction ABI requires MSVC x86
 #endif
 namespace porsche {
-__declspec(naked) void __cdecl child_0044a690() {
+__declspec(naked) void __fastcall child_0044a690(void* self, void* unused_edx) {
     __asm {
         mov eax, dword ptr [data_00619768]
         push ebx
@@ -87,7 +87,7 @@ L_0044a690_076:
         add esp, 0xc
 L_0044a690_0ce:
         mov ecx, ebx
-        call child_0044d160
+        call sim_record_child_0044d160
         pop edi
         pop esi
         pop ebp

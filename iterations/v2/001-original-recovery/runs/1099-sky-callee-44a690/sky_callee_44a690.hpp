@@ -4,9 +4,9 @@
 #include "porsche/application_alloc.hpp"
 #include "porsche/heap.hpp"
 namespace porsche {
-std::uint32_t __fastcall child_0044d660(void* self, void* unused_edx);
-std::uint32_t __fastcall child_0044d160(void* self, void* unused_edx);
+void __cdecl child_0044d660();
+void __fastcall sim_record_child_0044d160(void* self, void* unused_edx);
 extern std::uint32_t data_00619768;
 extern void* heap_manager_005e4fe8;
-void __cdecl child_0044a690();
+void __fastcall child_0044a690(void* self, void* unused_edx);
 }
