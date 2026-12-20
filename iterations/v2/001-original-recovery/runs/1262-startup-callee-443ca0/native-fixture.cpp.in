@@ -1,0 +1,104 @@
+// Single self-contained body versus the original PE bytes. The arena carries
+// the input/output buffers; the three scalar data cells are proof-only
+// transport. The body has no calls.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_443ca0.hpp"
+using U=std::uint32_t;using B=unsigned char;
+alignas(4) static B arena[0x10000],saved_arena[0x10000];
+static U scenario,cases;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static const B input_table[20][3]={
+ {0,0,0},{0,0,1},{1,0,0},{0,1,0},{1,1,0},{0,1,1},{1,0,1},{1,1,1},{0,128,255},{255,128,0},
+ {255,0,128},{128,255,0},{5,5,9},{9,5,5},{5,9,5},{0,255,1},{1,255,0},{255,1,0},{127,126,125},{200,100,50}};
+static const float scale_table[20]={
+ 2.0f,0.5f,-1.5f,1.0f,3.25f,-0.25f,0.125f,4.0f,-2.0f,1.5f,
+ 0.75f,-3.5f,2.5f,0.25f,-0.5f,6.0f,0.0625f,-8.0f,1.25f,-1.0f};
+static const float bias_table[20]={
+ 1.0f,0.0f,-1.0f,0.5f,2.0f,-0.5f,0.25f,4.0f,-2.0f,1.5f,
+ -0.125f,3.0f,0.75f,-4.0f,0.0625f,8.0f,-0.25f,2.5f,0.5f,-1.5f};
+static const double percent_table[20]={
+ 100.0,0.0,-50.0,25.0,200.0,-0.5,0.125,1000.0,-2.0,1.5,
+ -0.125,300.0,0.75,-400.0,0.0625,800.0,-0.25,2.5,0.5,-1.5};
+namespace porsche {
+float float_005b2580=0;
+double double_005b3878=0;
+float float_005b3874=0;
+}
+struct R{unsigned short cw,sw;U result,b0,b1,s0,s1,d0,d1,p0,p1,before,after;B live0[10],live1[10];};
+static R invoke(void* f,const B* in,B* out){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov ebx,13579bdfh
+ mov esi,2468ace0h
+ mov edi,6a31c5e7h
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ U result=reinterpret_cast<U(__cdecl*)(const B*,B*)>(f)(in,out);
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack balance");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+ return r;
+}
+static void init(){
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+ for(U i=0;i<3;++i){arena[0x100+i]=input_table[scenario][i];}
+ porsche::float_005b2580=scale_table[scenario];
+ porsche::double_005b3878=percent_table[scenario];
+ porsche::float_005b3874=bias_table[scenario];
+}
+static void run(void** original){
+ ++cases;init();
+ const B* in=arena+0x100;B* out=arena+0x200;
+ R a=invoke(original[0],in,out);
+ std::memcpy(saved_arena,arena,sizeof arena);
+ const float saved_scale=porsche::float_005b2580,saved_bias=porsche::float_005b3874;
+ const double saved_percent=porsche::double_005b3878;
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_00443ca0),in,out);
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"whole arena/unknown state");
+ require(saved_scale==porsche::float_005b2580&&saved_bias==porsche::float_005b3874&&saved_percent==porsche::double_005b3878,"data cells");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_443ca0[]={@BODY_00443CA0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_443ca0,sizeof original_443ca0);
+ patch_data(pages,0x0c0,0x005b2580,addr(&porsche::float_005b2580));
+ patch_data(pages,0x0db,0x005b3878,addr(&porsche::double_005b3878));
+ patch_data(pages,0x0e8,0x005b3874,addr(&porsche::float_005b3874));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes_cw[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes_cw[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
