@@ -1,0 +1,138 @@
+// Single self-contained body versus the original PE bytes. The scene stage
+// global, the linked list it roots and the six endpoint calls are proof-only
+// transport. arena contents drive the list walk exactly like the original
+// nodes (004562f0 returns node+8, 00456300 returns node+0xc).
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "scene_block_release_1048.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static U scenario,cases,log_count;
+static U logs[64],saved_logs[64];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<64,"log capacity");logs[log_count++]=v;}
+static U off(const void* p){return p?U(reinterpret_cast<const B*>(p)-arena):0xffffffffu;}
+namespace porsche {
+void* scene_stage_root_00627dfc=nullptr;
+void* __cdecl scene_node_owner_00456300(void* p){
+ word(0x456300);word(off(p));return p?reinterpret_cast<B*>(p)+0xc:nullptr;
+}
+void* __cdecl scene_node_link_004562f0(void* p){
+ word(0x4562f0);word(off(p));return p?reinterpret_cast<B*>(p)+8:nullptr;
+}
+static void log_insert(U self,U p){word(0x456270);word(self);word(p);}
+static void log_remove(U self,U p){word(0x4562c0);word(self);word(p);}
+// Original ABI: ECX receiver plus one callee-cleaned stack argument (RET 4).
+__declspec(naked) void __fastcall scene_pool_insert_00456270(void*,void*){
+ __asm{push ecx
+ push dword ptr [esp + 8]
+ call log_insert
+ add esp, 8
+ ret 4}
+}
+__declspec(naked) void __fastcall scene_pool_remove_004562c0(void*,void*){
+ __asm{push ecx
+ push dword ptr [esp + 8]
+ call log_remove
+ add esp, 8
+ ret 4}
+}
+void __cdecl application_deallocate_0050e1f0(void* p,unsigned int count){
+ word(0x50e1f0);word(off(p));word(count);
+}
+std::uint32_t __cdecl application_release_0059f050(void* p){
+ word(0x59f050);word(off(p));return off(p);
+}
+}
+static void put(U at,U value){std::memcpy(arena+at,&value,4);}
+static U at(U offset){return reinterpret_cast<U>(arena+offset);}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp
+ xor eax,eax}
+ reinterpret_cast<void(__cdecl*)()>(f)();
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B(i*53u+scenario*3u+9u);
+ porsche::scene_stage_root_00627dfc=(scenario&1)?arena+0x0100:nullptr;
+ if(scenario&1){
+  put(0x0100,(scenario&2)?at(0x0200):0u);
+  if(scenario&2){
+   put(0x0200,at(0x0300));
+   put(0x0204,(scenario&4)?(1u+scenario%4u):0u);
+   if(scenario&8){
+    U count=1u+((scenario/2u)%5u);
+    put(0x0304,at(0x0400));
+    for(U k=0;k<count;++k){
+     U node=0x0400+k*0x20;
+     put(node+8,(k+1<count)?at(node+0x20):0u);
+     put(node+0xc,at(0x0800+k*0x10));
+     put(0x0800+k*0x10,at(0x0900+k*0x10));
+    }
+   } else put(0x0304,0);
+  }
+ }
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0]);
+ U g0=reinterpret_cast<U>(porsche::scene_stage_root_00627dfc);
+ U c=log_count;U l[64];std::memcpy(l,logs,sizeof l);
+ B ar[sizeof arena];std::memcpy(ar,arena,sizeof arena);
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::sim_scene_block_release_00455ff0));
+ require(c==log_count&&!std::memcmp(l,logs,sizeof l),"ordered calls and arguments");
+ require(g0==reinterpret_cast<U>(porsche::scene_stage_root_00627dfc),"global state");
+ require(!std::memcmp(ar,arena,sizeof arena),"arena");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U at,U expected,U target){require(rd(p+at)==expected,"raw data identity");std::memcpy(p+at,&target,4);}
+static void patch_call(B* p,U base,U at,U expected,U target){require(p[at]==0xe8&&base+at+5+rd(p+at+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+at+5);std::memcpy(p+at+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_455ff0[]={@BODY_00455FF0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_455ff0,sizeof original_455ff0);
+ patch_data(pages,0x004,0x627dfc,reinterpret_cast<U>(&porsche::scene_stage_root_00627dfc));
+ patch_call(pages,0x455ff0,0x02d,0x456300,reinterpret_cast<U>(&porsche::scene_node_owner_00456300));
+ patch_call(pages,0x455ff0,0x03a,0x456270,reinterpret_cast<U>(&porsche::scene_pool_insert_00456270));
+ patch_call(pages,0x455ff0,0x040,0x4562f0,reinterpret_cast<U>(&porsche::scene_node_link_004562f0));
+ patch_call(pages,0x455ff0,0x04d,0x4562c0,reinterpret_cast<U>(&porsche::scene_pool_remove_004562c0));
+ patch_call(pages,0x455ff0,0x07c,0x50e1f0,reinterpret_cast<U>(&porsche::application_deallocate_0050e1f0));
+ patch_call(pages,0x455ff0,0x082,0x59f050,reinterpret_cast<U>(&porsche::application_release_0059f050));
+ patch_call(pages,0x455ff0,0x08b,0x59f050,reinterpret_cast<U>(&porsche::application_release_0059f050));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
