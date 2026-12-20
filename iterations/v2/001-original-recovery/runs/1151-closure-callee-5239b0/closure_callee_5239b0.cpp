@@ -30,20 +30,20 @@ __declspec(naked) std::uint8_t __fastcall child_005239b0(void* self, void* unuse
         mov eax, dword ptr [esp + 0x18]
         add esp, 8
         push eax
-        call callee_0056d760
+        call child_0056d760
         mov esi, eax
         cmp esi, edi
         je L_005239b0_07a
         push esi
-        call callee_0056daa0
+        call child_0056daa0
         mov edi, eax
         push edi
-        call callee_0056dac0
+        call child_0056dac0
         push edi
         push eax
         push esi
         mov dword ptr [ebp + 4], eax
-        call callee_0056d8c0
+        call child_0056d8c0
         push esi
         call callee_0056d890
         mov ecx, dword ptr [ebp + 4]

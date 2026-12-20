@@ -20,7 +20,7 @@ L_00523aa0_018:
         test eax, eax
         je L_00523aa0_02c
         push eax
-        call callee_0056dae0
+        call child_0056dae0
         mov dword ptr [esi + 4], 0
 L_00523aa0_02c:
         pop esi
