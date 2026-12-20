@@ -1,0 +1,111 @@
+// Single self-contained body versus the original PE bytes: embedded __allmul.
+// __stdcall ABI: two 64-bit values on the stack, callee pops 16 bytes (ret 0x10),
+// 64-bit product in EDX:EAX. The body has no calls and no data relocations.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_5a6c90.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x4000],saved[sizeof arena];
+static U scenario,cases;
+static unsigned short test_cw;
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario);
+ CONTEXT* c=info->ContextRecord;
+ std::printf("eip=%08x eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n",c->Eip,c->Eax,c->Ebx,c->Ecx,c->Edx,c->Esi,c->Edi,c->Ebp,c->Esp);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+
+static void* target;
+static U p_a_lo,p_a_hi,p_b_lo,p_b_hi;
+static U g_eax_out,g_edx_out,g_ecx_out,g_flags_out,g_entry_esp,g_exit_esp;
+static U g_ebx0,g_esi0,g_edi0,g_ebp0,g_ebx1,g_esi1,g_edi1,g_ebp1;
+struct R{unsigned short cw,sw;U eax,edx,ecx,flags,entry,exit,ebx0,esi0,edi0,ebp0,ebx1,esi1,edi1,ebp1;B live0[10],live1[10];};
+
+static void invoke(){
+ __asm{
+  mov dword ptr [g_ebx0],ebx
+  mov dword ptr [g_esi0],esi
+  mov dword ptr [g_edi0],edi
+  mov dword ptr [g_ebp0],ebp
+  mov dword ptr [g_entry_esp],esp
+  push dword ptr [p_b_hi]
+  push dword ptr [p_b_lo]
+  push dword ptr [p_a_hi]
+  push dword ptr [p_a_lo]
+  call dword ptr [target]
+  mov dword ptr [g_exit_esp],esp
+  mov dword ptr [g_eax_out],eax
+  mov dword ptr [g_edx_out],edx
+  mov dword ptr [g_ecx_out],ecx
+  mov dword ptr [g_ebx1],ebx
+  mov dword ptr [g_esi1],esi
+  mov dword ptr [g_edi1],edi
+  mov dword ptr [g_ebp1],ebp
+  pushfd
+  pop g_flags_out
+ }
+}
+static R run_one(void* t,U alo,U ahi,U blo,U bhi){
+ target=t;p_a_lo=alo;p_a_hi=ahi;p_b_lo=blo;p_b_hi=bhi;
+ R r{};
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi}
+ invoke();
+ r.eax=g_eax_out;r.edx=g_edx_out;r.ecx=g_ecx_out;r.flags=g_flags_out;r.entry=g_entry_esp;r.exit=g_exit_esp;
+ r.ebx0=g_ebx0;r.esi0=g_esi0;r.edi0=g_edi0;r.ebp0=g_ebp0;r.ebx1=g_ebx1;r.esi1=g_esi1;r.edi1=g_edi1;r.ebp1=g_ebp1;
+ __asm{
+  fnstcw r.cw
+  fnstsw r.sw
+  fstp tbyte ptr r.live0
+  fstp tbyte ptr r.live1
+  fnclex}
+ return r;
+}
+static const U a_lo[20]={0u,1u,0xffffffffu,0u,0x9abcdef0u,0xffffffffu,0x80000000u,0x7fffffffu,0x12345678u,0xffffffffu,
+ 0x11111111u,0u,0x0000ffffu,0xffff0000u,0xaaaaaaaau,0x55555555u,0x00000001u,0x87654321u,0x31415926u,0xdeadbeefu};
+static const U a_hi[20]={0u,0u,0u,1u,0x12345678u,0xffffffffu,0x80000000u,0x7fffffffu,0u,1u,
+ 0x22222222u,0u,0x0000ffffu,0xffff0000u,0x55555555u,0xaaaaaaaau,0u,0x12345678u,0x27182818u,0x00000000u};
+static const U b_lo[20]={0u,1u,2u,0xffffffffu,0x76543210u,0xffffffffu,0xffffffffu,1u,0x01020304u,0xfffffff0u,
+ 0x33333333u,0x12345678u,0xffff0000u,0x0000ffffu,0xccccccccu,0x99999999u,0xffffffffu,0xfedcba98u,0x11223344u,0xffffffffu};
+static const U b_hi[20]={0u,0u,0u,0u,0x0fedcba9u,0xffffffffu,0x00000001u,0u,0u,2u,
+ 0u,1u,0xffff0000u,0x0000ffffu,0x33333333u,0x66666666u,0u,0x00000001u,0x55667788u,0x00000001u};
+static void init(){
+ for(U i=0;i<sizeof arena;++i)arena[i]=B((i*i*7u+i*131u+scenario*37u+(i>>5))^(i>>2));
+}
+static void run(void** original){
+ ++cases;init();
+ R a=run_one(original[0],a_lo[scenario],a_hi[scenario],b_lo[scenario],b_hi[scenario]);
+ std::memcpy(saved,arena,sizeof arena);
+ init();
+ R b=run_one(reinterpret_cast<void*>(&porsche::child_005a6c90),a_lo[scenario],a_hi[scenario],b_lo[scenario],b_hi[scenario]);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.eax==b.eax&&a.edx==b.edx,"64-bit return register");
+ require(a.ecx==b.ecx,"scratch register");
+ require(a.flags==b.flags,"flags");
+ require(a.entry==a.exit,"original callee stack cleanup");
+ require((a.entry-a.exit)==(b.entry-b.exit),"callee stack cleanup");
+ require(a.ebx0==a.ebx1&&a.esi0==a.esi1&&a.edi0==a.edi1&&a.ebp0==a.ebp1,"original nonvolatile registers");
+ require(b.ebx0==b.ebx1&&b.esi0==b.esi1&&b.edi0==b.edi1&&b.ebp0==b.ebp1,"translated nonvolatile registers");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_5a6c90[]={@BODY_005A6C90@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_5a6c90,sizeof original_5a6c90);
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
