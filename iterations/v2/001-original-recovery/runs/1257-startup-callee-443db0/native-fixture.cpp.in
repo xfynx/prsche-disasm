@@ -1,0 +1,161 @@
+// Single self-contained body versus the original PE bytes. The arena is
+// proof-only transport: the object graph, the byte table, the two format
+// strings and every callee are fixture-owned, so no production layout is
+// claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_443db0.hpp"
+using U=std::uint32_t;using B=unsigned char;
+alignas(4) static B arena[0x10000],saved_arena[0x10000];
+static U scenario,cases,log_count,saved_count;
+static U logs[8192],saved_logs[8192];
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U off(const void* p){return p?U(static_cast<const B*>(p)-arena):0xffffffffu;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<8192,"log capacity");logs[log_count++]=v;}
+static const U index_table[20]={0,1,2,5,6,7,0,3,19,20,4,2,0,1,10,5,6,0,2,9};
+static const U count_table[20]={6,6,6,6,6,0,1,20,6,6,6,3,6,6,6,6,6,6,6,6};
+static const B flag47c_table[20]={0,1,0,1,1,0,1,0,1,1,0,0,1,1,0,1,0,1,0,1};
+static const B modeaa_table[20]={0x30,0x50,0x51,0x4f,0x80,0x10,0x7f,0x49,0x20,0x60,0x40,0x52,0x08,0x90,0x4d,0x4e,0x70,0x35,0x55,0x4a};
+static const B flagf0_table[20]={0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,0,1,1,0};
+const U ret523b00_table[20]={0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,0,1,1,0};
+static const U word568_table[20]={0x100,0x7,0x1234,0,0x55,0xdeadbeef,0x20,0x33,0x44,0x55,0x66,0x77,0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff};
+static const U word21c_table[20]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19};
+namespace porsche {
+std::uint32_t sky_global_006115f8=0;
+std::uint32_t sky_global_006115f4=0;
+extern const char string_005cd660[]="value %u";
+extern const char string_005cd630[]="key";
+void __cdecl child_00443ca0(void* a,void* b){
+ word(0x443ca0);word(off(a));word(off(b));
+}
+void __fastcall child_00447c50(void* self,void* unused,std::uint32_t a,std::uint32_t b){
+ word(0x447c50);word(off(self));word(a);word(b);word(static_cast<U>(reinterpret_cast<std::uintptr_t>(unused)));
+}
+int __cdecl child_00523e20(void* a,void* b){
+ word(0x523e20);word(off(a));word(off(b));
+ U sum=0;const B* text=static_cast<const B*>(b);
+ for(U i=0;i<8;++i)sum=(sum<<8)|text[i];
+ word(sum);
+ return static_cast<int>((scenario%3)-1);
+}
+int __fastcall child_00523b00(void* self,void* unused,std::uint32_t a,std::uint32_t b){
+ word(0x523b00);word(off(self));word(a);word(b);word(static_cast<U>(reinterpret_cast<std::uintptr_t>(unused)));
+ return ret523b00_table[scenario];
+}
+std::int32_t __cdecl formatter_entry_005a0fbf(char* output,const char* format,...){
+ va_list arguments;va_start(arguments,format);
+ const U value=va_arg(arguments,U);
+ va_end(arguments);
+ word(0x5a0fbf);
+ U format_word=0;
+ for(U i=0;i<4;++i)format_word=(format_word<<8)|static_cast<B>(format[i]);
+ word(format_word);word(value);
+ std::memset(output,'.',0x20);
+ std::snprintf(output,0x20,"value %u",value);
+ return static_cast<std::int32_t>(std::strlen(output));
+}
+}
+struct R{unsigned short cw,sw;U result,b0,b1,s0,s1,d0,d1,p0,p1,before,after;B live0[10],live1[10];};
+static R invoke(void* f,void* self,U index){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov ebx,13579bdfh
+ mov esi,2468ace0h
+ mov edi,6a31c5e7h
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ U result=reinterpret_cast<U(__fastcall*)(void*,void*,void*)>(f)(self,reinterpret_cast<void*>(0x9abcdef0u),reinterpret_cast<void*>(static_cast<std::uintptr_t>(index)));
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(result==r.result,"return register capture");
+ require(r.before==r.after,"stack cleanup");
+ require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+ return r;
+}
+static B* self;
+static B* graph;
+static B* table_object;
+static B* byte_table;
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+ self=arena+0x100;graph=arena+0x1000;table_object=arena+0x2000;byte_table=arena+0x3000;
+ *reinterpret_cast<U*>(self+0xf4)=addr(graph);
+ *reinterpret_cast<U*>(graph+0x558)=addr(table_object);
+ *reinterpret_cast<U*>(graph+0x568)=word568_table[scenario];
+ *reinterpret_cast<U*>(table_object+0x21c)=word21c_table[scenario];
+ for(U i=0;i<0x100;++i)*reinterpret_cast<U*>(table_object+0x218+i*4)=0xdead0000u+i*0x101u+scenario;
+ const U count=count_table[scenario];
+ porsche::sky_global_006115f8=count;
+ porsche::sky_global_006115f4=static_cast<U>(reinterpret_cast<std::uintptr_t>(byte_table));
+ for(U i=0;i<count*0x12+0x12;++i)byte_table[i]=B((i*7u+scenario*13u)&0xff);
+ self[0x47c]=flag47c_table[scenario];
+ self[0xaa]=modeaa_table[scenario];
+ *reinterpret_cast<U*>(self+0xf0)=flagf0_table[scenario];
+ *reinterpret_cast<U*>(self+0x90)=0x11110000u+scenario;
+ *reinterpret_cast<U*>(self+0x94)=0x22220000u+scenario;
+ *reinterpret_cast<U*>(self+4)=addr(arena+0x5000);
+ *reinterpret_cast<U*>(self+0x34)=0x33330000u+scenario;
+}
+static void run(void** original){
+ ++cases;init();
+ const U index=index_table[scenario];
+ R a=invoke(original[0],self,index);
+ std::memcpy(saved_arena,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ const U saved_count_global=porsche::sky_global_006115f8,saved_table_global=porsche::sky_global_006115f4;
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::callee_00443db0),self,index);
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"whole arena/unknown state");
+ require(saved_count_global==porsche::sky_global_006115f8&&saved_table_global==porsche::sky_global_006115f4,"data cells");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_data(B* p,U off_,U expected,U target){require(rd(p+off_)==expected,"raw data identity");std::memcpy(p+off_,&target,4);}
+static void patch_call(B* p,U base,U off_,U expected,U target){require(p[off_]==0xe8&&base+off_+5+rd(p+off_+1)==expected,"raw call identity");U rel=target-(addr(p)+off_+5);std::memcpy(p+off_+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_443db0[]={@BODY_00443DB0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_443db0,sizeof original_443db0);
+ patch_data(pages,0x01f,0x006115f8,addr(&porsche::sky_global_006115f8));
+ patch_data(pages,0x037,0x006115f4,addr(&porsche::sky_global_006115f4));
+ patch_call(pages,0x443db0,0x07c,0x00443ca0,addr(&porsche::child_00443ca0));
+ patch_call(pages,0x443db0,0x0b6,0x00447c50,addr(&porsche::child_00447c50));
+ patch_data(pages,0x0d8,0x005cd660,addr(&porsche::string_005cd660));
+ patch_call(pages,0x443db0,0x0dd,0x005a0fbf,addr(&porsche::formatter_entry_005a0fbf));
+ patch_call(pages,0x443db0,0x0ee,0x00523e20,addr(&porsche::child_00523e20));
+ patch_data(pages,0x0fb,0x005cd630,addr(&porsche::string_005cd630));
+ patch_call(pages,0x443db0,0x0ff,0x00523b00,addr(&porsche::child_00523b00));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes_cw[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes_cw[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
