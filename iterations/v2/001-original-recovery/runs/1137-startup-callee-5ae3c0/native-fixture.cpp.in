@@ -1,0 +1,113 @@
+// Single self-contained body versus the original PE bytes. The locale block,
+// the two locale state cells and the three text endpoints are proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_5ae3c0.hpp"
+using U=std::uint32_t;using B=unsigned char;using I=std::int32_t;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+static U logs[256],saved_logs[256];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static B fill(U i){return B((i*59u+(i>>5)*37u+scenario*31u+11u)&0xffu);}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<256,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+std::uint32_t formatter_text_locale_table_006afd78[3];
+std::uint32_t formatter_text_locale_writer_006c02e4;
+std::int32_t formatter_text_locale_readers_006c02e8;
+int __cdecl formatter_text_lower_inner_005a22b7(int c){
+    word(0x5a22b7);word(U(c));
+    return (c>='A'&&c<='Z')?c+32:c;
+}
+void __cdecl exit_registry_lock_api_005a4ba4(U id){word(0x5a4ba4);word(id);}
+void __cdecl exit_registry_unlock_api_005a4c05(U id){word(0x5a4c05);word(id);}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,const char* first,const char* second){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<int(__cdecl*)(const char*,const char*)>(f)(first,second);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.result,eax
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void text(U off,const char* s){B* p=arena+off;while((*p++=B(*s++))){}}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=fill(i);
+ static const char* const firsts[]={"AbCdEf","abc","Hello","A1b2C3","~{|}","mixedCase","zz","Q"};
+ static const char* const seconds[]={"aBcDeF","abd","hello","a1B2c3","}~|{","MIXEDcase","za","q"};
+ text(0x1000,firsts[scenario%8]);
+ text(0x2000,seconds[(scenario/2)%8]);
+ if(scenario%4==1){B* p=arena+0x1800;p[0]=char(0xc4);p[1]=char(0xe4);p[2]=char(0x80);p[3]=0;}
+ if(scenario%4==2){B* p=arena+0x2800;p[0]=char(0xff);p[1]=char(0x41);p[2]=0;}
+ porsche::formatter_text_locale_table_006afd78[0]=scenario*3u+1u;
+ porsche::formatter_text_locale_table_006afd78[1]=scenario*5u+2u;
+ porsche::formatter_text_locale_table_006afd78[2]=(scenario%3==0)?0u:(0x409u+scenario);
+ porsche::formatter_text_locale_writer_006c02e4=(scenario%4==0)?0u:(scenario%2?1u:(0x100u+scenario));
+ porsche::formatter_text_locale_readers_006c02e8=(scenario%5==0)?0:(scenario%2?0x7ffffff0+(int)scenario:(int)scenario*17);
+}
+static void run(void** original){
+ ++cases;init();
+ const char* a1=reinterpret_cast<const char*>(arena+0x1000);const char* b1=reinterpret_cast<const char*>(arena+0x2000);
+ R a=invoke(original[0],a1,b1);
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ U t0=porsche::formatter_text_locale_table_006afd78[0],t1=porsche::formatter_text_locale_table_006afd78[1],t2=porsche::formatter_text_locale_table_006afd78[2];
+ U w=porsche::formatter_text_locale_writer_006c02e4;I rr=porsche::formatter_text_locale_readers_006c02e8;
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_005ae3c0),a1,b1);
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(t0==porsche::formatter_text_locale_table_006afd78[0]&&t1==porsche::formatter_text_locale_table_006afd78[1]
+        &&t2==porsche::formatter_text_locale_table_006afd78[2],"locale block state");
+ require(w==porsche::formatter_text_locale_writer_006c02e4&&rr==porsche::formatter_text_locale_readers_006c02e8,"locale counters");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_5ae3c0[]={@BODY_005AE3C0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_5ae3c0,sizeof original_5ae3c0);
+ patch_data(pages,0x00e,0x6afd78,reinterpret_cast<U>(&porsche::formatter_text_locale_table_006afd78));
+ patch_data(pages,0x056,0x6c02e8,reinterpret_cast<U>(&porsche::formatter_text_locale_readers_006c02e8));
+ patch_data(pages,0x05c,0x6c02e4,reinterpret_cast<U>(&porsche::formatter_text_locale_writer_006c02e4));
+ patch_data(pages,0x06a,0x6c02e8,reinterpret_cast<U>(&porsche::formatter_text_locale_readers_006c02e8));
+ patch_data(pages,0x0b9,0x6c02e8,reinterpret_cast<U>(&porsche::formatter_text_locale_readers_006c02e8));
+ patch_call(pages,0x5ae3c0,0x070,0x5a4ba4,reinterpret_cast<U>(&porsche::exit_registry_lock_api_005a4ba4));
+ patch_call(pages,0x5ae3c0,0x094,0x5a22b7,reinterpret_cast<U>(&porsche::formatter_text_lower_inner_005a22b7));
+ patch_call(pages,0x5ae3c0,0x09e,0x5a22b7,reinterpret_cast<U>(&porsche::formatter_text_lower_inner_005a22b7));
+ patch_call(pages,0x5ae3c0,0x0c1,0x5a4c05,reinterpret_cast<U>(&porsche::exit_registry_unlock_api_005a4c05));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
