@@ -17,7 +17,7 @@ __declspec(naked) void __cdecl child_00443760() {
         cmp eax, ebx
         je L_00443760_027
         mov ecx, eax
-        call callee_0043fef0
+        call child_0043fef0
         mov dword ptr [data_00611614], eax
         jmp L_00443760_02d
 L_00443760_027:
@@ -52,7 +52,7 @@ L_00443760_05b:
         mov ecx, dword ptr [data_006115e8]
         call scene_stage_table_load_0044d270
         push offset data_00657444
-        call callee_00441070
+        call child_00441070
         mov esi, dword ptr [data_005dec08]
         push offset table_005dec18
         call render_service_set_ops_0053c8d0
@@ -96,7 +96,7 @@ L_00443760_05b:
         mov ecx, dword ptr [edx + 0x74]
         push ecx
         mov ecx, eax
-        call callee_0044a5e0
+        call child_0044a5e0
         mov dword ptr [data_006115ec], eax
         jmp L_00443760_139
 L_00443760_133:
@@ -180,7 +180,7 @@ L_00443760_1a2:
         mov esi, eax
         push ebx
         push esi
-        call callee_00447920
+        call child_00447920
         push esi
         call render_display_release_texture_00533f80
         mov eax, dword ptr [data_00611610]
@@ -225,7 +225,7 @@ L_00443760_279:
         add ecx, 0x34
         push ebx
         push edi
-        call callee_00447920
+        call child_00447920
         push edi
         call render_display_release_texture_00533f80
         mov edx, dword ptr [data_0065b300]
