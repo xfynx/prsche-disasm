@@ -1,6 +1,6 @@
 # Original C/C++ recovery handoff
 
-[Run1128](runs/1128-transform-admission/README.md) is the latest shared build: **675 compiled sources, 25 unresolved names / 27 references**, no executable. Startup, rendering and gameplay remain unverified. 2026-12-20 sky grouped measurement (not committed, regressed the frontier 25 -> 58): 00414f80 closed, but the sky branch still exposes 34 names - most are child_* boundaries whose packet TUs must all be in the build and reconciled (name/ABI and data owners), the same pattern the 004690f0 and transform branches needed.
+[Run1128](runs/1128-transform-admission/README.md) is the latest shared build: **675 compiled sources, 25 unresolved names / 27 references**, no executable. Startup, rendering and gameplay remain unverified. 2026-12-20 sky grouped measurement (not committed, regressed the frontier 25 -> 58): 00414f80 closed, but the sky branch still exposes 34 names - most are child_* boundaries whose packet TUs must all be in the build and reconciled (name/ABI and data owners), the same pattern the 004690f0 and transform branches needed. With all 23 sky packet TUs in the build (699 sources) it is 57 names, so the reconciliation is the remaining work.
 
 ## Effect C accepted; session helper next
 
