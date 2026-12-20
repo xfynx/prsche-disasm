@@ -1,0 +1,125 @@
+// Single self-contained body versus the original PE bytes. The two container
+// graphs, their node trees and the virtual-slot object are proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "stage_tree_collect_1059.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static B saved_arena[0x10000];
+static U scenario,cases,log_count;
+static U logs[128],saved_logs[128];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<128,"log capacity");logs[log_count++]=v;}
+static U off(const void* p){return p?U(reinterpret_cast<const B*>(p)-arena):0xffffffffu;}
+static U ap(U o){return U(reinterpret_cast<B*>(arena)+o);}
+static void w32(U o,U v){std::memcpy(arena+o,&v,4);}
+static U rf(void* p,U o){return *reinterpret_cast<U*>(static_cast<B*>(p)+o);}
+static void wf(void* p,U o,U v){std::memcpy(static_cast<B*>(p)+o,&v,4);}
+enum:U{SELF=0x100,AOBJ=0x200,BOBJ=0x220,PA=0x300,PB=0x380,NA1=0x400,NA2=0x440,NB1=0x500,NB2=0x600,VA1=0x700,VA2=0x720,VT=0x780};
+namespace porsche {
+// Exact in-order successor of the owned scene_tree_node_advance_00423840 body.
+// The argument is a stack iterator cell, so only the pointed-to node is logged.
+static void tree_advance(void* cell){
+ void* cur=*static_cast<void**>(cell);
+ void* next=reinterpret_cast<void*>(rf(cur,0xc));
+ if(next){*static_cast<void**>(cell)=next;while(rf(next,8)){next=reinterpret_cast<void*>(rf(next,8));*static_cast<void**>(cell)=next;}return;}
+ next=reinterpret_cast<void*>(rf(cur,4));
+ while(cur==reinterpret_cast<void*>(rf(next,0xc))){*static_cast<void**>(cell)=next;next=reinterpret_cast<void*>(rf(next,4));cur=*static_cast<void**>(cell);}
+ if(reinterpret_cast<void*>(rf(cur,0xc))!=next)*static_cast<void**>(cell)=next;
+}
+void __fastcall scene_tree_node_advance_00423840(void* cell,void*){word(0x423840);word(off(*static_cast<void**>(cell)));tree_advance(cell);}
+void* __fastcall scene_map_head_00455250(void* self,void*){word(0x455250);word(off(self));return *static_cast<void**>(self);}
+void __fastcall scene_map_node_dispose_00455810(void* self,void*,void* arg){word(0x455810);word(off(self));word(off(arg));}
+void __fastcall scene_map_key_release_00455b30(void* self,void*,void* key){word(0x455b30);word(off(self));word(off(key));}
+void __cdecl application_deallocate_0050e1f0(void* p,unsigned int n){word(0x50e1f0);word(off(p));word(n);}
+void __cdecl application_context_clear_004237d0(void* p,std::uint32_t a,std::uint32_t b){word(0x4237d0);word(off(p));word(a);word(b);}
+std::uint32_t __cdecl application_release_0059f050(void* p){word(0x59f050);word(off(p));return 0;}
+void __fastcall scene_stage_tree_erase_00455930(void* self,void*,void* arg){word(0x455930);word(off(self));word(off(arg));}
+void __cdecl application_context_member_destroy_block_00441200(void* p,std::uint32_t n){word(0x441200);word(off(p));word(n);}
+static void __fastcall virtual_slot(void* self,void*,unsigned int arg){word(0x900001);word(off(self));word(arg);}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,void* self){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ reinterpret_cast<void(__fastcall*)(void*,void*)>(f)(self,nullptr);
+ __asm{fnstcw r.cw
+ fnstsw r.sw
+ mov r.result,eax
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B((i*167u+(i>>3)*13u+scenario*29u+(i>>9)*101u+7u)&0xffu);
+ w32(VT,U(reinterpret_cast<std::uintptr_t>(&porsche::virtual_slot)));
+ w32(VA1,ap(VT));w32(VA2,ap(VT));
+ U a_nodes=scenario%3,a_flag=(scenario/3)%2,b_flag=(scenario/6)%2,a_val=scenario%2,b_nodes=(scenario/2)%2+1;
+ w32(SELF,ap(AOBJ));w32(SELF+4,ap(BOBJ));
+ w32(AOBJ,ap(PA));w32(AOBJ+4,a_flag);
+ w32(BOBJ,ap(PB));w32(BOBJ+4,b_flag);
+ // A header: [4]=root/parent, [8]=leftmost/begin, [0xc]=rightmost/end
+ w32(PA,0);w32(PA+4,a_nodes?ap(NA1):0);w32(PA+8,a_nodes?ap(NA1):ap(PA));w32(PA+0xc,a_nodes==2?ap(NA2):(a_nodes?ap(NA1):ap(PA)));
+ w32(NA1+4,ap(PA));w32(NA1+8,0);w32(NA1+0xc,a_nodes==2?ap(NA2):0);w32(NA1+0x14,a_val?ap(VA1):0);
+ w32(NA2+4,ap(NA1));w32(NA2+8,0);w32(NA2+0xc,0);w32(NA2+0x14,0);
+ // B header/tree
+ w32(PB,0);w32(PB+4,ap(NB1));w32(PB+8,ap(NB1));w32(PB+0xc,b_nodes==2?ap(NB2):ap(NB1));
+ w32(NB1+4,ap(PB));w32(NB1+8,0);w32(NB1+0xc,b_nodes==2?ap(NB2):0);
+ w32(NB2+4,ap(NB1));w32(NB2+8,0);w32(NB2+0xc,0);
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0],arena+SELF);
+ U c=log_count;std::memcpy(saved_logs,logs,sizeof logs);std::memcpy(saved_arena,arena,sizeof arena);
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::sim_stage_tree_collect_00455430),arena+SELF);
+ require(c==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"whole arena state");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_call(B* p,U base,U o,U expected,U target){require(p[o]==0xe8&&base+o+5+rd(p+o+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+o+5);std::memcpy(p+o+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_455430[]={@BODY_00455430@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_455430,sizeof original_455430);
+ patch_call(pages,0x455430,0x01f,0x423840,reinterpret_cast<U>(&porsche::scene_tree_node_advance_00423840));
+ patch_call(pages,0x455430,0x03a,0x455250,reinterpret_cast<U>(&porsche::scene_map_head_00455250));
+ patch_call(pages,0x455430,0x041,0x455810,reinterpret_cast<U>(&porsche::scene_map_node_dispose_00455810));
+ patch_call(pages,0x455430,0x070,0x455b30,reinterpret_cast<U>(&porsche::scene_map_key_release_00455b30));
+ patch_call(pages,0x455430,0x07b,0x50e1f0,reinterpret_cast<U>(&porsche::application_deallocate_0050e1f0));
+ patch_call(pages,0x455430,0x0a1,0x4237d0,reinterpret_cast<U>(&porsche::application_context_clear_004237d0));
+ patch_call(pages,0x455430,0x0a7,0x59f050,reinterpret_cast<U>(&porsche::application_release_0059f050));
+ patch_call(pages,0x455430,0x0c6,0x455930,reinterpret_cast<U>(&porsche::scene_stage_tree_erase_00455930));
+ patch_call(pages,0x455430,0x0d6,0x4237d0,reinterpret_cast<U>(&porsche::application_context_clear_004237d0));
+ patch_call(pages,0x455430,0x10a,0x455930,reinterpret_cast<U>(&porsche::scene_stage_tree_erase_00455930));
+ patch_call(pages,0x455430,0x129,0x441200,reinterpret_cast<U>(&porsche::application_context_member_destroy_block_00441200));
+ patch_call(pages,0x455430,0x12f,0x59f050,reinterpret_cast<U>(&porsche::application_release_0059f050));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
