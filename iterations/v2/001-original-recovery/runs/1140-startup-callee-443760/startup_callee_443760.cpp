@@ -53,7 +53,7 @@ L_00443760_05b:
         call scene_stage_table_load_0044d270
         push offset data_00657444
         call child_00441070
-        mov esi, dword ptr [data_005dec08]
+        mov esi, dword ptr [render_service_ops_005dec08]
         push offset table_005dec18
         call render_service_set_ops_0053c8d0
         mov edx, dword ptr [data_0065b300]

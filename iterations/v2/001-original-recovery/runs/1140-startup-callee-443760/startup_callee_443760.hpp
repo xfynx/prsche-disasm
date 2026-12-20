@@ -39,7 +39,7 @@ extern std::uint32_t data_0065b928;
 extern std::uint32_t sky_global_006115f8;
 extern std::uint32_t sky_global_006115f4;
 extern std::uint32_t data_00657444;
-extern void* data_005dec08;
+extern void* render_service_ops_005dec08;
 extern void* table_005dec18[8];
 extern const char* table_005cdafc[5];
 extern const char string_005cddb0[];
