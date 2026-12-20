@@ -85,7 +85,7 @@ L_00411130_0f2:
         mov dword ptr [esi + 0x558], eax
 L_00411130_110:
         push esi
-        call startup_object_register_0040f160
+        call child_0040f160
         mov eax, dword ptr [data_00658080]
         mov ecx, dword ptr [data_0065807c]
         mov esi, dword ptr [esp + 0x14]
@@ -105,7 +105,7 @@ L_00411130_14c:
         mov esi, dword ptr [ebx]
         push edi
         push esi
-        call startup_player_object_build_00410d60
+        call child_00410d60
         mov edx, dword ptr [esi + 0xe0c]
         mov eax, dword ptr [data_0606ad0]
         push 6
@@ -190,7 +190,7 @@ L_00411130_24c:
         add eax, edi
         push eax
         push esi
-        call startup_player_object_build_00410d60
+        call child_00410d60
         mov edx, dword ptr [esi + 0xe0c]
         mov eax, dword ptr [data_0606ad0]
         push 6

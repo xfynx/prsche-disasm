@@ -16,7 +16,7 @@ __declspec(naked) void __cdecl child_004068f0() {
         push eax
         push 0x5cc14c
         push ecx
-        call startup_format_005a0fbf
+        call formatter_entry_005a0fbf
         push 1
         push 0x5cc0e0
         push 0
@@ -46,8 +46,8 @@ L_004068f0_04f:
 L_004068f0_06d:
         call startup_tick_00407ef0
         call startup_child_004032b0
-        call startup_service_00516950
-        call startup_service_00516950
+        call startup_service_noop_00516950
+        call startup_service_noop_00516950
         mov eax, dword ptr [startup_object_list_005e8b34+0x24]
         xor ebx, ebx
         test eax, eax

@@ -6,8 +6,8 @@ namespace porsche {
 void __cdecl startup_table_acquire_0049c3a0();
 void __cdecl startup_table_release_0049c460();
 void __cdecl startup_slot_initialize_0049c4c0(void* slot);
-void __cdecl startup_object_register_0040f160(void* object);
-void __cdecl startup_player_object_build_00410d60(void* object, std::int32_t index);
+void __cdecl child_0040f160(void* object);
+void __cdecl child_00410d60(void* object, std::int32_t index);
 void __cdecl startup_sorted_table_insert_00414c30(void* table, std::uint32_t value0, std::uint32_t value1, std::int32_t key);
 extern std::uint32_t data_00658080;
 extern std::uint32_t data_0065807c;

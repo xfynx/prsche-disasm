@@ -17,7 +17,7 @@ __declspec(naked) void __cdecl callee_004031f0() {
         rep stosd
         mov dword ptr [startup_branch_state], ebx
         mov dword ptr [startup_branch_state+4], ebx
-        call startup_allocate_0059ef90
+        call startup_network_allocate_0059ef90
         mov esi, eax
         add esp, 4
         cmp esi, ebx
@@ -54,7 +54,7 @@ L_004031f0_054:
         lea ecx, [esi + 0xc]
         push 0x5cbda8
         push ecx
-        call startup_format_005a0fbf
+        call formatter_entry_005a0fbf
         add esp, 0x14
         mov dword ptr [startup_branch_state+0x68], esi
         pop edi
