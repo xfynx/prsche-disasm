@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-20. The latest shared build is [Run1128](iterations/v2/001-original-recovery/runs/1128-transform-admission/README.md): 675 compiled sources, **25 unresolved names / 27 references**, no executable - the second frontier reduction of the session, closing the transform dispatch `0055a930` through its 24-TU cluster. Runs1038-1132 proved the cluster bodies and Run1128 admitted them after a measured declaration reconciliation (50 -> 25 names). The audit passes with 17,256 native cases, 502 mutations and 1,611 source pins.
+Updated 2026-12-20. The latest shared build is [Run1133](iterations/v2/001-original-recovery/runs/1133-sky-admission/README.md): 700 compiled sources, **24 unresolved names / 26 references**, no executable - the third frontier reduction of the session, closing the sky boundary `00414f80`. The audit passes with 21,384 native cases, 652 mutations and 1,661 source pins.
 
 ## Original binary analysis
 
