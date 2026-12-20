@@ -1,0 +1,290 @@
+// Differential fixture for the 005b0fce transform kernel family.
+// The body has four non-contiguous ranges (dispatcher + x87/MMX/SSE variants);
+// the original bytes are laid out at their true relative offsets and the C++
+// translation is the same instruction sequence in a compact layout.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <intrin.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "transform_kernel_5b0fce.hpp"
+
+using U = std::uint32_t;
+using B = unsigned char;
+
+static B arena[0x4000];
+static B saved_arena[0x4000];
+static U scenario, cases, log_count, saved_log_count;
+static U logs[64], saved_logs[64];
+static unsigned short test_cw;
+static bool have_3dnow;
+
+static void require(bool b, const char* s) {
+    if (!b) { std::printf("divergence %s case=%u scenario=%u\n", s, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+static void word(U v) { require(log_count < 64, "log capacity"); logs[log_count++] = v; }
+
+namespace porsche {
+std::uint32_t transform_dispatch_006a3b40;
+std::uint8_t transform_mmx_path_005deb20;
+std::uint8_t transform_sse_path_005deb1c;
+std::uint32_t transform_one_005e1980;
+std::uint32_t transform_source_stride_005df35c;
+std::uint32_t transform_destination_stride_005df360;
+std::uint32_t transform_depth_bias_005e19a4;
+std::uint32_t transform_projection_scale_y_005e19bc;
+std::uint32_t transform_projection_scale_x_005e19b8;
+std::uint32_t transform_depth_scale_005e19b4;
+std::uint32_t transform_projection_center_y_005e19c4;
+std::uint32_t transform_projection_center_x_005e19c0;
+std::uint16_t transform_saved_control_word_006a6548;
+__declspec(align(16)) std::uint32_t transform_matrix_cache_006a6510[4];
+__declspec(align(16)) std::uint32_t transform_offset_cache_006a6520[4];
+std::uint32_t transform_saved_mxcsr_006a6540;
+
+__declspec(align(16)) std::uint32_t matrix_a[16];
+__declspec(align(16)) std::uint32_t matrix_b[16];
+U helper_calls[3];
+
+__declspec(naked) void __cdecl transform_matrix_load_a_005b0dc0() {
+    __asm {
+        push eax
+        inc dword ptr [helper_calls]
+        pop eax
+        mov edx, offset matrix_a
+        mov ecx, offset matrix_b
+        ret
+    }
+}
+__declspec(naked) void __cdecl transform_matrix_load_b_005b0df3() {
+    __asm {
+        push eax
+        inc dword ptr [helper_calls + 4]
+        pop eax
+        mov edx, offset matrix_a
+        mov ecx, offset matrix_b
+        ret
+    }
+}
+__declspec(naked) void __cdecl transform_matrix_load_c_005b0ecc() {
+    __asm {
+        push eax
+        inc dword ptr [helper_calls + 8]
+        pop eax
+        mov edx, offset matrix_a
+        mov ecx, offset matrix_b
+        movaps xmm4, xmmword ptr [edx]
+        movaps xmm5, xmmword ptr [edx + 0x10]
+        movaps xmm6, xmmword ptr [edx + 0x20]
+        movaps xmm7, xmmword ptr [ecx]
+        ret
+    }
+}
+}
+
+struct R {
+    unsigned short cw, sw;
+    U mxcsr, before, after, eax_, b0, b1, s0, s1, d0, d1, p0, p1;
+    B live0[10], live1[10];
+};
+
+static R invoke(void* f, int count, const float* src, float* dst) {
+    R r{};
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov r.before, esp
+        mov r.b0, ebx
+        mov r.s0, esi
+        mov r.d0, edi
+        mov r.p0, ebp
+    }
+    reinterpret_cast<void(__cdecl*)(int, const float*, float*)>(f)(count, src, dst);
+    __asm {
+        fnstcw r.cw
+        fnstsw r.sw
+        stmxcsr r.mxcsr
+        mov r.after, esp
+        mov r.eax_, eax
+        mov r.b1, ebx
+        mov r.s1, esi
+        mov r.d1, edi
+        mov r.p1, ebp
+        fstp tbyte ptr r.live0
+        fstp tbyte ptr r.live1
+        fnclex
+    }
+    return r;
+}
+
+static U snapshot[80];
+static U snapshot_count;
+static void snap() {
+    using namespace porsche;
+    snapshot_count = 0;
+    snapshot[snapshot_count++] = transform_dispatch_006a3b40;
+    snapshot[snapshot_count++] = transform_mmx_path_005deb20;
+    snapshot[snapshot_count++] = transform_sse_path_005deb1c;
+    snapshot[snapshot_count++] = transform_one_005e1980;
+    snapshot[snapshot_count++] = transform_source_stride_005df35c;
+    snapshot[snapshot_count++] = transform_destination_stride_005df360;
+    snapshot[snapshot_count++] = transform_depth_bias_005e19a4;
+    snapshot[snapshot_count++] = transform_projection_scale_y_005e19bc;
+    snapshot[snapshot_count++] = transform_projection_scale_x_005e19b8;
+    snapshot[snapshot_count++] = transform_depth_scale_005e19b4;
+    snapshot[snapshot_count++] = transform_projection_center_y_005e19c4;
+    snapshot[snapshot_count++] = transform_projection_center_x_005e19c0;
+    snapshot[snapshot_count++] = transform_saved_control_word_006a6548;
+    snapshot[snapshot_count++] = transform_saved_mxcsr_006a6540;
+    for (U i = 0; i < 4; ++i) snapshot[snapshot_count++] = transform_matrix_cache_006a6510[i];
+    for (U i = 0; i < 4; ++i) snapshot[snapshot_count++] = transform_offset_cache_006a6520[i];
+    for (U i = 0; i < 3; ++i) snapshot[snapshot_count++] = helper_calls[i];
+    for (U i = 0; i < 16; ++i) snapshot[snapshot_count++] = matrix_a[i];
+    for (U i = 0; i < 16; ++i) snapshot[snapshot_count++] = matrix_b[i];
+}
+
+static void init() {
+    using namespace porsche;
+    log_count = 0;
+    std::memset(logs, 0, sizeof logs);
+    helper_calls[0] = helper_calls[1] = helper_calls[2] = 0;
+    for (U i = 0; i < sizeof arena; ++i)
+        arena[i] = B((i * 167u + (i >> 3) * 13u + scenario * 97u + 5u) ^ (i * 37u));
+    const U pats[8] = {0x3f800001u,0xc0e00000u,0x80000000u,0x007fffffu,
+                      0x7f7fffffu,0x7fc12345u,0x7f800000u,0x3eaaaaabu};
+    for (U i = 0; i < 16; ++i) {
+        matrix_a[i] = pats[(i + scenario) % 8];
+        matrix_b[i] = pats[(i * 3 + scenario + 1) % 8];
+    }
+    transform_dispatch_006a3b40 = 0;
+    transform_mmx_path_005deb20 = 0;
+    transform_sse_path_005deb1c = 0;
+    U path = scenario % 3;
+    if (path == 1 && !have_3dnow) path = 0;   // 3DNow! block cannot execute on this CPU
+    if (path == 0) transform_dispatch_006a3b40 = (scenario & 1) ? 1u : 0u;
+    if (path == 1) transform_mmx_path_005deb20 = 1u;
+    if (path == 2) transform_sse_path_005deb1c = 1u;
+    transform_one_005e1980 = 0x3f800000u;
+    transform_source_stride_005df35c = 12u;
+    transform_destination_stride_005df360 = 16u;
+    transform_depth_bias_005e19a4 = 0x3f800347u;
+    transform_projection_scale_y_005e19bc = 0x439fc000u;
+    transform_projection_scale_x_005e19b8 = 0x439fc000u;
+    transform_depth_scale_005e19b4 = 0x3827c5acu;
+    transform_projection_center_y_005e19c4 = 0x436f8000u;
+    transform_projection_center_x_005e19c0 = 0x439fc000u;
+    transform_saved_control_word_006a6548 = test_cw;
+    transform_saved_mxcsr_006a6540 = 0x1f80u;
+    for (U i = 0; i < 4; ++i) {
+        transform_matrix_cache_006a6510[i] = pats[(i + scenario + 2) % 8];
+        transform_offset_cache_006a6520[i] = pats[(i + scenario + 5) % 8];
+    }
+}
+
+static void run(void** original) {
+    using namespace porsche;
+    ++cases;
+    int count = 1 + int(scenario % 4);
+    init();
+    float* src = reinterpret_cast<float*>(arena + 0x100);
+    float* dst = reinterpret_cast<float*>(arena + 0x1000);
+    R a = invoke(original[0], count, src, dst);
+    std::memcpy(saved_arena, arena, sizeof arena);
+    saved_log_count = log_count;
+    std::memcpy(saved_logs, logs, sizeof logs);
+    snap();
+    U saved_snapshot[80];
+    std::memcpy(saved_snapshot, snapshot, sizeof snapshot);
+    U saved_count = snapshot_count;
+
+    init();
+    src = reinterpret_cast<float*>(arena + 0x100);
+    dst = reinterpret_cast<float*>(arena + 0x1000);
+    R b = invoke(reinterpret_cast<void*>(&transform_primary_kernel_005b0fce), count, src, dst);
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena");
+    require(saved_log_count == log_count && !std::memcmp(saved_logs, logs, sizeof logs), "ordered calls");
+    snap();
+    require(saved_count == snapshot_count && !std::memcmp(saved_snapshot, snapshot, sizeof snapshot), "globals");
+    require(a.eax_ == b.eax_, "return register");
+    require(a.before == a.after && b.before == b.after, "stack cleanup");
+    require(a.b0 == a.b1 && a.s0 == a.s1 && a.d0 == a.d1 && a.p0 == a.p1, "nonvolatile original");
+    require(b.b0 == b.b1 && b.s0 == b.s1 && b.d0 == b.d1 && b.p0 == b.p1, "nonvolatile cpp");
+    require(a.cw == b.cw, "x87 control word");
+    require((a.sw & 0x383f) == (b.sw & 0x383f), "x87 status top");
+    require((a.mxcsr & 0x3f) == (b.mxcsr & 0x3f), "mxcsr flags");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+}
+
+static U rd(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void patch_data(B* p, U off, U expected, U target) {
+    require(rd(p + off) == expected, "raw data identity");
+    std::memcpy(p + off, &target, 4);
+}
+static void patch_call(B* p, U base, U off, U expected, U target) {
+    require(p[off] == 0xe8 && base + off + 5 + rd(p + off + 1) == expected, "raw call identity");
+    U rel = target - (reinterpret_cast<U>(p) + off + 5);
+    std::memcpy(p + off + 1, &rel, 4);
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+    { int regs[4]; __cpuid(regs, 0x80000001); have_3dnow = ((regs[3] >> 31) & 1) != 0; }
+    static B body_0fce[] = {@BODY_5B0FCE@};
+    static B body_1260[] = {@BODY_5B1260@};
+    static B body_1526[] = {@BODY_5B1526@};
+    static B body_1820[] = {@BODY_5B1820@};
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE|MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memset(pages, 0xcc, 4096);
+    std::memcpy(pages + 0x0000, body_0fce, sizeof body_0fce);
+    std::memcpy(pages + 0x0292, body_1260, sizeof body_1260);
+    std::memcpy(pages + 0x0558, body_1526, sizeof body_1526);
+    std::memcpy(pages + 0x0852, body_1820, sizeof body_1820);
+
+    patch_data(pages, 0x011, 0x6a3b40, reinterpret_cast<U>(&porsche::transform_dispatch_006a3b40));
+    patch_data(pages, 0x01a, 0x5deb20, reinterpret_cast<U>(&porsche::transform_mmx_path_005deb20));
+    patch_data(pages, 0x023, 0x5deb1c, reinterpret_cast<U>(&porsche::transform_sse_path_005deb1c));
+    patch_data(pages, 0x2e2, 0x5e1980, reinterpret_cast<U>(&porsche::transform_one_005e1980));
+    patch_data(pages, 0x2ea, 0x5df35c, reinterpret_cast<U>(&porsche::transform_source_stride_005df35c));
+    patch_data(pages, 0x2f2, 0x5df360, reinterpret_cast<U>(&porsche::transform_destination_stride_005df360));
+    patch_data(pages, 0x2fa, 0x5e19a4, reinterpret_cast<U>(&porsche::transform_depth_bias_005e19a4));
+    patch_data(pages, 0x302, 0x5e19bc, reinterpret_cast<U>(&porsche::transform_projection_scale_y_005e19bc));
+    patch_data(pages, 0x30a, 0x5e19b8, reinterpret_cast<U>(&porsche::transform_projection_scale_x_005e19b8));
+    patch_data(pages, 0x312, 0x5e19b4, reinterpret_cast<U>(&porsche::transform_depth_scale_005e19b4));
+    patch_data(pages, 0x321, 0x5e19c4, reinterpret_cast<U>(&porsche::transform_projection_center_y_005e19c4));
+    patch_data(pages, 0x329, 0x5e19c0, reinterpret_cast<U>(&porsche::transform_projection_center_x_005e19c0));
+    patch_data(pages, 0x343, 0x6a6548, reinterpret_cast<U>(&porsche::transform_saved_control_word_006a6548));
+    patch_data(pages, 0x5a6, 0x5e19a4, reinterpret_cast<U>(&porsche::transform_depth_bias_005e19a4));
+    patch_data(pages, 0x5b1, 0x5e19b4, reinterpret_cast<U>(&porsche::transform_depth_scale_005e19b4));
+    patch_data(pages, 0x5ca, 0x6a6510, reinterpret_cast<U>(&porsche::transform_matrix_cache_006a6510));
+    patch_data(pages, 0x5d8, 0x5df35c, reinterpret_cast<U>(&porsche::transform_source_stride_005df35c));
+    patch_data(pages, 0x5ea, 0x5df360, reinterpret_cast<U>(&porsche::transform_destination_stride_005df360));
+    patch_data(pages, 0x5f1, 0x6a6520, reinterpret_cast<U>(&porsche::transform_offset_cache_006a6520));
+    patch_data(pages, 0x883, 0x5df35c, reinterpret_cast<U>(&porsche::transform_source_stride_005df35c));
+    patch_data(pages, 0x88b, 0x5df360, reinterpret_cast<U>(&porsche::transform_destination_stride_005df360));
+    patch_data(pages, 0x8ac, 0x6a6510, reinterpret_cast<U>(&porsche::transform_matrix_cache_006a6510));
+    patch_data(pages, 0x8b7, 0x5e19a4, reinterpret_cast<U>(&porsche::transform_depth_bias_005e19a4));
+    patch_data(pages, 0x8bf, 0x5e19b4, reinterpret_cast<U>(&porsche::transform_depth_scale_005e19b4));
+    patch_data(pages, 0x8d7, 0x6a6520, reinterpret_cast<U>(&porsche::transform_offset_cache_006a6520));
+    patch_data(pages, 0x8f9, 0x6a6540, reinterpret_cast<U>(&porsche::transform_saved_mxcsr_006a6540));
+
+    patch_call(pages, 0x5b0fce, 0x2a, 0x5b0dc0, reinterpret_cast<U>(&porsche::transform_matrix_load_a_005b0dc0));
+    patch_call(pages, 0x5b0fce, 0x34, 0x5b0df3, reinterpret_cast<U>(&porsche::transform_matrix_load_b_005b0df3));
+    patch_call(pages, 0x5b0fce, 0x3e, 0x5b0ecc, reinterpret_cast<U>(&porsche::transform_matrix_load_c_005b0ecc));
+
+    void* original[1] = {pages};
+    unsigned short saved_cw; __asm fnstcw saved_cw
+    const unsigned short modes[] = {0x037f,0x007f,0x027f,0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario) run(original);
+    }
+    __asm { fnclex
+        fldcw saved_cw }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("PASS cases=%u\n", cases);
+    return 0;
+}
