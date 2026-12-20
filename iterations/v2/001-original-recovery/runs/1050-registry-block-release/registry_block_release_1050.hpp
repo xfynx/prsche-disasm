@@ -2,6 +2,6 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void __fastcall registry_block_apply_00537760(void*, void*);
+extern std::uint32_t __fastcall render_driver_buffer_apply_00537760(void*, void*);
 void __fastcall sim_registry_block_release_00538b20(void*, void*);
 }

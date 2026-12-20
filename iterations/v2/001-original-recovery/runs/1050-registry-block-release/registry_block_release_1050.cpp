@@ -7,7 +7,7 @@ namespace porsche {
 __declspec(naked) void __fastcall sim_registry_block_release_00538b20(void*, void*) {
     __asm {
         mov ecx, dword ptr [ecx + 4]
-        jmp registry_block_apply_00537760
+        jmp render_driver_buffer_apply_00537760
     }
 }
 }
