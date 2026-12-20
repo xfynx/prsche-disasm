@@ -1,6 +1,6 @@
 # Original C/C++ recovery handoff
 
-[Run1068](runs/1068-closure-admission/README.md) is the latest shared build: **649 compiled sources, 26 unresolved names / 28 references**, no executable. Startup, rendering and gameplay remain unverified.
+[Run1128](runs/1128-transform-admission/README.md) is the latest shared build: **675 compiled sources, 25 unresolved names / 27 references**, no executable. Startup, rendering and gameplay remain unverified.
 
 ## Effect C accepted; session helper next
 
