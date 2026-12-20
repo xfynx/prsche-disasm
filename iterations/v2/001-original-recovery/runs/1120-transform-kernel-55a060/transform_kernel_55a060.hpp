@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-extern std::uint32_t transform_shadow_depth_006a3b38;
+extern const void* transform_matrix_006a3b38;
 extern std::uint32_t transform_source_stride_005df35c;
 extern std::uint32_t transform_destination_stride_005df360;
 extern std::uint32_t transform_shadow_arg_006a3b54;

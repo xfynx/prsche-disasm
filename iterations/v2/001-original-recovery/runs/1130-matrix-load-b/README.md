@@ -26,7 +26,9 @@ EDI is used as the scratch pointer and is not restored; the fixture captures its
 
 Native differential `/Od` and `/O2`: 4 x87 control words x 20 scenarios = 80 cases. Each scenario selects a distinct combination of the three dirty flags and fills the scratch and cache cells with sentinels, so every conditional branch and every store offset is compared. Compared: a full snapshot of all touched globals, returned EDX/ECX, final EDI, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 
-Receipt: `local/experiments/v2-matrix-load-b-1130/002/receipt.json` PASS. 4 mutations killed (`matrix-transpose`, `offset-tail`, `projection-sign`, `scratch-return`).
+Attempt 004 aligns the cache declarations to the Run1111 canonical owner: `006a6510`/`006a6520` are 16-byte buffers (`std::uint32_t[4]`, `3PAIA`), since `005b0fce` reads them as xmmwords with `movaps`. The fixture defines them `alignas(16)`.
+
+Receipt: `local/experiments/v2-matrix-load-b-1130/004/receipt.json` PASS. 4 mutations killed (`matrix-transpose`, `offset-tail`, `projection-sign`, `scratch-return`).
 
 ## Boundary: FEMMS
 

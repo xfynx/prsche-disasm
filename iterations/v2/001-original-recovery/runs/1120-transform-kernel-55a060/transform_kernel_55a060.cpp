@@ -6,7 +6,7 @@
 namespace porsche {
 __declspec(naked) void __cdecl transform_primary_kernel_0055a060(int, const float*, float*) {
     __asm {
-        mov ecx, dword ptr [transform_shadow_depth_006a3b38]
+        mov ecx, dword ptr [transform_matrix_006a3b38]
         mov eax, dword ptr [transform_shadow_source_006a3b28]
         mov edx, dword ptr [transform_shadow_src_arg_006a3b24]
         push ebx
