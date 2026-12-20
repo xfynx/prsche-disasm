@@ -8,7 +8,7 @@ void* __stdcall child_0056d760(const char* name);
 void* __stdcall child_0056daa0(void* object);
 void* __stdcall child_0056dac0(std::int32_t size);
 int __stdcall child_0056d8c0(void* stream, void* destination, int count);
-int __stdcall callee_0056d890(void* a);
+int __stdcall child_0056d890(void* block);
 std::uint8_t __fastcall callee_00523980(void* self, void* unused_edx, void* a, void* b);
 void __cdecl context_table_release_0059ecd0(void* block);
 void __cdecl heap_enter_005322b0(void* lock);

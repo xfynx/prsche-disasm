@@ -45,7 +45,7 @@ __declspec(naked) std::uint8_t __fastcall child_005239b0(void* self, void* unuse
         mov dword ptr [ebp + 4], eax
         call child_0056d8c0
         push esi
-        call callee_0056d890
+        call child_0056d890
         mov ecx, dword ptr [ebp + 4]
         push edi
         push ecx
