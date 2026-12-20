@@ -88,7 +88,7 @@ L_00407d30_019:
         mov dword ptr [esi + 0x20], edx
         mov edx, dword ptr [esp + 0x20]
         mov dword ptr [esi + 0x24], ecx
-        mov ecx, dword ptr [startup_clock_00657a24]
+        mov ecx, dword ptr [application_state_006573e8 + 0x63c]
         fild dword ptr [edx*4 + startup_selector_005cc1a4+0xb0]
         mov edx, dword ptr [esp + 0x24]
         add ecx, edx

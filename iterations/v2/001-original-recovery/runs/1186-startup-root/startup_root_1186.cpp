@@ -21,7 +21,7 @@ __declspec(naked) void __cdecl startup_sequence_call_00414db0() {
         mov dword ptr [startup_sim_word_00606a94], edi
         mov dword ptr [startup_sequence_word_00606ac0], edi
         mov dword ptr [startup_sequence_word_00606ac4], edi
-        mov dword ptr [application_state_word_00657a24], edi
+        mov dword ptr [application_state_006573e8 + 0x63c], edi
         mov dword ptr [startup_autobahn_mode_00606ae0], edi
         call child_005ae3c0
         add esp, 8
