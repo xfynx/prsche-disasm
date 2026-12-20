@@ -1,0 +1,138 @@
+// Single self-contained body versus the original PE bytes. Every callee, data
+// cell and import slot is proof-only transport: the stubs are deterministic and
+// log comparable values (never stack addresses, because the two invocations use
+// different frames). The original body is patched to the same stubs and cells
+// as the C++ translation.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_callee_5acd17.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+enum{LOG_CAP=8192};
+static U logs[LOG_CAP],saved_logs[LOG_CAP];
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count);
+ CONTEXT* c=info->ContextRecord;
+ std::printf("eip=%08x eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n",c->Eip,c->Eax,c->Ebx,c->Ecx,c->Edx,c->Esi,c->Edi,c->Ebp,c->Esp);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<LOG_CAP,"log capacity");logs[log_count++]=v;}
+static U rel(const void* p){U a=addr(p);return a>=addr(arena)&&a<addr(arena)+sizeof arena?a-addr(arena):0xffffffffu;}
+
+namespace porsche {
+// Canonical data cells from the shared formatter headers.
+std::uint32_t formatter_text_locale_006afd80=0;
+std::int32_t formatter_float_character_width_005e54dc=0;
+std::uint32_t formatter_locale_default_codepage_006afd90=0;
+const std::uint8_t* formatter_ctype_table_005e52d0=nullptr;
+
+// Exact Kernel32 import signature from porsche/formatter_locale.hpp, bound to
+// the original IAT slot 005b2178 as a proof-only function pointer cell.
+static int __stdcall to_wide_stub(std::uint32_t codepage,std::uint32_t flags,const char* input,int count,std::uint16_t* output,int capacity){
+ word(0x5b2178);word(codepage);word(flags);word(rel(input));word(U(count));word(rel(output));word(U(capacity));
+ U s=addr(input);
+ if(!s||!(s>=addr(arena)&&s<addr(arena)+sizeof arena)||count<=0)return 0;
+ int ok=(static_cast<unsigned char>(input[0])&0x40)!=0;
+ U o=addr(output);
+ if(ok&&output&&capacity>0&&o>=addr(arena)&&o+2<=addr(arena)+sizeof arena)*output=static_cast<std::uint16_t>(0x100+static_cast<unsigned char>(input[0]));
+ return ok?count:0;
+}
+int (__stdcall* formatter_locale_to_wide_005b2178)(std::uint32_t,std::uint32_t,const char*,int,std::uint16_t*,int)=&to_wide_stub;
+
+// Canonical owner from porsche/formatter_lowio.hpp; the error cell lives in
+// the compared arena so the stored value is part of the differential state.
+std::int32_t* __cdecl formatter_lowio_errno_005a669e(){word(0x5a669e);return reinterpret_cast<std::int32_t*>(arena+0x3000);}
+} // namespace porsche
+
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,void* destination,const char* source,int count){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ r.result=U(reinterpret_cast<int(__cdecl*)(void*,const char*,int)>(f)(destination,source,count));
+ __asm{mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+enum{SRC_OFF=0x1000,DST_OFF=0x2000,ERRNO_OFF=0x3000};
+static std::uint8_t ctype[0x200];
+static const char* texts[6]={"A","\201","\200","\301\200","","\102\201"};
+static const int counts[4]={0,1,2,5};
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i)arena[i]=B((i*i*7u+i*131u+scenario*37u+(i>>5))^(i>>2));
+ for(U i=0;i<sizeof ctype;++i)ctype[i]=B((i*29u+scenario*7u)&0xff);
+ char* src=reinterpret_cast<char*>(arena+SRC_OFF);
+ std::strcpy(src,texts[scenario%6]);
+ unsigned char first=static_cast<unsigned char>(src[0]);
+ // Alternate lead-byte classification for the first byte across scenarios.
+ ctype[first*2+1]=((scenario/6)%2)?0x80:0x00;
+ porsche::formatter_ctype_table_005e52d0=ctype;
+ porsche::formatter_text_locale_006afd80=(scenario%3==0)?0u:1u;
+ porsche::formatter_float_character_width_005e54dc=1+(scenario%3);
+ porsche::formatter_locale_default_codepage_006afd90=(scenario%2)?932u:1252u;
+}
+static void run(void** original){
+ ++cases;init();
+ void* destination=(scenario%5==0)?nullptr:static_cast<void*>(arena+DST_OFF);
+ const char* source=reinterpret_cast<const char*>(arena+SRC_OFF);
+ int count=counts[(scenario/2)%4];
+ R a=invoke(original[0],destination,source,count);
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::formatter_multibyte_core_005acd17),destination,source,count);
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"used return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel32=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel32,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_5acd17[]={@BODY_005ACD17@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_5acd17,sizeof original_5acd17);
+ patch_data(pages,0x2b,0x006afd80,addr(&porsche::formatter_text_locale_006afd80));
+ patch_data(pages,0x46,0x005e52d0,addr(&porsche::formatter_ctype_table_005e52d0));
+ patch_data(pages,0x55,0x005e54dc,addr(&porsche::formatter_float_character_width_005e54dc));
+ patch_data(pages,0x75,0x006afd90,addr(&porsche::formatter_locale_default_codepage_006afd90));
+ patch_data(pages,0x7b,0x005b2178,addr(&porsche::formatter_locale_to_wide_005b2178));
+ patch_data(pages,0x82,0x005e54dc,addr(&porsche::formatter_float_character_width_005e54dc));
+ patch_data(pages,0xb5,0x006afd90,addr(&porsche::formatter_locale_default_codepage_006afd90));
+ patch_data(pages,0xbb,0x005b2178,addr(&porsche::formatter_locale_to_wide_005b2178));
+ patch_call(pages,0x5acd17,0x92,0x005a669e,addr(&porsche::formatter_lowio_errno_005a669e));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
