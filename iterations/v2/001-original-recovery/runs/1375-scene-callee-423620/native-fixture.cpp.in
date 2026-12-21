@@ -1,0 +1,102 @@
+// Single self-contained body versus the original PE bytes. The iterator slot and
+// every tree node live in the arena; no external boundary is called. Scenarios
+// cycle a fixed red-black tree topology through every branch of the predecessor
+// walk (header shortcut, left-subtree maximum, parent ascent, right-child start).
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "scene_callee_423620.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x8000],saved[sizeof arena];
+static U scenario,cases;
+static unsigned short test_cw;
+static const U NODES=0x1000,HEADER=0x2000,ITER=0x2100;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static U* node(U i){return reinterpret_cast<U*>(arena+NODES+i*0x40);}
+static void init(){
+ const U base=addr(arena);
+ for(U i=0;i<sizeof arena;++i){U h=i*2654435761u+scenario*40503u+0x9e37u;h^=h>>13;h*=0x5bd1e995u;arena[i]=B(h>>16);}
+ for(U i=0;i<8;++i){U* n=node(i);n[0]=1;n[1]=n[2]=n[3]=0;}
+ U* h=reinterpret_cast<U*>(arena+HEADER);
+ U* n0=node(0),* n1=node(1),* n2=node(2),* n3=node(3),* n4=node(4),* n5=node(5),* n6=node(6);
+ // Fixed topology: n0 root, n1/n2 children, n3/n4 under n1, n5/n6 under n2.
+ n0[1]=base+HEADER; n0[2]=base+NODES+0x40; n0[3]=base+NODES+0x80;
+ n1[1]=base+NODES;  n1[2]=base+NODES+0xc0; n1[3]=base+NODES+0x100;
+ n2[1]=base+NODES;  n2[2]=base+NODES+0x140; n2[3]=base+NODES+0x180;
+ n3[1]=base+NODES+0x40; n4[1]=base+NODES+0x40;
+ n5[1]=base+NODES+0x80; n6[1]=base+NODES+0x80;
+ h[0]=(scenario&1)?1u:0u;               // header colour toggles the shortcut
+ h[1]=(scenario%8==0&&scenario%3==2)?base+NODES+0x40:base+NODES; // optional broken parent check
+ h[2]=base+NODES+0xc0; h[3]=base+NODES+0x180;
+ // Vary the right chain below n3 so the descent loop runs 0..3 times.
+ if(scenario%4==1){n3[3]=base+NODES+0x100;n4[3]=base+NODES+0x140;n5[3]=0;}
+ else if(scenario%4==2){n3[3]=base+NODES+0x100;n4[3]=0;}
+ else n3[3]=0;
+ // Stable colours for every non-header node; the branch-1 test needs byte 0 == 0 only.
+ U start=(scenario/4)%8;
+ U* chosen=start==0?h:node(start-1);
+ reinterpret_cast<U*>(arena+ITER)[0]=addr(chosen);
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+typedef void (__fastcall *F)(void*,void*);
+static R invoke(void* f,void* iter){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ __asm{mov ecx,iter
+ xor edx,edx
+ mov eax,f
+ call eax
+ mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void run(void** original){
+ ++cases;init();
+ R a=invoke(original[0],arena+ITER);
+ std::memcpy(saved,arena,sizeof arena);
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_00423620),arena+ITER);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_423620[]={@BODY_00423620@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_423620,sizeof original_423620);
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}

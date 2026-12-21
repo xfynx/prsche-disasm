@@ -1,0 +1,153 @@
+// Single self-contained body versus the original PE bytes. The node allocator
+// carves zeroed nodes from a private arena region, and the two rotation
+// boundaries reproduce the exact pointer surgery observed at 00424220/00424270
+// so the red-black fixup loop stays a valid algorithm. All arguments are logged.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "scene_callee_455d80.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x8000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count,alloc_count;
+static U logs[64],saved_logs[64];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U off(const void* p){return p?U(reinterpret_cast<const B*>(p)-arena):0xffffffffu;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<64,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+void* __cdecl application_context_member_storage_004211d0(std::uint32_t bytes,std::uint32_t mode){
+ word(0x004211d0);word(bytes);word(mode);
+ void* p=arena+0x5000+alloc_count*0x100;++alloc_count;
+ std::memset(p,0,bytes);word(off(p));return p;
+}
+void __cdecl scene_rb_tree_rotate_left_00424220(void* node_,void** root){
+ word(0x00424220);word(off(node_));word(off(root));
+ U* node=static_cast<U*>(node_);
+ U* right=reinterpret_cast<U*>(node[3]);
+ U* rl=reinterpret_cast<U*>(right[2]);
+ node[3]=reinterpret_cast<U>(rl);if(rl)rl[1]=reinterpret_cast<U>(node);
+ U* parent=reinterpret_cast<U*>(node[1]);right[1]=reinterpret_cast<U>(parent);
+ if(node==reinterpret_cast<U*>(*root)){*root=right;right[2]=reinterpret_cast<U>(node);node[1]=reinterpret_cast<U>(right);}
+ else if(node==reinterpret_cast<U*>(parent[2])){parent[2]=reinterpret_cast<U>(right);right[2]=reinterpret_cast<U>(node);node[1]=reinterpret_cast<U>(right);}
+ else {parent[3]=reinterpret_cast<U>(right);right[2]=reinterpret_cast<U>(node);node[1]=reinterpret_cast<U>(right);}
+}
+void __cdecl scene_rb_tree_rotate_right_00424270(void* node_,void** root){
+ word(0x00424270);word(off(node_));word(off(root));
+ U* node=static_cast<U*>(node_);
+ U* left=reinterpret_cast<U*>(node[2]);
+ U* lr=reinterpret_cast<U*>(left[3]);
+ node[2]=reinterpret_cast<U>(lr);if(lr)lr[1]=reinterpret_cast<U>(node);
+ U* parent=reinterpret_cast<U*>(node[1]);left[1]=reinterpret_cast<U>(parent);
+ if(node==reinterpret_cast<U*>(*root)){*root=left;left[3]=reinterpret_cast<U>(node);node[1]=reinterpret_cast<U>(left);}
+ else if(node==reinterpret_cast<U*>(parent[3])){parent[3]=reinterpret_cast<U>(left);left[3]=reinterpret_cast<U>(node);node[1]=reinterpret_cast<U>(left);}
+ else {parent[2]=reinterpret_cast<U>(left);left[3]=reinterpret_cast<U>(node);node[1]=reinterpret_cast<U>(left);}
+}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+typedef void* (__fastcall *F)(void*,void*,void*,void*,void*,const void*);
+static R invoke(void* f,void* tree,void* out,void* x,void* y,const void* entry){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ __asm{mov ecx,tree
+ xor edx,edx
+ mov eax,f
+ push entry
+ push y
+ push x
+ push out
+ call eax
+ mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static U* node(U i){return reinterpret_cast<U*>(arena+0x1000+i*0x40);}
+static void init(){
+ const U base=addr(arena);
+ log_count=0;alloc_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i){U h=i*2654435761u+scenario*40503u+0x51edu;h^=h>>13;h*=0x5bd1e995u;arena[i]=B(h>>16);}
+ for(U i=0;i<8;++i){U* n=node(i);n[0]=1;n[1]=n[2]=n[3]=0;n[4]=100u+i*10u;}
+ U* h=reinterpret_cast<U*>(arena+0x2000);
+ U* n0=node(0),* n1=node(1),* n2=node(2),* n3=node(3),* n4=node(4),* n5=node(5),* n6=node(6);
+ n0[0]=1;n0[1]=base+0x2000;n0[2]=base+0x1040;n0[3]=base+0x1080;n0[4]=100;
+ n1[0]=0;n1[1]=base+0x1000;n1[2]=base+0x10c0;n1[3]=base+0x1100;n1[4]=50;
+ n2[0]=1;n2[1]=base+0x1000;n2[2]=base+0x1140;n2[3]=base+0x1180;n2[4]=150;
+ n3[0]=1;n3[1]=base+0x1040;n3[4]=25;
+ n4[0]=1;n4[1]=base+0x1040;n4[4]=75;
+ n5[0]=0;n5[1]=base+0x1080;n5[4]=125;
+ n6[0]=0;n6[1]=base+0x1080;n6[4]=175;
+ h[0]=1;h[1]=base+0x1000;h[2]=base+0x10c0;h[3]=base+0x1180;
+ U* tree=reinterpret_cast<U*>(arena+0x2100);tree[0]=base+0x2000;tree[1]=7;
+ U* out=reinterpret_cast<U*>(arena+0x2200);out[0]=0xdeadbeefu;
+ U* entry=reinterpret_cast<U*>(arena+0x0300);
+ for(U i=0;i<0x20;++i)entry[i]=0x70000000u+i*7u+scenario;
+ U key=0,y=0,x=0;
+ if(scenario<4){y=base+0x2000;key=30+scenario*10;}
+ else if(scenario<8){y=base+0x10c0;key=(scenario%2)?10u:40u;}
+ else if(scenario<12){y=base+0x1040;key=(scenario%2)?30u:70u;}
+ else if(scenario<16){y=base+0x1140;key=(scenario%2)?110u:140u;}
+ else if(scenario<18){y=base+0x1180;key=200u;}
+ else {y=base+0x1100;x=base+0x2300;key=60u;}
+ entry[0]=key;
+ reinterpret_cast<U*>(arena+0x2400)[0]=y;
+ reinterpret_cast<U*>(arena+0x2410)[0]=x;
+}
+static void run(void** original){
+ ++cases;init();
+ R a=invoke(original[0],arena+0x2100,arena+0x2200,
+            *reinterpret_cast<void**>(arena+0x2410),*reinterpret_cast<void**>(arena+0x2400),arena+0x0300);
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ init();
+ R b=invoke(reinterpret_cast<void*>(&porsche::child_00455d80),arena+0x2100,arena+0x2200,
+            *reinterpret_cast<void**>(arena+0x2410),*reinterpret_cast<void**>(arena+0x2400),arena+0x0300);
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_455d80[]={@BODY_00455D80@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_455d80,sizeof original_455d80);
+ patch_call(pages,0x455d80,0x02f,0x004211d0,addr(reinterpret_cast<const void*>(&porsche::application_context_member_storage_004211d0)));
+ patch_call(pages,0x455d80,0x061,0x004211d0,addr(reinterpret_cast<const void*>(&porsche::application_context_member_storage_004211d0)));
+ patch_call(pages,0x455d80,0x0fe,0x00424220,addr(reinterpret_cast<const void*>(&porsche::scene_rb_tree_rotate_left_00424220)));
+ patch_call(pages,0x455d80,0x11d,0x00424270,addr(reinterpret_cast<const void*>(&porsche::scene_rb_tree_rotate_right_00424270)));
+ patch_call(pages,0x455d80,0x14d,0x00424270,addr(reinterpret_cast<const void*>(&porsche::scene_rb_tree_rotate_right_00424270)));
+ patch_call(pages,0x455d80,0x16c,0x00424220,addr(reinterpret_cast<const void*>(&porsche::scene_rb_tree_rotate_left_00424220)));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
