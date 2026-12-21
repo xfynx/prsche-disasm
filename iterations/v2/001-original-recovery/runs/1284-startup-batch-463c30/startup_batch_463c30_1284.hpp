@@ -1,6 +1,7 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
 #include <cstdint>
+#include "../1011-track-segment-eax/entry_fe_service_1011.hpp"
 namespace porsche {
 static_assert(sizeof(void*) == 4, "original x86 pointer ABI");
 
@@ -10,9 +11,8 @@ extern unsigned char fixture_arena[0x10000];
 // Canonical state names from earlier runs (declared only, run-local storage).
 extern void* startup_network_00628c70;
 extern std::uint32_t global_005e99f4;
-extern float render_surface_half_005b23f0;
-extern float rectangle_zero_005b23f8;
-extern unsigned char view_mode_camera_presets_005cf610[21u * 16u];
+extern const float render_surface_half_005b23f0;
+extern const float rectangle_zero_005b23f8;
 extern std::uint32_t data_0065741c;
 extern void* route_object_registry_table_005e8c00[9u];
 extern std::uint32_t fe_loop_word_00606850;

@@ -3,7 +3,7 @@
 #include <cstdint>
 namespace porsche {
 extern unsigned char fixture_arena[0x10000];
-extern float rectangle_zero_005b23f8;
+extern const float rectangle_zero_005b23f8;
 extern float session_tick_scalar_005b2470;
 extern float data_005b2480;
 extern float _DAT_005b24a8;

@@ -3,9 +3,9 @@
 #include <cstdint>
 #include "porsche/application_alloc.hpp"
 namespace porsche {
-void __fastcall child_004414c0(void*, void*, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
-void __fastcall child_00473150(void*);
-void __fastcall child_0043ee10(void*, void*, std::uint32_t);
+void* __fastcall child_004414c0(void* self, void* unused_edx, void* first, std::uint32_t second, std::uint32_t third, std::uint32_t fourth);
+void* __fastcall child_00473150(void* self, void* unused_edx);
+void* __fastcall child_0043ee10(void* self, void* unused_edx, void* arg);
 extern std::uint32_t data_0065b928;
 extern const void* startup_vtable_005b3620[];
 extern const void* startup_vtable_005b3600[];
