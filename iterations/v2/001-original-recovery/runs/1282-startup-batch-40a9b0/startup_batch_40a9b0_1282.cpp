@@ -31,7 +31,7 @@ L_0040a9b0_031:
         je L_0040a9b0_056
         mov ecx, dword ptr [esi + 0x520]
         push ecx
-        call startup_scale_0040b440
+        call child_0040b440
         fmul dword ptr [ebp - 4]
         add esp, 4
         fstp dword ptr [ebp - 4]

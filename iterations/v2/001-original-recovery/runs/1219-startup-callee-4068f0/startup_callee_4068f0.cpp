@@ -59,11 +59,11 @@ L_004068f0_091:
         call startup_prepare_0040a9b0
         mov eax, dword ptr [esi + 0x520]
         push eax
-        call startup_scale_0040b440
+        call child_0040b440
         mov ecx, dword ptr [esi + 0x520]
         fstp dword ptr [esi + 0x10dc]
         push ecx
-        call startup_scale_0040b440
+        call child_0040b440
         fstp dword ptr [esi + 0x10d8]
         mov eax, dword ptr [startup_object_list_005e8b34+0x24]
         add esp, 0xc

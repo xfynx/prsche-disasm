@@ -3,7 +3,7 @@
 #include <cstdint>
 namespace porsche {
 void* __cdecl startup_network_allocate_0059ef90(std::uint32_t);
-void* __fastcall callee_004409d0(void* self, void* unused_edx, void* arg);
+void* __fastcall child_004409d0(void* self, void* unused_edx, void* arg);
 extern std::uint32_t data_006115d8;
 void __cdecl child_00441070(void* param);
 }

@@ -14,6 +14,6 @@ void __cdecl startup_tick_00407ef0();
 void __cdecl startup_child_004032b0();
 void __cdecl startup_service_noop_00516950();
 void __cdecl startup_prepare_0040a9b0(void* object);
-float __cdecl startup_scale_0040b440(std::uint32_t value);
+float __cdecl child_0040b440();
 void __cdecl child_004068f0();
 }

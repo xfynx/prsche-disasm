@@ -14,7 +14,7 @@ __declspec(naked) void __cdecl child_00441070(void* param) {
         mov ecx, dword ptr [esp + 4]
         push ecx
         mov ecx, eax
-        call callee_004409d0
+        call child_004409d0
         mov dword ptr [data_006115d8], eax
         ret
 L_00441070_020:
