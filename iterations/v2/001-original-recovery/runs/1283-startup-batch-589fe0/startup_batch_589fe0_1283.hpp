@@ -14,11 +14,11 @@ extern unsigned char audio_voice_global_006ad779;
 extern std::uint32_t audio_voice_table_006ad7bc[24];
 
 // Direct call boundaries of the 1229-byte voice-setup body.
-void* __cdecl audio_voice_lookup_0058f820(std::uint32_t key);
+unsigned int __cdecl audio_resource_find_0058f820(std::uint32_t key);
 void __cdecl audio_voice_stream_init_00596f20(void* stream, const void* format);
 int __cdecl audio_voice_format_probe_00596640(void* voice, const void* format);
-void __cdecl audio_voice_release_00597010(void* stream);
-void __cdecl audio_voice_pan_setup_00596cd0(void* pan, void* voice);
+void __cdecl audio_backend_voice_release_00597010(void* voice_data);
+void __cdecl audio_mixer_insert_node_00596cd0(std::uint32_t* head, std::uint32_t node);
 void __cdecl audio_voice_filter_setup_00596b60(void* voice, const void* format);
 int __cdecl audio_voice_commit_a_005967c0(void* voice);
 int __cdecl audio_voice_commit_b_00596c70();

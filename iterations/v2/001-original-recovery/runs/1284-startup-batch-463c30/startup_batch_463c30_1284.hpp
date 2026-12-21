@@ -33,11 +33,11 @@ void __cdecl startup_route_call_004623d0(std::uint32_t, std::uint32_t);
 void __cdecl startup_route_call_00462980(std::uint32_t);
 void __cdecl startup_route_call_00463410(std::uint32_t);
 void __cdecl startup_route_call_00462e30(std::uint32_t);
-void __cdecl startup_route_call_00461370(std::uint32_t, std::uint32_t, std::uint32_t);
+unsigned char __cdecl view_slot_height_query_00461370(int, const float*, float*);
 void __cdecl vec3_sub_batch_00532330(int, const float*, const float*, float*);
 void __cdecl vec3_add_batch_00532300(int, const float*, const float*, float*);
 void __cdecl startup_route_call_00462f30(std::uint32_t);
-void __cdecl startup_route_call_004618b0(std::uint32_t);
+void __cdecl view_slot_camera_transform_004618b0(std::int32_t);
 void __cdecl startup_route_call_00463a50(std::uint32_t);
 void __cdecl startup_route_call_00463b60(std::uint32_t);
 

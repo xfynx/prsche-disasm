@@ -65,7 +65,7 @@ L_00589fe0_0a5:
         ret
 L_00589fe0_0c2:
         push eax
-        call audio_voice_lookup_0058f820
+        call audio_resource_find_0058f820
         xor ecx, ecx
         add esp, 4
         cmp eax, ecx
@@ -144,7 +144,7 @@ L_00589fe0_1b6:
         je L_00589fe0_205
         add esi, 0x64
         push esi
-        call audio_voice_release_00597010
+        call audio_backend_voice_release_00597010
         add esp, 4
 L_00589fe0_205:
         pop edi
@@ -169,7 +169,7 @@ L_00589fe0_212:
         push edi
         push ecx
         mov word ptr [esi + 0x34], 0
-        call audio_voice_pan_setup_00596cd0
+        call audio_mixer_insert_node_00596cd0
         jmp L_00589fe0_38c
 L_00589fe0_27c:
         test dl, 4
@@ -331,7 +331,7 @@ L_00589fe0_495:
         je L_00589fe0_4a8
         add esi, 0x64
         push esi
-        call audio_voice_release_00597010
+        call audio_backend_voice_release_00597010
         add esp, 4
 L_00589fe0_4a8:
         mov eax, edi

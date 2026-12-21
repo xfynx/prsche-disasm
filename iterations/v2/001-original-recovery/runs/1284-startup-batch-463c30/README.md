@@ -1,6 +1,6 @@
 # Run1284: startup-branch view route `00463c30`
 
-Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the byte count and hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 020: PASS, 7 mutations detected.
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the byte count and hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 023: PASS, 7 mutations detected.
 
 One 1060-byte body at `00463c30..00464053` (328 instructions), an unowned callee of the `00414db0` startup branch and a typed frontier of Run693/Run850 (`application_view_lifecycle`). [Scope evidence](scope-evidence.json) pins every instruction, relocation and the body hash. The registry (`source/recovered/functions.json`) has no owner for `00463c30`, and the recovered source tree has no definition: only the four external declarations (Runs 693, 850, 976, 1186) exist.
 
@@ -22,12 +22,14 @@ The route object lives in the shared proof arena at `00627f42 - 0x10c2`; the reg
 
 The Run693/Run850/Run976/Run1186 declaration `void __cdecl view_route_finish_00463c30();` is kept exactly. `prototypes.h` (Ghidra inference) names the entry `FUN_00463c30` with an inferred signature; the body disproves nothing in the requested declaration. No registry owner exists.
 
+The two route helpers now use the proved Run849 provider names: `unsigned char __cdecl view_slot_height_query_00461370(int, const float*, float*)` and `void __cdecl view_slot_camera_transform_004618b0(std::int32_t)` (the latter also declared by Run1011).
+
 ## Translation note
 
 The body dispatches through the absolute table at `00464054` (`jmp dword ptr [eax*4 + 0x464054]`). The original copy keeps the instruction with its displacement relocated to a fixture table; the C++ translation expands it into an ordered compare chain over the same 20 original targets. Every other instruction is preserved one-for-one.
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 020 receipt](../../../../../local/experiments/v2-startup-batch-463c30-1284/020/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 7/7 mutations detected** (`pointer-offset`, `fcomp-cell`, `switch-bound`, `dest-offset`, `counter-init`, `early-flag`, `flag-store`). Four x87 control words cross 20 scenarios that vary the route entry type (covering the dispatched cases), the entry flag bytes, the network object fields, the registry index, the preset words and the float cells, including the sign-bit early exit and the below-compare branch. Every call and data site is patched and identity-checked. Each case compares the ordered stub log with arguments, the global cells, the whole arena, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers. The arena fill is a non-periodic LCG. EAX is not compared because the body returns void and leaves no used return register.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 023 receipt](../../../../../local/experiments/v2-startup-batch-463c30-1284/023/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 7/7 mutations detected** (`pointer-offset`, `fcomp-cell`, `switch-bound`, `dest-offset`, `counter-init`, `early-flag`, `flag-store`). Four x87 control words cross 20 scenarios that vary the route entry type (covering the dispatched cases), the entry flag bytes, the network object fields, the registry index, the preset words and the float cells, including the sign-bit early exit and the below-compare branch. Every call and data site is patched and identity-checked. Each case compares the ordered stub log with arguments, the global cells, the whole arena, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers. The arena fill is a non-periodic LCG. EAX is not compared because the body returns void and leaves no used return register.
 
 No startup or gameplay acceptance.

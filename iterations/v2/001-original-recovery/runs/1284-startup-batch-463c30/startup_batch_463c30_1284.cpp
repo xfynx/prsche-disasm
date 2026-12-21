@@ -318,13 +318,13 @@ L_00463c30_238:
         push ecx
         push ebp
         mov dword ptr [esp + 0x20], edx
-        call startup_route_call_00461370
+        call view_slot_height_query_00461370
         lea edx, [esp + 0x20]
         lea edi, [esi - 0x9e]
         push edx
         push edi
         push ebp
-        call startup_route_call_00461370
+        call view_slot_height_query_00461370
         fld dword ptr [esp + 0x28]
         fcomp dword ptr [esp + 0x2c]
         add esp, 0x18
@@ -377,7 +377,7 @@ L_00463c30_355:
         jmp L_00463c30_3eb
         L_00463c30_3d5:
         push ebp
-        call startup_route_call_004618b0
+        call view_slot_camera_transform_004618b0
         jmp L_00463c30_3eb
         L_00463c30_3dd:
         push ebp
