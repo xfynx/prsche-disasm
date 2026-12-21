@@ -51,9 +51,9 @@ void* __fastcall scene_stage_tree_insert_at_00455d80(
 void __fastcall scene_stage_tree_iter_prev_00423620(void* iter, void* unused_edx);
 FormatterOriginalDescriptor32* __cdecl file_fopen_0059e650(
     const char* path, const char* mode);
-std::uint32_t __cdecl crt_fread_005a20a1(
-    void* dst, std::uint32_t size, std::uint32_t count,
-    FormatterOriginalDescriptor32* stream);
+std::int32_t __cdecl child_005a20a1(
+    std::int32_t dst, std::int32_t size, std::int32_t count,
+    std::int32_t stream);
 
 // Recovered targets (exact Run956 linker signatures declared in 810 & 721):
 // 1. 0059f8f0..0059fb42 (595B): scene_mapped_file_open_0059f8f0

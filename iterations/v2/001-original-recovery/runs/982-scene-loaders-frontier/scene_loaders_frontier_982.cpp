@@ -251,12 +251,18 @@ void __fastcall scene_stage_tree_load_00455570(void* slot, void* unused_edx) {
             load_ptr(slot, 0x00u), nullptr, &insert_res, &entry);
     } else {
         U count_a = 0u;
-        (void)crt_fread_005a20a1(&count_a, 4u, 1u, fp1);
+        (void)child_005a20a1(
+            static_cast<I>(reinterpret_cast<std::uintptr_t>(&count_a)), 4, 1,
+            static_cast<I>(reinterpret_cast<std::uintptr_t>(fp1)));
         for (U i = 0u; i < count_a; ++i) {
             U key_a = 0u;
             U record_buf[31]{};
-            (void)crt_fread_005a20a1(&key_a, 4u, 1u, fp1);
-            (void)crt_fread_005a20a1(record_buf, 0x7cu, 1u, fp1);
+            (void)child_005a20a1(
+                static_cast<I>(reinterpret_cast<std::uintptr_t>(&key_a)), 4, 1,
+                static_cast<I>(reinterpret_cast<std::uintptr_t>(fp1)));
+            (void)child_005a20a1(
+                static_cast<I>(reinterpret_cast<std::uintptr_t>(record_buf)), 0x7c, 1,
+                static_cast<I>(reinterpret_cast<std::uintptr_t>(fp1)));
             TreeEntry entry{};
             entry.key = key_a;
             std::memcpy(entry.payload, record_buf, sizeof(entry.payload));
@@ -276,12 +282,18 @@ void __fastcall scene_stage_tree_load_00455570(void* slot, void* unused_edx) {
     }
 
     U count_b = 0u;
-    (void)crt_fread_005a20a1(&count_b, 4u, 1u, fp2);
+    (void)child_005a20a1(
+        static_cast<I>(reinterpret_cast<std::uintptr_t>(&count_b)), 4, 1,
+        static_cast<I>(reinterpret_cast<std::uintptr_t>(fp2)));
     for (U i = 0u; i < count_b; ++i) {
         U key_b = 0u;
         U record_buf[31]{};
-        (void)crt_fread_005a20a1(&key_b, 4u, 1u, fp2);
-        (void)crt_fread_005a20a1(record_buf, 0x7cu, 1u, fp2);
+        (void)child_005a20a1(
+            static_cast<I>(reinterpret_cast<std::uintptr_t>(&key_b)), 4, 1,
+            static_cast<I>(reinterpret_cast<std::uintptr_t>(fp2)));
+        (void)child_005a20a1(
+            static_cast<I>(reinterpret_cast<std::uintptr_t>(record_buf)), 0x7c, 1,
+            static_cast<I>(reinterpret_cast<std::uintptr_t>(fp2)));
 
         void* const tree_ptr = load_ptr(slot, 0x00u);
         TreeEntry entry{};
