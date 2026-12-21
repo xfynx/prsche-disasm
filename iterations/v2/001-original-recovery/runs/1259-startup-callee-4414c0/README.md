@@ -1,6 +1,8 @@
 # Run1259: startup callee 004414c0
 
-Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte count and hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 001: 8 mutations detected.
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins byte count and hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002 (declaration reconciliation): 8 mutations detected. Attempt 001 is preserved.
+
+The five callee declarations were aligned to the proved providers' canonical names and exact ABIs: `child_004377f0` (`void __fastcall(void*,void*)`, Run1263), `child_0044fdd0` (`void* __fastcall(void*,void*,void*)`, Run1264), `child_0044a5e0` (`void* __fastcall(void*,void*,void*,std::uint32_t)`, Run1148), `child_00489160` (`void __fastcall(void*,void*,std::uint32_t,std::uint32_t)`, Run1265) and `child_00440780` (`void* __fastcall(void*,void*)`, Run1266). Each ABI matches the original body (receiver in ECX, `ret`/`ret 4`/`ret 8`/`ret 8`/`ret`, result in EAX).
 
 One 651-byte body at `004414c0..0044174a`, an unowned callee of the `00414db0` startup-branch wavefront. [Scope evidence](scope-evidence.json) pins every instruction, the body hash and the 13 relocations (ten calls, three data). The registry had no owner for `004414c0` in `source/recovered/functions.json` and no recovered source defines it.
 
@@ -25,7 +27,7 @@ No owner conflict for `004414c0`.
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-startup-callee-4414c0-1259/001/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 8/8 mutations detected**. Four x87 control words cross 20 scenarios with a non-periodic arena and pool fill; the argument pointers, the two counts, the fourth argument, the display field and the list head are scenario-driven.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-startup-callee-4414c0-1259/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 8/8 mutations detected**. Four x87 control words cross 20 scenarios with a non-periodic arena and pool fill; the argument pointers, the two counts, the fourth argument, the display field and the list head are scenario-driven.
 
 Every call is patched to a controlled endpoint: the two allocators bump a deterministic pool and log byte counts, and the five unowned callees log receiver and arguments, paint their records and return the receiver. Each case compares the whole object arena, the whole allocation pool, the ordered call log, the list head, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 

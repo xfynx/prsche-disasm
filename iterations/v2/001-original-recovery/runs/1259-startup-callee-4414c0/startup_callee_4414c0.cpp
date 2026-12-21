@@ -12,12 +12,12 @@ __declspec(naked) void* __fastcall child_004414c0(void* self, void* unused_edx, 
         push esi
         push edi
         mov esi, ecx
-        call startup_base_ctor_004377f0
+        call child_004377f0
         lea edi, [esi + 0xbc]
         lea ebp, [esi + 0xc]
         push edi
         mov ecx, ebp
-        call startup_component_a_0044fdd0
+        call child_0044fdd0
         xor ebx, ebx
         push 0x28
         mov dword ptr [esi + 0x78], ebx
@@ -40,7 +40,7 @@ __declspec(naked) void* __fastcall child_004414c0(void* self, void* unused_edx, 
         mov ecx, dword ptr [ecx + 0x74]
         push ecx
         mov ecx, eax
-        call startup_component_b_0044a5e0
+        call child_0044a5e0
         jmp L_004414c0_083
 L_004414c0_081:
         xor eax, eax
@@ -53,14 +53,14 @@ L_004414c0_083:
         mov ecx, edi
         push eax
         push 0x43617220
-        call startup_component_c_00489160
+        call child_00489160
         mov ecx, dword ptr [esp + 0x20]
         mov dword ptr [edi], 0x5b384c
         mov dword ptr [esi + 0xf4], ecx
         lea ecx, [esi + 0x2dc]
         mov dword ptr [esi + 0xec], ebx
         mov dword ptr [esi + 0xf0], ebx
-        call startup_component_d_00440780
+        call child_00440780
         mov edi, dword ptr [esp + 0x24]
         mov edx, dword ptr [esp + 0x2c]
         mov eax, 1

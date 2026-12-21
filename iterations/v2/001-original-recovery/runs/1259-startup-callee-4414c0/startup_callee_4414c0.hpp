@@ -4,11 +4,11 @@
 #include "porsche/application_alloc.hpp"
 #include "porsche/render_startup.hpp"
 namespace porsche {
-extern void* __fastcall startup_base_ctor_004377f0(void* self, void* unused_edx);
-extern void* __fastcall startup_component_a_0044fdd0(void* self, void* unused_edx, void* argument);
-extern void* __fastcall startup_component_b_0044a5e0(void* self, void* unused_edx, std::uint32_t first, std::uint32_t second);
-extern void* __fastcall startup_component_c_00489160(void* self, void* unused_edx, std::uint32_t first, std::uint32_t second);
-extern void* __fastcall startup_component_d_00440780(void* self, void* unused_edx);
+extern void __fastcall child_004377f0(void* self, void* unused);
+extern void* __fastcall child_0044fdd0(void* self, void* unused, void* arg);
+extern void* __fastcall child_0044a5e0(void* self, void* unused_edx, void* owner, std::uint32_t capacity);
+extern void __fastcall child_00489160(void* self, void* unused, std::uint32_t a, std::uint32_t b);
+extern void* __fastcall child_00440780(void* self, void* unused);
 extern void* startup_list_head_006115f0;
 void* __fastcall child_004414c0(void* self, void* unused_edx, void* first, std::uint32_t second, std::uint32_t third, std::uint32_t fourth);
 }
