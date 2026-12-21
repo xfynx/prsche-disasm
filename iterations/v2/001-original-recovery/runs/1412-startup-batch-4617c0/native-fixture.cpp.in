@@ -1,0 +1,155 @@
+// One 233-byte body at 004617c0 versus the original PE bytes. The view-slot
+// table, the camera cells, the record storage and the two call endpoints are
+// proof-only transport: the arena reproduces the original offsets and no
+// production data ownership is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_batch_004617c0_1412.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static B saved_table[sizeof porsche::view_slot_table_00627e80];
+static U logs[4096],saved_logs[4096],log_count,saved_log_count;
+static U scenario,cases;
+static unsigned short test_cw;
+static U arg1;
+static U saved_camera[4];
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static U fbits(float f){U v;std::memcpy(&v,&f,4);return v;}
+static void word(U v){logs[log_count++]=v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+
+namespace porsche {
+float view_camera_x_005cf710=0.0f;
+float view_camera_y_005cf714=0.0f;
+float view_camera_z_005cf718=0.0f;
+float startup_angle_scale_005b25b8=0.0f;
+std::uint8_t view_slot_table_00627e80[0x2000]={};
+void __cdecl startup_slot_apply_00532600(std::uint32_t index, void* buffer){
+ word(index);word(0x532600u);word(reinterpret_cast<std::uintptr_t>(buffer)?1u:0u);
+}
+void __cdecl transform_vectors_00532a40(std::int32_t count, const float* in, const void* matrix, float* out){
+ word(static_cast<std::uint32_t>(count));
+ const float* m=static_cast<const float*>(matrix);
+ for(std::int32_t k=0;k<3;++k){word(fbits(in[k]));word(fbits(m[k]));out[k]=in[k]+m[k]*2.0f;}
+}
+} // namespace porsche
+
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};log_count=0;
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.before,esp
+  mov gr.b0,ebx
+  mov gr.s0,esi
+  mov gr.d0,edi
+  mov gr.p0,ebp
+  cld
+  push arg1
+  mov ecx,0x5a5a0000
+  mov edx,0x5a5a0000
+  mov eax,f
+  call eax
+  add esp,4
+  fnstcw gr.cw
+  fnstsw gr.sw
+  mov gr.after,esp
+  mov gr.b1,ebx
+  mov gr.s1,esi
+  mov gr.d1,edi
+  mov gr.p1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1
+  fnclex}
+ require(gr.before==gr.after,"stack cleanup");require(gr.b0==gr.b1&&gr.s0==gr.s1&&gr.d0==gr.d1&&gr.p0==gr.p1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ for(U i=0;i<sizeof porsche::view_slot_table_00627e80;++i){s=s*1664525u+1013904223u;porsche::view_slot_table_00627e80[i]=B(s>>16);}
+ for(U i=0;i+4<=sizeof porsche::view_slot_table_00627e80;i+=4)*reinterpret_cast<U*>(porsche::view_slot_table_00627e80+i)=addr(arena+0x4000);
+ arg1=scenario%4;
+ static const unsigned short types[6]={0,1,0xe,4,5,0xb};
+ for(U sl=0;sl<4;++sl){
+  B* t=porsche::view_slot_table_00627e80+sl*0x10c;
+  B* rec=arena+0x4000+sl*0x100;
+  *reinterpret_cast<U*>(t+0x00)=addr(rec);
+  for(U k=0;k<3;++k)*reinterpret_cast<float*>(t+0x08+k*4)=static_cast<float>(static_cast<int>(sl)-1)*0.5f+scenario*0.0625f+k*0.25f;
+  *reinterpret_cast<unsigned short*>(t+0xbc)=types[(sl+scenario)%6];
+  *reinterpret_cast<unsigned short*>(t+0xc6)=static_cast<unsigned short>((sl*3+scenario)%7);
+  *reinterpret_cast<unsigned short*>(t+0xc8)=static_cast<unsigned short>(static_cast<short>(static_cast<int>(sl)-1)+scenario%3);
+  *reinterpret_cast<float*>(rec+0x330)=static_cast<float>(static_cast<int>(sl)-2)*0.25f;
+  *reinterpret_cast<float*>(rec+0x334)=static_cast<float>(static_cast<int>(sl)+1)*0.125f;
+  *reinterpret_cast<float*>(rec+0x338)=static_cast<float>(static_cast<int>(sl)-1)*0.375f;
+ }
+ porsche::view_camera_x_005cf710=0.5f+scenario*0.125f;
+ porsche::view_camera_y_005cf714=-0.25f+scenario*0.0625f;
+ porsche::view_camera_z_005cf718=1.0f-scenario*0.03125f;
+ porsche::startup_angle_scale_005b25b8=0.5f+scenario*0.05f;
+}
+static void save_globals(U* g){
+ g[0]=fbits(porsche::view_camera_x_005cf710);
+ g[1]=fbits(porsche::view_camera_y_005cf714);
+ g[2]=fbits(porsche::view_camera_z_005cf718);
+ g[3]=fbits(porsche::startup_angle_scale_005b25b8);
+}
+static void run(void** original){
+ ++cases;init();invoke(original[0]);R a=gr;
+ std::memcpy(saved,arena,sizeof arena);
+ std::memcpy(saved_table,porsche::view_slot_table_00627e80,sizeof saved_table);
+ std::memcpy(saved_logs,logs,sizeof logs);saved_log_count=log_count;
+ save_globals(saved_camera);
+ init();invoke(reinterpret_cast<void*>(&porsche::startup_route_call_004617c0));R b=gr;
+ U g[4]={};save_globals(g);
+ require(saved_log_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(!std::memcmp(saved_table,porsche::view_slot_table_00627e80,sizeof saved_table),"view slot table");
+ require(!std::memcmp(saved_camera,g,sizeof g),"data cells");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_slot(B* p,U off,U expected){require(expected>=0x00627e80u&&expected<0x00627e80u+sizeof porsche::view_slot_table_00627e80,"slot range");patch_data(p,off,expected,addr(porsche::view_slot_table_00627e80)+(expected-0x00627e80u));}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel32=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel32,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_4617c0[]={@BODY_004617C0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_4617c0,sizeof original_4617c0);
+    patch_data(pages, 0x4, 0x005cf710, addr(&porsche::view_camera_x_005cf710));
+    patch_data(pages, 0xa, 0x005cf714, addr(&porsche::view_camera_y_005cf714));
+    patch_data(pages, 0x23, 0x005cf718, addr(&porsche::view_camera_z_005cf718));
+    patch_slot(pages, 0x35, 0x00627f3c);
+    patch_slot(pages, 0x59, 0x00627f48);
+    patch_slot(pages, 0x61, 0x00627f46);
+    patch_slot(pages, 0x6c, 0x00627f46);
+    patch_data(pages, 0x7a, 0x005b25b8, addr(&porsche::startup_angle_scale_005b25b8));
+    patch_call(pages, 0x004617c0, 0x82, 0x00532600, addr(&porsche::startup_slot_apply_00532600));
+    patch_slot(pages, 0x92, 0x00627e88);
+    patch_call(pages, 0x004617c0, 0x9a, 0x00532a40, addr(&porsche::transform_vectors_00532a40));
+    patch_slot(pages, 0xa1, 0x00627e80);
+    patch_slot(pages, 0xb4, 0x00627ea4);
+    patch_slot(pages, 0xba, 0x00627e80);
+    patch_slot(pages, 0xca, 0x00627ea8);
+    patch_slot(pages, 0xd0, 0x00627e80);
+    patch_slot(pages, 0xe0, 0x00627eac);
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
