@@ -49,7 +49,7 @@ includes = [p for p in args.includes.split(',') if p]
 row = next(x for x in index if int(x['entry_va'], 16) == va)
 body = at(pe, va, row['body_bytes'])
 ins = list(cs.disasm(body, va))
-labels = {int(i.op_str, 16) for i in ins if i.mnemonic.startswith('j') and va <= int(i.op_str, 16) < va + len(body)}
+labels = {int(i.op_str, 16) for i in ins if i.mnemonic.startswith('j') and i.op_str.startswith('0x') and va <= int(i.op_str, 16) < va + len(body)}
 rel = []
 asm = []
 for i in ins:
