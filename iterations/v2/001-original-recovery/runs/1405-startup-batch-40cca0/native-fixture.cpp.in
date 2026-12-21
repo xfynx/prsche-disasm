@@ -1,0 +1,110 @@
+// One 176-byte body at 0040cca0 versus the original PE bytes. The host object,
+// the record and the three-dword source are proof-only arena offsets: the arena
+// reproduces the original field layout and no production data ownership is
+// claimed. Both callees are fixture endpoint stubs that log their arguments; the
+// first callee's __fastcall ABI reproduces the original `ret 4` stack cleanup.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_batch_0040cca0_1405.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+enum{LOG_CAP=4096};
+static U logs[LOG_CAP],saved_logs[LOG_CAP];
+static unsigned short test_cw;
+static U argSelf,argRecord,argSource;
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,ret;};
+static R gr;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void word(U v){if(log_count<LOG_CAP)logs[log_count++]=v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+
+namespace porsche {
+void __fastcall startup_403e40_call_00403650(void* self, void* unused_edx, void* value){
+ word(addr(self));word(addr(value));
+}
+void __fastcall startup_frame_finish_0040cd70(void* self, void* unused_edx){
+ word(addr(self));
+}
+}
+
+static void invoke(void* f){
+ gr=R{};
+ __asm{fninit
+  fldcw test_cw
+  mov gr.before,esp
+  mov gr.b0,ebx
+  mov gr.s0,esi
+  mov gr.d0,edi
+  mov gr.p0,ebp
+  cld
+  push argSource
+  push argRecord
+  mov ecx,argSelf
+  mov edx,0x5a5a0000
+  mov eax,f
+  call eax
+  mov gr.ret,eax
+  fnstcw gr.cw
+  fnstsw gr.sw
+  mov gr.after,esp
+  mov gr.b1,ebx
+  mov gr.s1,esi
+  mov gr.d1,edi
+  mov gr.p1,ebp
+  fnclex}
+ require(gr.before==gr.after,"stack cleanup");require(gr.b0==gr.b1&&gr.s0==gr.s1&&gr.d0==gr.d1&&gr.p0==gr.p1,"nonvolatile registers");
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ B* o=arena+0x2000;
+ argSelf=addr(o);
+ argRecord=addr(arena+0x3000);
+ argSource=addr(arena+0x4000);
+ *reinterpret_cast<U*>(o+0x48)=(scenario%3==0)?argRecord:addr(arena+0x2500);
+ *reinterpret_cast<float*>(o+0x54)=(static_cast<float>(scenario%7)-3.0f)*0.5f;
+ *reinterpret_cast<float*>(arena+0x3000+0x3a8)=(static_cast<float>(scenario%5)-2.0f)*0.25f;
+ *reinterpret_cast<float*>(arena+0x3000+0x3b0)=(static_cast<float>(scenario%4)-1.0f)*0.5f;
+}
+static void run(void** original){
+ ++cases;init();invoke(original[0]);R a=gr;
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ init();invoke(reinterpret_cast<void*>(&porsche::startup_403e40_call_0040cca0));R b=gr;
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.ret==b.ret,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_call(B* p,U off,U expected,U target){
+ require(p[off]==0xe8,"call opcode");
+ U rel;std::memcpy(&rel,p+off+1,4);
+ require(rel==expected-(0x0040cca0u+off+5),"call target identity");
+ rel=target-static_cast<U>(reinterpret_cast<std::uintptr_t>(p+off+5));
+ std::memcpy(p+off+1,&rel,4);
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_40cca0[]={@BODY_0040CCA0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_40cca0,sizeof original_40cca0);
+ patch_call(pages, 0x12, 0x00403650, addr(reinterpret_cast<void*>(&porsche::startup_403e40_call_00403650)));
+ patch_call(pages, 0xa5, 0x0040cd70, addr(reinterpret_cast<void*>(&porsche::startup_frame_finish_0040cd70)));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
