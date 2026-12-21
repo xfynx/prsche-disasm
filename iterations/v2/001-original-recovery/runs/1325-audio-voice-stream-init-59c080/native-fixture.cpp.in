@@ -1,0 +1,100 @@
+// Single self-contained body versus the original PE bytes. The stream object
+// and the seven stored handler addresses are proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "audio_voice_0059c080_1325.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static U scenario,cases,log_count;
+static U logs[256];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static U address(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+namespace porsche {
+volatile std::uint32_t callback_sink;
+void __cdecl audio_voice_callback_0059be00(){callback_sink+=1u;}
+void __cdecl audio_voice_callback_0059d350(){callback_sink+=2u;}
+void __cdecl audio_voice_callback_0059d140(){callback_sink+=3u;}
+void __cdecl audio_voice_callback_0059d040(){callback_sink+=4u;}
+void __cdecl audio_voice_callback_0059cf70(){callback_sink+=5u;}
+void __cdecl audio_voice_callback_0059cd70(){callback_sink+=6u;}
+void __cdecl audio_voice_callback_0059cc60(){callback_sink+=7u;}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,U a0,U a1,U a2){
+    R r{};
+    __asm{
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov r.before,esp
+        mov r.b0,ebx
+        mov r.s0,esi
+        mov r.d0,edi
+        mov r.p0,ebp
+        xor eax,eax
+        mov edx,f
+        push a2
+        push a1
+        push a0
+        call edx
+        add esp,12
+        mov r.result,eax
+        fnstcw r.cw
+        fnstsw r.sw
+        mov r.after,esp
+        mov r.b1,ebx
+        mov r.s1,esi
+        mov r.d1,edi
+        mov r.p1,ebp
+        fstp tbyte ptr r.live0
+        fstp tbyte ptr r.live1
+        fnclex
+    }
+    require(r.before==r.after,"stack cleanup");
+    require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+    return r;
+}
+static B* object;
+static void init(){
+    log_count=0;std::memset(logs,0,sizeof logs);
+    for(U i=0;i<sizeof arena;++i)arena[i]=B(i*71u+scenario*37u+17u);
+    object=arena+0x1000u;
+}
+static void run(void** original){
+    ++cases;
+    U format=(scenario%3u==1u)?1u:((scenario%3u==2u)?0u:2u+scenario%3u);
+    U flags=scenario*3u+1u;
+    init();R a=invoke(original[0],address(object),format,flags);B mem[sizeof arena];std::memcpy(mem,arena,sizeof arena);
+    init();R b=invoke(reinterpret_cast<void*>(&porsche::audio_voice_stream_init_0059c080),address(object),format,flags);
+    require(!std::memcmp(mem,arena,sizeof arena),"mapped state");
+    require(a.result==b.result,"return register");
+    require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+    require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+int main(){
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+    static B original_59c080[]={@BODY_0059C080@};
+    B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+    std::memcpy(pages,original_59c080,sizeof original_59c080);
+    patch_data(pages,0x11,0x59be00,address(&porsche::audio_voice_callback_0059be00));
+    patch_data(pages,0x36,0x59d350,address(&porsche::audio_voice_callback_0059d350));
+    patch_data(pages,0x56,0x59d140,address(&porsche::audio_voice_callback_0059d140));
+    patch_data(pages,0x64,0x59d040,address(&porsche::audio_voice_callback_0059d040));
+    patch_data(pages,0x6d,0x59cf70,address(&porsche::audio_voice_callback_0059cf70));
+    patch_data(pages,0x7b,0x59cd70,address(&porsche::audio_voice_callback_0059cd70));
+    patch_data(pages,0x84,0x59cc60,address(&porsche::audio_voice_callback_0059cc60));
+    void* original[1]={pages};
+    unsigned short saved_cw;__asm fnstcw saved_cw
+    const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+    for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+    __asm{fnclex
+    fldcw saved_cw}
+    VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
