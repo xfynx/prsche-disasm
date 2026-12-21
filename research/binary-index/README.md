@@ -1,5 +1,12 @@
 # Индекс оригинальных бинарников
 
+Run1316: [audio voice-node callback](supplemental/audio-voice-nodes.jsonl) adds omitted
+`0059a200..0059a2ee` (239B, first RET, 91 instructions) against SHA-checked raw PE bytes.
+Ghidra indexes the entry only as the data label `LAB_0059a200`; the single incoming
+reference is the callback immediate stored at `0059a336` by `0059a330`. Native proof is in
+[Run1316](../../iterations/v2/001-original-recovery/runs/1316-audio-voice-node-59a200/README.md).
+The automatic function inventory is unchanged.
+
 Runs909/910 supplement four label-only sky vtable entries with complete raw CFGs: [parameter methods](../../iterations/v2/001-original-recovery/runs/909-sky-level-update-slots/original-index-supplement.json) `0045b520`/`0045bf00` retain both RET exits; [render methods](../../iterations/v2/001-original-recovery/runs/910-sky-level-render-slots/original-index-supplement.json) `0045b380`/`0045bd40` retain all branch targets and RET8 operands. These standalone supplements do not rewrite the automatic function inventory.
 
 Run584 adds the [complete71-byte raw CFG supplement](../../iterations/v2/001-original-recovery/runs/583-render-driver-x87/original-index-supplement.json)
