@@ -1,0 +1,118 @@
+// Single self-contained body versus the original PE bytes. The voice record,
+// the global limit cells, the vtable-backed object and both endpoints are
+// proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "audio_voice_00596440_1313.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static U scenario,cases,log_count;
+static U logs[256];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void wr(void* p,U o,U v){std::memcpy(static_cast<B*>(p)+o,&v,4);}
+static U address(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<256,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+std::int16_t audio_voice_limit_min_006b17e2;
+std::int32_t audio_voice_limit_max_006b17e4;
+std::int64_t __cdecl audio_stream_ftol_005a0f98(){
+    std::int32_t value;
+    __asm{ fistp dword ptr value }
+    word(0x5a0f98u);word(static_cast<U>(value));
+    return value;
+}
+std::uint32_t __stdcall audio_voice_vtbl_slot44(std::uint32_t self,std::uint32_t value){
+    word(0x44u);word(self);word(value);
+    return (scenario&1u)?0u:value*5u+scenario;
+}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,U a0,U a1){
+    R r{};
+    __asm{
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov r.before,esp
+        mov r.b0,ebx
+        mov r.s0,esi
+        mov r.d0,edi
+        mov r.p0,ebp
+        push a1
+        push a0
+        mov eax,f
+        call eax
+        add esp,8
+        mov r.result,eax
+        fnstcw r.cw
+        fnstsw r.sw
+        mov r.after,esp
+        mov r.b1,ebx
+        mov r.s1,esi
+        mov r.d1,edi
+        mov r.p1,ebp
+        fstp tbyte ptr r.live0
+        fstp tbyte ptr r.live1
+        fnclex
+    }
+    require(r.before==r.after,"stack cleanup");
+    require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+    return r;
+}
+static const U factors[20]={0x00000000u,0x3f800000u,0xbf800000u,0x3f000000u,0x449a5000u,
+    0xc49a5000u,0x49742400u,0xc9742400u,0x40490fdbu,0x358637bdu,0x42c88000u,0xcb189680u,
+    0x4f000000u,0xcf000000u,0x7f800000u,0xff800000u,0x7fc00000u,0x00000001u,0x4b189680u,0x3e99999au};
+static const std::int32_t values[20]={0,1,-1,2,-2,1000,-1000,123456,-123456,7,
+    0x40000000,-0x40000000,999,1001,-999,-1001,0x12345678,-0x12345678,3,-3};
+static B* record;static B* object;static B* vt;
+static void init(){
+    log_count=0;std::memset(logs,0,sizeof logs);
+    for(U i=0;i<sizeof arena;++i)arena[i]=B(i*31u+scenario*13u+5u);
+    record=arena+0x800;object=arena+0x300;vt=arena+0x500;
+    porsche::audio_voice_limit_min_006b17e2=static_cast<std::int16_t>((scenario%4u==0u)?-500:(scenario%4u==1u)?100:(scenario%4u==2u)?-2000:0);
+    porsche::audio_voice_limit_max_006b17e4=static_cast<std::int32_t>((scenario%3u==0u)?1000:(scenario%3u==1u)?50:5000);
+    wr(record,0xc,factors[scenario]);
+    wr(record,0x1c,0x11110000u+scenario*7u);
+    wr(record,0x18,0x22220000u+scenario);
+    wr(record,0x20,0x33330000u+scenario);
+    wr(record,0x2c,address(object));
+    wr(object,0,address(vt));
+    wr(vt,0x44,address(porsche::audio_voice_vtbl_slot44));
+    wr(vt,0x48,0x44440000u+scenario);
+}
+static void run(void** original){
+    ++cases;
+    std::int32_t value=values[scenario];
+    init();R a=invoke(original[0],address(record),static_cast<U>(value));U c=log_count;U l[256];std::memcpy(l,logs,sizeof l);B mem[sizeof arena];std::memcpy(mem,arena,sizeof arena);std::int16_t mn=porsche::audio_voice_limit_min_006b17e2;std::int32_t mx=porsche::audio_voice_limit_max_006b17e4;
+    init();R b=invoke(reinterpret_cast<void*>(&porsche::audio_voice_handler_00596440),address(record),static_cast<U>(value));
+    require(c==log_count&&!std::memcmp(l,logs,sizeof l),"ordered calls and arguments");
+    require(!std::memcmp(mem,arena,sizeof arena),"mapped state");
+    require(mn==porsche::audio_voice_limit_min_006b17e2&&mx==porsche::audio_voice_limit_max_006b17e4,"limit cells");
+    require(a.result==b.result,"return register");
+    require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+    require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+    static B original_596440[]={@BODY_00596440@};
+    B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+    std::memcpy(pages,original_596440,sizeof original_596440);
+    patch_call(pages,0x596440,0x0d,0x5a0f98,address(&porsche::audio_stream_ftol_005a0f98));
+    patch_data(pages,0x17,0x6b17e2,address(&porsche::audio_voice_limit_min_006b17e2));
+    patch_data(pages,0x20,0x6b17e4,address(&porsche::audio_voice_limit_max_006b17e4));
+    void* original[1]={pages};
+    unsigned short saved_cw;__asm fnstcw saved_cw
+    const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+    for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+    __asm{fnclex
+    fldcw saved_cw}
+    VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
