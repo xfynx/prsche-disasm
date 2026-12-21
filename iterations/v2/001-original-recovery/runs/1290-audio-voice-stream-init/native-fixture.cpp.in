@@ -1,0 +1,114 @@
+// Single self-contained body versus the original PE bytes. The voice table,
+// the voice/format records and every call endpoint are proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "audio_voice_00596f20_1290.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static U scenario,cases,log_count,allocation_counter;
+static U logs[256];
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void wr(void* p,U o,U v){std::memcpy(static_cast<B*>(p)+o,&v,4);}
+static void wr16(void* p,U o,std::uint16_t v){std::memcpy(static_cast<B*>(p)+o,&v,2);}
+static U address(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<256,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+std::uint32_t audio_backend_voice_table_006b489c=0;
+std::uint32_t __cdecl application_audio_backend_allocate_0058aae0(std::uint32_t bytes){
+    word(0x58aae0u);word(bytes);
+    return address(arena+0x2000u+(allocation_counter++%8u)*0x100u);
+}
+void* __cdecl audio_voice_stream_create_0059a3e0(U a,U b,U c,U d,U e){
+    word(0x59a3e0u);word(a);word(b);word(c);word(d);word(e);
+    return arena+0x3000u+(scenario&3u)*0x40u;
+}
+void __cdecl audio_mixer_insert_node_00596cd0(U* head,U node){word(0x596cd0u);word(address(head));word(node);}
+void __cdecl audio_mixer_initialize_output_0059a3d0(U object){word(0x59a3d0u);word(object);}
+void __cdecl audio_voice_record_init_0059a080(void* block,void* a,U b){word(0x59a080u);word(address(block));word(address(a));word(b);}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;};
+static R invoke(void* f,U a0,U a1){
+    R r{};
+    __asm{
+        fninit
+        fldcw test_cw
+        mov r.before,esp
+        mov r.b0,ebx
+        mov r.s0,esi
+        mov r.d0,edi
+        mov r.p0,ebp
+        push a1
+        push a0
+        mov eax,f
+        call eax
+        add esp,8
+        mov r.result,eax
+        fnstcw r.cw
+        fnstsw r.sw
+        mov r.after,esp
+        mov r.b1,ebx
+        mov r.s1,esi
+        mov r.d1,edi
+        mov r.p1,ebp
+        fnclex
+    }
+    require(r.before==r.after,"stack cleanup");
+    require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+    return r;
+}
+static B* voice;static B* format;
+static void init(){
+    log_count=0;allocation_counter=0;std::memset(logs,0,sizeof logs);
+    for(U i=0;i<sizeof arena;++i)arena[i]=B(i*29u+scenario*7u+3u);
+    voice=arena+0x800;format=arena+0x400;
+    porsche::audio_backend_voice_table_006b489c=address(arena+0x1000u);
+    wr(format,0,0x12345678u);
+    wr16(format,2,static_cast<std::uint16_t>(scenario%8u));
+    static_cast<B*>(format)[4]=static_cast<B>(scenario%5u);
+    static_cast<B*>(format)[5]=static_cast<B>(0x40u+scenario);
+    wr(format,8,0x80808080u+scenario);
+    wr(format,0xc,0x0c0c0c0cu+scenario);
+    wr(format,0x10,(scenario&1u)?0x10101010u+scenario:0u);
+    wr(format,0x14,0x14141414u+scenario);
+    wr(format,0x18,(scenario&2u)?0x18181818u+scenario:0u);
+    wr(voice,0,0xdeadbeefu);
+}
+static void run(void** original){
+    ++cases;
+    init();R a=invoke(original[0],address(voice),address(format));U c=log_count;U l[256];std::memcpy(l,logs,sizeof l);B mem[sizeof arena];std::memcpy(mem,arena,sizeof arena);U table=porsche::audio_backend_voice_table_006b489c;
+    init();R b=invoke(reinterpret_cast<void*>(&porsche::audio_voice_stream_init_00596f20),address(voice),address(format));
+    require(c==log_count&&!std::memcmp(l,logs,sizeof l),"ordered calls and arguments");
+    require(!std::memcmp(mem,arena,sizeof arena),"mapped state");
+    require(table==porsche::audio_backend_voice_table_006b489c,"table cell");
+    require(a.result==b.result,"return register");
+    require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+    static B original_596f20[]={@BODY_00596F20@};
+    B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+    std::memcpy(pages,original_596f20,sizeof original_596f20);
+    patch_data(pages,0x00e,0x6b489c,address(&porsche::audio_backend_voice_table_006b489c));
+    patch_call(pages,0x596f20,0x64,0x59a3e0,address(&porsche::audio_voice_stream_create_0059a3e0));
+    patch_call(pages,0x596f20,0x74,0x596cd0,address(&porsche::audio_mixer_insert_node_00596cd0));
+    patch_call(pages,0x596f20,0x7b,0x58aae0,address(&porsche::application_audio_backend_allocate_0058aae0));
+    patch_call(pages,0x596f20,0x86,0x59a3d0,address(&porsche::audio_mixer_initialize_output_0059a3d0));
+    patch_call(pages,0x596f20,0x93,0x596cd0,address(&porsche::audio_mixer_insert_node_00596cd0));
+    patch_call(pages,0x596f20,0xb8,0x58aae0,address(&porsche::application_audio_backend_allocate_0058aae0));
+    patch_call(pages,0x596f20,0xc3,0x59a080,address(&porsche::audio_voice_record_init_0059a080));
+    patch_call(pages,0x596f20,0xd3,0x596cd0,address(&porsche::audio_mixer_insert_node_00596cd0));
+    void* original[1]={pages};
+    unsigned short saved_cw;__asm fnstcw saved_cw
+    const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+    for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+    __asm{fnclex
+    fldcw saved_cw}
+    VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
