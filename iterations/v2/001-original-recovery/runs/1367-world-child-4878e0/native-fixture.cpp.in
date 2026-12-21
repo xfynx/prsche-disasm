@@ -1,0 +1,159 @@
+// Single self-contained body versus the original PE bytes. The receiver, the
+// child containers, the list sentinels and the virtual slot are proof-only
+// transport: every pointed-to structure is in the arena. The tree advance is a
+// deterministic successor over the sentinel chain so the first loop is finite.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "world_child_4878e0.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+static U logs[64],saved_logs[64];
+static U test_self;
+static unsigned short test_cw;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void put(void* p,U v){std::memcpy(p,&v,4);}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U rel(const void* p){
+ U v=addr(p);
+ return (v>=addr(arena)&&v<addr(arena)+sizeof arena)?v-addr(arena):v;
+}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count);
+ CONTEXT* c=info->ContextRecord;
+ std::printf("eip=%08x eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x ebp=%08x esp=%08x\n",c->Eip,c->Eax,c->Ebx,c->Ecx,c->Edx,c->Esi,c->Edi,c->Ebp,c->Esp);
+ for(U i=0;i<log_count;++i)std::printf("%08x%c",logs[i],i+1==log_count?'\n':' ');
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<64,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+void __fastcall child_0047ba50(void* self, void*){word(0x47ba50);word(rel(self));}
+void __fastcall scene_tree_node_advance_00423840(void* iterator, void*){
+ U node=rd(iterator);
+ word(0x423840);word(rel(reinterpret_cast<void*>(node)));
+ U next=node?rd(reinterpret_cast<B*>(node)+8):0;
+ put(iterator,next);word(rel(reinterpret_cast<void*>(next)));
+}
+void __fastcall child_004890b0(void* self, void*, void* node){word(0x4890b0);word(rel(self));word(rel(node));}
+void __cdecl application_context_clear_004237d0(void* p,std::uint32_t b,std::uint32_t v){word(0x4237d0);word(rel(p));word(b);word(v);}
+void __fastcall application_container_release_0059fb50(void* self, void*){word(0x59fb50);word(rel(self));}
+void __fastcall pool_array_release_0044af80(void* self, void*){word(0x44af80);word(rel(self));}
+void __cdecl child_004831e0(){word(0x4831e0);}
+void __fastcall child_004839a0(void* self, void*){word(0x4839a0);word(rel(self));}
+void __cdecl heap_block_release_0047ca40(void* p, unsigned int n){word(0x47ca40);word(rel(p));word(n);}
+void __cdecl child_0047fdf0(){word(0x47fdf0);}
+void __cdecl child_0047ee70(){word(0x47ee70);}
+void __cdecl child_00471780(){word(0x471780);}
+void __cdecl child_0046d010(){word(0x46d010);}
+std::uint32_t __cdecl application_release_0059f050(void* p){word(0x59f050);word(rel(p));return 0;}
+void __fastcall virtual_child_0048790c(void* self, void*, int arg){word(0x48790c);word(rel(self));word(U(arg));}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f){
+ R r{};
+ __asm{fninit
+ fldcw test_cw
+ fld1
+ fldpi
+ mov r.before,esp
+ mov r.b0,ebx
+ mov r.s0,esi
+ mov r.d0,edi
+ mov r.p0,ebp}
+ __asm{mov ecx,test_self
+ xor edx,edx
+ mov eax,f
+ call eax
+ mov r.result,eax
+ fnstcw r.cw
+ fnstsw r.sw
+ mov r.after,esp
+ mov r.b1,ebx
+ mov r.s1,esi
+ mov r.d1,edi
+ mov r.p1,ebp
+ fstp tbyte ptr r.live0
+ fstp tbyte ptr r.live1
+ fnclex}
+ require(r.before==r.after,"stack cleanup");require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");return r;
+}
+static void init(){
+ const U SELF=0x1000,CT=0x2000,SEN=0x2100,NA=0x2200,VO=0x2400,VT=0x2500,NB1=0x2600,NB2=0x2700;
+ const U CH=0x3000,R8=0x3100,RC=0x3200,R24=0x3300,R0=0x3400,PAY=0x3800;
+ const U base=addr(arena);
+ log_count=0;std::memset(logs,0,sizeof logs);
+ for(U i=0;i<sizeof arena;++i){U h=i*2654435761u+scenario*40503u+9u;h^=h>>13;h*=0x5bd1e995u;arena[i]=B(h>>16);}
+ U* p=reinterpret_cast<U*>(arena+SELF);
+ p[0]=base+R0;
+ p[1]=0x51510000u+scenario;
+ p[2]=((scenario>>1)&1)?base+R8:0;
+ p[3]=((scenario>>2)&1)?base+RC:0;
+ p[4]=base+CH;
+ p[5]=base+CT;
+ p[8]=0;                       // +0x20 stays null so an offset mutation stays safe
+ p[9]=((scenario>>3)&1)?base+R24:0;
+ p[6]=0x51540000u+scenario;    // +0x18 untouched transport
+ p[7]=0x51580000u+scenario;    // +0x1c
+ U* c=reinterpret_cast<U*>(arena+CT);
+ c[0]=base+SEN;
+ U* s=reinterpret_cast<U*>(arena+SEN);
+ s[2]=base+((scenario%3==0)?SEN:NA);
+ s[1]=(scenario%2)?base+NB1:0;
+ s[3]=base+0x2900;
+ s[4]=0; s[5]=0;              // sentinel payload fields stay null for mutation safety
+ U* na=reinterpret_cast<U*>(arena+NA);
+ na[2]=base+SEN;              // next link consumed by the advance stub
+ na[4]=0;                     // +0x10 stays null so an offset mutation stays safe
+ na[5]=((scenario/3)%2)?base+VO:0;
+ U* vo=reinterpret_cast<U*>(arena+VO);
+ vo[0]=base+VT;
+ put(arena+VT,addr(reinterpret_cast<const void*>(static_cast<void(__fastcall*)(void*,void*,int)>(&porsche::virtual_child_0048790c))));
+ U* n1=reinterpret_cast<U*>(arena+NB1);
+ n1[3]=base+PAY;n1[2]=(scenario%4==0)?base+NB2:0;n1[1]=0x53000000u+scenario;
+ U* n2=reinterpret_cast<U*>(arena+NB2);
+ n2[3]=base+PAY+4;n2[2]=0;n2[1]=0x54000000u+scenario;
+ test_self=base+SELF;
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0]);std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::child_004878e0));
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_4878e0[]={@BODY_004878E0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_4878e0,sizeof original_4878e0);
+ patch_call(pages,0x4878e0,0x0a,0x47ba50,reinterpret_cast<U>(&porsche::child_0047ba50));
+ patch_call(pages,0x4878e0,0x32,0x423840,reinterpret_cast<U>(&porsche::scene_tree_node_advance_00423840));
+ patch_call(pages,0x4878e0,0x5b,0x4890b0,reinterpret_cast<U>(&porsche::child_004890b0));
+ patch_call(pages,0x4878e0,0x68,0x4237d0,reinterpret_cast<U>(&porsche::application_context_clear_004237d0));
+ patch_call(pages,0x4878e0,0x8d,0x59fb50,reinterpret_cast<U>(&porsche::application_container_release_0059fb50));
+ patch_call(pages,0x4878e0,0x98,0x44af80,reinterpret_cast<U>(&porsche::pool_array_release_0044af80));
+ patch_call(pages,0x4878e0,0x9d,0x4831e0,reinterpret_cast<U>(&porsche::child_004831e0));
+ patch_call(pages,0x4878e0,0xab,0x4839a0,reinterpret_cast<U>(&porsche::child_004839a0));
+ patch_call(pages,0x4878e0,0xb3,0x47ca40,reinterpret_cast<U>(&porsche::heap_block_release_0047ca40));
+ patch_call(pages,0x4878e0,0xbb,0x47fdf0,reinterpret_cast<U>(&porsche::child_0047fdf0));
+ patch_call(pages,0x4878e0,0xc0,0x47ee70,reinterpret_cast<U>(&porsche::child_0047ee70));
+ patch_call(pages,0x4878e0,0xc5,0x471780,reinterpret_cast<U>(&porsche::child_00471780));
+ patch_call(pages,0x4878e0,0xca,0x46d010,reinterpret_cast<U>(&porsche::child_0046d010));
+ patch_call(pages,0x4878e0,0xd3,0x59f050,reinterpret_cast<U>(&porsche::application_release_0059f050));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+ fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
