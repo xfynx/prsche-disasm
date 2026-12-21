@@ -26,17 +26,17 @@ int __cdecl audio_voice_commit_b_00596c70();
 // Handler slots stored by the body and called through its tables. The
 // parameter counts follow the pushed arguments at each indirect site; the
 // 00596a10 slot is __stdcall because its site cleans 4 extra bytes.
-void __cdecl audio_voice_handler_005964a0();
-void __cdecl audio_voice_handler_00596d80();
-void __cdecl audio_voice_handler_00596e40();
-void __cdecl audio_voice_handler_00596d50();
-void __cdecl audio_voice_handler_00596ef0();
+unsigned int __cdecl audio_voice_handler_005964a0(void* voice);
+void __cdecl audio_voice_handler_00596d80(void* voice, std::int32_t value);
+void __cdecl audio_voice_handler_00596e40(void* voice, std::int32_t value);
+void __cdecl audio_voice_handler_00596d50(void* voice, std::uint32_t value);
+std::int32_t __cdecl audio_voice_handler_00596ef0(void* voice);
 void __cdecl audio_voice_handler_00596440(std::uint32_t, std::uint32_t);
 void __cdecl audio_voice_handler_005963e0(std::uint32_t, std::uint32_t);
 void __cdecl audio_voice_handler_00596370(std::uint32_t, std::uint32_t, std::uint32_t);
 void __cdecl audio_voice_handler_00596340(std::uint32_t, std::uint32_t);
 void __cdecl audio_voice_handler_005964e0();
-void __cdecl audio_voice_handler_00596850();
+void __cdecl audio_voice_handler_00596850(void* object);
 void __cdecl audio_voice_handler_00596400(std::uint32_t, std::uint32_t);
 void __cdecl audio_voice_handler_00596a50(std::uint32_t, std::uint32_t);
 void __cdecl audio_voice_handler_005969c0(std::uint32_t, std::uint32_t);
