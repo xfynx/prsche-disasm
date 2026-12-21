@@ -1,0 +1,132 @@
+// Single self-contained body versus the original PE bytes. The receiver, the
+// type table and the entry chain live in the proof arena; 0040e740 is a
+// deterministic logging stub with a float result.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_batch_403c00_1381.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static B saved[0x10000];
+static U scenario,cases,log_count;
+static U logs[64],saved_logs[64];
+static U g_self,g_a1,g_a2;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static U rel(const void* p){U a=addr(p);return a>=addr(arena)&&a<addr(arena)+sizeof arena?a-addr(arena):0xffffffffu;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static const char* side="?";
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u side=%s\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count,side);
+ for(U i=log_count>12?log_count-12:0;i<log_count;++i)std::printf(" log[%u]=%08x\n",i,logs[i]);
+ std::printf(" eip=%08x esp=%08x ebp=%08x eax=%08x ebx=%08x ecx=%08x edx=%08x esi=%08x edi=%08x\n",
+  U(info->ContextRecord->Eip),U(info->ContextRecord->Esp),U(info->ContextRecord->Ebp),U(info->ContextRecord->Eax),
+  U(info->ContextRecord->Ebx),U(info->ContextRecord->Ecx),U(info->ContextRecord->Edx),U(info->ContextRecord->Esi),U(info->ContextRecord->Edi));
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<64,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+float data_005b24c8;
+void* session_ext_type_table_005e6774[64];
+float __cdecl startup_403e40_call_0040e740(U a,U b){
+ word(0x40e740);word(a);word(b);return 1.0f+(a%5)*0.5f+b%3;
+}
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.before,esp
+  mov gr.b0,ebx
+  mov gr.s0,esi
+  mov gr.d0,edi
+  mov gr.p0,ebp
+  mov ecx,g_self
+  mov edx,0xdeadbeef
+  push g_a2
+  push g_a1
+  cld
+  mov eax,f
+  call eax
+  mov gr.result,eax
+  fnstcw gr.cw
+  fnstsw gr.sw
+  mov gr.after,esp
+  mov gr.b1,ebx
+  mov gr.s1,esi
+  mov gr.d1,edi
+  mov gr.p1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1
+  fnclex}
+ require(gr.before==gr.after,"stack cleanup");
+ require(gr.b0==gr.b1&&gr.s0==gr.s1&&gr.d0==gr.d1&&gr.p0==gr.p1,"nonvolatile registers");
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ g_self=addr(arena+0x2000);
+ g_a1=scenario%8;
+ g_a2=(scenario/2)%8;
+ U* base=reinterpret_cast<U*>(g_self);
+ for(U j=0;j<64;++j){
+  B* entry=arena+0x7000+j*0x40;
+  *reinterpret_cast<U*>(entry+4)=addr(arena+0x8000+j*0x40);
+  *reinterpret_cast<unsigned short*>(arena+0x8000+j*0x40+8)=static_cast<unsigned short>((j*3+scenario)%64);
+  porsche::session_ext_type_table_005e6774[j]=entry;
+ }
+ base[1]=addr(arena+0x9000);
+ *reinterpret_cast<std::int32_t*>(arena+0x9000+0xeb0)=1+static_cast<int>(scenario%7);
+ for(U k=1;k<=0x310;++k){
+  U* e=base+(0x14>>2)+k*2;
+  switch((scenario+k)%5){
+   case 0:e[0]=0xffffffffu;e[1]=(scenario+k)%64;break;
+   case 1:e[0]=scenario+k;e[1]=0xffffffffu;break;
+   case 2:e[0]=0x100+k;e[1]=k%64;break;
+   default:e[0]=k*3;e[1]=(scenario*7+k)%64;break;
+  }
+ }
+ U count=scenario%12;
+ base[(0x4c>>2)+g_a2]=count;
+ base[(0x4c>>2)+g_a1]=scenario%5;
+ porsche::data_005b24c8=(scenario%2)?0.0f:1.0e9f;
+ if(scenario%4==3)porsche::data_005b24c8=-1.0e9f;
+}
+static void run(void** original){
+ ++cases;init();side="original";invoke(original[0]);R a=gr;U c=log_count;U l[64];std::memcpy(l,logs,sizeof l);
+ std::memcpy(saved,arena,sizeof arena);
+ init();side="translation";invoke(reinterpret_cast<void*>(&porsche::startup_403e40_call_00403c00));R b=gr;
+ require(c==log_count&&!std::memcmp(l,logs,sizeof l),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel32=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel32,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_403c00[]={@BODY_00403C00@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_403c00,sizeof original_403c00);
+ patch_data(pages,0x00c,0x005e6774,addr(porsche::session_ext_type_table_005e6774));
+ patch_data(pages,0x048,0x005e6774,addr(porsche::session_ext_type_table_005e6774));
+ patch_call(pages,0x00403c00,0x055,0x0040e740,addr(&porsche::startup_403e40_call_0040e740));
+ patch_data(pages,0x068,0x005b24c8,addr(&porsche::data_005b24c8));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}

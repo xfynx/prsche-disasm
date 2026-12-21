@@ -1,0 +1,89 @@
+// Single self-contained body versus the original PE bytes. The receiver is a
+// proof-arena object; there are no call or data boundaries in this body.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_batch_403ba0_1379.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static B saved[0x10000];
+static U scenario,cases;
+static U g_self,g_a1,g_a2,g_a3;
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.before,esp
+  mov gr.b0,ebx
+  mov gr.s0,esi
+  mov gr.d0,edi
+  mov gr.p0,ebp
+  mov ecx,g_self
+  mov edx,0xdeadbeef
+  push g_a3
+  push g_a2
+  push g_a1
+  cld
+  mov eax,f
+  call eax
+  mov gr.result,eax
+  fnstcw gr.cw
+  fnstsw gr.sw
+  mov gr.after,esp
+  mov gr.b1,ebx
+  mov gr.s1,esi
+  mov gr.d1,edi
+  mov gr.p1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1
+  fnclex}
+ require(gr.before==gr.after,"stack cleanup");
+ require(gr.b0==gr.b1&&gr.s0==gr.s1&&gr.d0==gr.d1&&gr.p0==gr.p1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ g_self=addr(arena+0x200);
+ g_a1=scenario%16;
+ g_a2=0x12345678u+scenario*0x1111u;
+ g_a3=(scenario*7+3)%16;
+ U* base=reinterpret_cast<U*>(g_self);
+ switch(scenario%5){
+  case 0:base[(0x70>>2)+g_a3]=0;base[(0x4c>>2)+g_a1]=0;break;
+  case 1:base[(0x70>>2)+g_a3]=0x80000000u;base[(0x4c>>2)+g_a1]=6;break;
+  case 2:base[(0x70>>2)+g_a3]=0x100u+scenario;base[(0x4c>>2)+g_a1]=(scenario*37)%0x1000;break;
+  case 3:base[(0x70>>2)+g_a3]=1;base[(0x4c>>2)+g_a1]=(g_a1==g_a3)?7:0x1fb0;break;
+  default:base[(0x70>>2)+g_a3]=0xfffffffeu;base[(0x4c>>2)+g_a1]=(scenario*101)%0x400;break;
+ }
+}
+static void run(void** original){
+ ++cases;init();invoke(original[0]);R a=gr;
+ std::memcpy(saved,arena,sizeof arena);
+ init();invoke(reinterpret_cast<void*>(&porsche::startup_403e40_call_00403ba0));R b=gr;
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_403ba0[]={@BODY_00403BA0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_403ba0,sizeof original_403ba0);
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
