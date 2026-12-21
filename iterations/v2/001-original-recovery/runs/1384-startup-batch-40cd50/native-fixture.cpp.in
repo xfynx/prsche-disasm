@@ -1,0 +1,95 @@
+// One 31-byte body versus the original PE bytes. The receiver object and the
+// sequence word are proof-only transport: the arena reproduces the original
+// pointer layout and scenario data, and every written field is compared. No
+// production data ownership is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_batch_40cd50_1384.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static B saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+static U logs[32],saved_logs[32];
+static unsigned short test_cw;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<32,"log capacity");logs[log_count++]=v;}
+namespace porsche {
+U startup_sequence_word_00606ac0;
+U startup_sequence_word_00606ac4;
+} // namespace porsche
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f,void* self,U a,U b){
+ gr=R{};
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.b0,ebx
+  mov gr.s0,esi
+  mov gr.d0,edi
+  mov gr.p0,ebp
+  mov gr.before,esp
+  push b
+  push a
+  mov ecx,self
+  mov edx,0x5a5a5a5a
+  cld
+  mov eax,f
+  call eax
+  mov gr.result,eax
+  mov gr.after,esp
+  fnstcw gr.cw
+  fnstsw gr.sw
+  mov gr.b1,ebx
+  mov gr.s1,esi
+  mov gr.d1,edi
+  mov gr.p1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1
+  fnclex}
+ require(gr.before==gr.after,"stack cleanup");require(gr.b0==gr.b1&&gr.s0==gr.s1&&gr.d0==gr.d1&&gr.p0==gr.p1,"nonvolatile registers");
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ U* obj=reinterpret_cast<U*>(arena+0x2000);
+ obj[0x70/4]=(scenario%3==0)?0u:0x1000u+scenario;
+ obj[0x74/4]=0xdead0000u+scenario;
+ porsche::startup_sequence_word_00606ac0=0x60000000u+scenario*0x101u;
+ porsche::startup_sequence_word_00606ac4=0x61000000u+scenario*0x111u;
+}
+static void run(void** original){
+ ++cases;init();
+ U a=0x100u+scenario,b=(scenario*3u)&0xffu;
+ invoke(original[0],arena+0x2000,a,b);R ra=gr;
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ U ga=porsche::startup_sequence_word_00606ac0,g4a=porsche::startup_sequence_word_00606ac4;
+ init();invoke(reinterpret_cast<void*>(&porsche::startup_403e40_call_0040cd50),arena+0x2000,a,b);R rb=gr;
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(ga==porsche::startup_sequence_word_00606ac0&&g4a==porsche::startup_sequence_word_00606ac4,"global state");
+ require(ra.cw==rb.cw&&(ra.sw&0x383f)==(rb.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(ra.live0,rb.live0,10)&&!std::memcmp(ra.live1,rb.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_40cd50[]={@BODY_0040CD50@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_40cd50,sizeof original_40cd50);
+ patch_data(pages,0x013,0x00606ac4,addr(&porsche::startup_sequence_word_00606ac4));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
