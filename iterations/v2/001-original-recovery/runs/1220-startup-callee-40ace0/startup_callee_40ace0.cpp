@@ -164,7 +164,7 @@ L_0040ace0_188:
         push esi
         call startup_read_004a55e0
         push esi
-        call startup_release_004a55a0
+        call child_004a55a0
         add esp, 0x28
         pop edi
         pop esi

@@ -38,7 +38,7 @@ L_00407ef0_039:
         lea edx, [esp + 0x20]
         push 0
         push edx
-        call startup_create_004a54f0
+        call child_004a54f0
         mov esi, eax
         push esi
         call startup_bind_00407d30
@@ -54,7 +54,7 @@ L_00407ef0_039:
         lea edx, [esp + 0x40]
         push 0
         push edx
-        call startup_create_004a54f0
+        call child_004a54f0
         mov ebx, eax
         push ebx
         call tiny_pop_004a55d0
@@ -110,7 +110,7 @@ L_00407ef0_111:
         push 1
         push 0
         push ecx
-        call startup_create_004a54f0
+        call child_004a54f0
         mov esi, eax
         push esi
         call tiny_pop_004a55d0
