@@ -10,7 +10,7 @@ __declspec(naked) void __cdecl child_00406ef0(void* self) {
         mov esi, dword ptr [esp + 8]
         mov eax, dword ptr [esi + 0x760]
         fld dword ptr [eax + 0x94]
-        call ftol_005a0f98
+        call audio_stream_ftol_005a0f98
         xor edx, edx
         mov dword ptr [esi + 0xee0], eax
         xor ecx, ecx

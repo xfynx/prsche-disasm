@@ -70,7 +70,7 @@ L_0040a9b0_0a9:
         mov esi, 0x80
 L_0040a9b0_0b6:
         fld dword ptr [ebp - 0x10]
-        call startup_ftol_005a0f98
+        call audio_stream_ftol_005a0f98
         shr al, 1
         inc edi
         mov byte ptr [esi + ebx], al

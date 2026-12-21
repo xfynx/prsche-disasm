@@ -20,7 +20,7 @@ __declspec(naked) void* __fastcall callee_0044b020(void* self, void* unused_edx,
         push eax
         push edx
         add ecx, 0xc
-        call render_call_0044d380
+        call scene_stage_entry_register_0044d380
         ret 0x18
     }
 }

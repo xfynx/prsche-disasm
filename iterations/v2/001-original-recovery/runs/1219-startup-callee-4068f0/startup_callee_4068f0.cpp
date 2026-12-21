@@ -36,7 +36,7 @@ L_004068f0_04f:
         mov edx, dword ptr [edi]
         add edx, 0xe3c
         push edx
-        call startup_element_0040ab00
+        call reset_player_history_0040ab00
         mov eax, dword ptr [startup_object_list_005e8b34+0x24]
         add esp, 4
         inc esi

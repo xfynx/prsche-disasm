@@ -2,7 +2,8 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-int __cdecl crt_fclose_005a2024(void* stream);
+struct FormatterOriginalDescriptor32;
+int __cdecl crt_fclose_005a2024(FormatterOriginalDescriptor32* stream);
 int __stdcall child_0056dae0(void* block);
 int __stdcall child_0056d890(void* block);
 }
