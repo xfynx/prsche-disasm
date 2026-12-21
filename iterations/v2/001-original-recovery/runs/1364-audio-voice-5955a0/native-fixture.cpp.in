@@ -1,0 +1,141 @@
+// Single self-contained body versus the original PE bytes. The voice record,
+// connection, dispatch object, node script, I/O lists and every endpoint are
+// proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "audio_voice_005955a0_1364.hpp"
+using U=std::uint32_t;using B=unsigned char;
+using porsche::IoList;using porsche::IoNode;
+static B arena[0x10000];
+static U scenario,cases,log_count;
+static U logs[1024];
+static unsigned short test_cw;
+static U stack_base;
+static U dispatch_pos,pop_pos;
+static U address(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<1024,"log capacity");logs[log_count++]=v;}
+static U bswap16(U v){U lo=v&0xffffu;return ((lo>>8)|(lo<<8))&0xffffu;}
+static B* voice;
+static B* connection;
+static B* dispatch_object;
+static IoNode* script_nodes[4];
+static U script_length;
+static U read_result;
+static U dispatch_result;
+namespace porsche {
+std::uint32_t __cdecl tiny_bswap_00595560(std::uint32_t value){word(0x5560u);word(value);return bswap16(value);}
+int __cdecl audio_backend_stream_read_005956b0(void* state){word(0x56b0u);word(address(state));return static_cast<int>(read_result);}
+std::uint32_t __cdecl io_dispatch_message_00586e70(void* object,void* data,std::uint32_t count){word(0x6e70u);word(address(object));word(address(data));word(count);return dispatch_result;}
+IoNode* __cdecl io_pop_00580790(IoList* list){word(0x0790u);word(address(list));IoNode* node=pop_pos<script_length?script_nodes[pop_pos]:nullptr;++pop_pos;word(address(node));return node;}
+std::uint32_t __cdecl io_lock_00580ea0(IoList* list){word(0x0ea0u);word(address(list));return scenario*7u+3u;}
+void __cdecl io_unlock_00580ec0(IoList* list,std::uint32_t token){word(0x0ec0u);word(address(list));word(token);}
+void __cdecl io_sorted_00580850(IoList* list,IoNode* node){word(0x0850u);word(address(list));word(address(node));}
+void __cdecl io_prepend_005806e0(IoList* list,IoNode* node){word(0x06e0u);word(address(list));word(address(node));}
+}
+static U dispatch_stub(void* object){word(0x0010u);word(address(object));U result=dispatch_pos==0?dispatch_result:0u;++dispatch_pos;word(result);return result;}
+static U dispatch_alt(void* object){word(0x0014u);word(address(object));U result=dispatch_pos==0?dispatch_result:0u;++dispatch_pos;word(result);return result;}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,B* argument){
+    R r{};
+    __asm{
+        mov stack_base,esp
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov r.before,esp
+        mov r.b0,ebx
+        mov r.s0,esi
+        mov r.d0,edi
+        mov r.p0,ebp
+        xor eax,eax
+        mov edx,f
+        push argument
+        call edx
+        add esp,4
+        mov r.result,eax
+        fnstcw r.cw
+        fnstsw r.sw
+        mov r.after,esp
+        mov r.b1,ebx
+        mov r.s1,esi
+        mov r.d1,edi
+        mov r.p1,ebp
+        fstp tbyte ptr r.live0
+        fstp tbyte ptr r.live1
+        fnclex
+    }
+    require(r.before==r.after,"stack cleanup");
+    require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+    return r;
+}
+static void init(){
+    log_count=0;std::memset(logs,0,sizeof logs);dispatch_pos=0;pop_pos=0;
+    for(U i=0;i<sizeof arena;++i)arena[i]=B(i*53u+(i>>8)*97u+scenario*17u+11u);
+    voice=arena+0x100;
+    connection=arena+0x400;
+    dispatch_object=arena+0x600;
+    script_nodes[0]=reinterpret_cast<IoNode*>(arena+0x9000);
+    script_nodes[1]=reinterpret_cast<IoNode*>(arena+0x9100);
+    script_nodes[2]=reinterpret_cast<IoNode*>(arena+0x9200);
+    script_nodes[3]=reinterpret_cast<IoNode*>(arena+0x9300);
+    script_length=(scenario/3u)%3u;
+    for(U i=0;i<4;++i){
+        B* node=reinterpret_cast<B*>(script_nodes[i]);
+        std::memset(node,0,0x100);
+        node[0x12]=static_cast<B>(0x30u+i);
+        node[0x13]=static_cast<B>(0x20u+i);
+        for(U k=0x14;k<0x40;++k)node[k]=static_cast<B>((k*7u+i*13u+scenario)&0xffu);
+    }
+    *reinterpret_cast<B**>(voice+0x14)=connection;
+    *reinterpret_cast<B**>(voice+0x18)=arena+0x800;
+    *reinterpret_cast<U*>(voice+0x28)=(scenario%7u)==0u?0u:1u;
+    *reinterpret_cast<U*>(voice+0x2c)=1u;
+    *reinterpret_cast<B**>(connection+4)=dispatch_object;
+    std::memset(connection+0x7c,0,0x30);
+    static const U sequence_values[4]={0xfffbu,0x00ffu,0xffffu,0x0100u};
+    *reinterpret_cast<U*>(connection+0x98)=sequence_values[scenario%4u];
+    std::memset(connection+0x9c,0,8);
+    std::memset(connection+0xd4,0,8);
+    *reinterpret_cast<void**>(dispatch_object+0x10)=reinterpret_cast<void*>(&dispatch_stub);
+    *reinterpret_cast<void**>(dispatch_object+0x14)=reinterpret_cast<void*>(&dispatch_alt);
+    read_result=(scenario%2u)?0x11u:0u;
+    dispatch_result=(scenario%3u)==0u?1u:0u;
+}
+static void run(void** original){
+    ++cases;
+    init();R a=invoke(original[0],voice);U c=log_count;U l[1024];std::memcpy(l,logs,sizeof l);B mem[sizeof arena];std::memcpy(mem,arena,sizeof arena);
+    init();R b=invoke(reinterpret_cast<void*>(&porsche::audio_voice_callback_005955a0),voice);
+    require(c==log_count&&!std::memcmp(l,logs,sizeof l),"ordered calls and arguments");
+    require(!std::memcmp(mem,arena,sizeof arena),"mapped state");
+    require(a.result==b.result,"return register");
+    require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+    require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+*reinterpret_cast<U*>(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+int main(){
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+    static B original_5955a0[]={@BODY_005955a0@};
+    B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+    std::memcpy(pages,original_5955a0,sizeof original_5955a0);
+    patch_call(pages,0x5955a0,0x3a,0x5956b0,address(&porsche::audio_backend_stream_read_005956b0));
+    patch_call(pages,0x5955a0,0x55,0x580790,address(&porsche::io_pop_00580790));
+    patch_call(pages,0x5955a0,0x72,0x586e70,address(&porsche::io_dispatch_message_00586e70));
+    patch_call(pages,0x5955a0,0x82,0x580ea0,address(&porsche::io_lock_00580ea0));
+    patch_call(pages,0x5955a0,0x93,0x595560,address(&porsche::tiny_bswap_00595560));
+    patch_call(pages,0x5955a0,0xbf,0x580ec0,address(&porsche::io_unlock_00580ec0));
+    patch_call(pages,0x5955a0,0xcc,0x580850,address(&porsche::io_sorted_00580850));
+    patch_call(pages,0x5955a0,0xd6,0x580790,address(&porsche::io_pop_00580790));
+    patch_call(pages,0x5955a0,0xff,0x5806e0,address(&porsche::io_prepend_005806e0));
+    void* original[1]={pages};
+    unsigned short saved_cw;__asm fnstcw saved_cw
+    const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+    for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+    __asm{fnclex
+    fldcw saved_cw}
+    VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
