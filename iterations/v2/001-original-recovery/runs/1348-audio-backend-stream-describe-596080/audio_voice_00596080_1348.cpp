@@ -20,11 +20,11 @@ __declspec(naked) int __cdecl audio_backend_stream_describe_00596080(void* recor
         and edi, 0xffff
         mov byte ptr [ebx + 0x13], 0
         mov byte ptr [ebx + 0x12], al
-        call audio_backend_stream_convert_00595560
+        call tiny_bswap_00595560
         mov word ptr [ebx + 0x10], ax
         push edi
         add ebx, 0xe
-        call audio_backend_stream_convert_00595560
+        call tiny_bswap_00595560
         mov edx, dword ptr [esi + 4]
         mov word ptr [ebx], ax
         mov eax, dword ptr [esi]

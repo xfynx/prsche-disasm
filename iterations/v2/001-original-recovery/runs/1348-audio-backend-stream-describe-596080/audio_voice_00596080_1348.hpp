@@ -3,6 +3,6 @@
 #include <cstdint>
 namespace porsche {
 std::uint32_t __cdecl audio_backend_stream_field_00595f30(void*);
-std::uint32_t __cdecl audio_backend_stream_convert_00595560(std::uint32_t);
+std::uint32_t __cdecl tiny_bswap_00595560(std::uint32_t);
 int __cdecl audio_backend_stream_describe_00596080(void* record, void* object, std::uint32_t value);
 }
