@@ -1,0 +1,112 @@
+// Single self-contained body versus the original PE bytes. The voice object,
+// its sub-object, the vtable endpoints and the stack output slot are
+// proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "audio_voice_005964e0_1340.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000];
+static U scenario,cases,log_count;
+static U logs[256];
+static unsigned short test_cw;
+static void wr(void* p,U o,U v){std::memcpy(static_cast<B*>(p)+o,&v,4);}
+static U address(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){require(log_count<256,"log capacity");logs[log_count++]=v;}
+static U chosen_output(){
+    static const U out[10]={0x00000000u,0x00000000u,0x00000000u,0x00000002u,0x00000000u,0x00008000u,0x00010000u,0xFFFFFFFEu,0x00000010u,0x00000002u};
+    return out[scenario%10u];
+}
+static U __stdcall stub_main(U self,U zero,U* out){
+    word(0x4010u);word(self);word(zero);
+    *out=chosen_output();word(*out);
+    return 0x11u+scenario;
+}
+static U __stdcall stub_alt(U self,U zero,U* out){
+    word(0x4014u);word(self);word(zero);
+    *out=chosen_output()^0x40u;word(*out);
+    return 0x22u+scenario;
+}
+static U __stdcall stub_second(U self,U zero,U* out){
+    word(0x4020u);word(self);word(zero);
+    *out=chosen_output()^0x80u;word(*out);
+    return 0x33u+scenario;
+}
+static U vt_main[8],vt_alt[8],vt_second[8];
+static U sub_main[4],sub_second[4];
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,U a0){
+    R r{};
+    __asm{
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov r.before,esp
+        mov r.b0,ebx
+        mov r.s0,esi
+        mov r.d0,edi
+        mov r.p0,ebp
+        xor eax,eax
+        mov edx,f
+        push a0
+        call edx
+        add esp,4
+        mov r.result,eax
+        fnstcw r.cw
+        fnstsw r.sw
+        mov r.after,esp
+        mov r.b1,ebx
+        mov r.s1,esi
+        mov r.d1,edi
+        mov r.p1,ebp
+        fstp tbyte ptr r.live0
+        fstp tbyte ptr r.live1
+        fnclex
+    }
+    require(r.before==r.after,"stack cleanup");
+    require(r.b0==r.b1&&r.s0==r.s1&&r.d0==r.d1&&r.p0==r.p1,"nonvolatile registers");
+    return r;
+}
+static B* object;
+static void init(){
+    log_count=0;std::memset(logs,0,sizeof logs);
+    for(U i=0;i<sizeof arena;++i)arena[i]=B(i*47u+scenario*19u+3u);
+    object=arena+0x100;
+    sub_main[0]=address(vt_main);sub_second[0]=address(vt_second);
+    static const U v20[5]={0x4000u,0x4001u,0x3fffu,0x4000u,0x0000u};
+    static const U v24[5]={0x00000000u,0x00000000u,0x00000000u,0x00000000u,0x00100000u};
+    wr(object,0x00,scenario);
+    wr(object,0x20,v20[scenario%5u]);
+    wr(object,0x24,v24[scenario%5u]);
+    wr(object,0x2c,address(sub_main));
+    wr(object,0x30,address(sub_second));
+}
+static void run(void** original){
+    ++cases;
+    init();R a=invoke(original[0],address(object));U c=log_count;U l[256];std::memcpy(l,logs,sizeof l);B mem[sizeof arena];std::memcpy(mem,arena,sizeof arena);
+    init();R b=invoke(reinterpret_cast<void*>(&porsche::audio_voice_handler_005964e0),address(object));
+    require(c==log_count&&!std::memcmp(l,logs,sizeof l),"ordered calls and arguments");
+    require(!std::memcmp(mem,arena,sizeof arena),"mapped state");
+    require(a.result==b.result,"return register");
+    require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+    require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+    vt_main[4]=address(stub_main);vt_main[3]=address(stub_alt);
+    vt_second[4]=address(stub_second);
+    static B original_5964e0[]={@BODY_005964E0@};
+    B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+    std::memcpy(pages,original_5964e0,sizeof original_5964e0);
+    void* original[1]={pages};
+    unsigned short saved_cw;__asm fnstcw saved_cw
+    const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+    for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+    __asm{fnclex
+    fldcw saved_cw}
+    VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
