@@ -1,0 +1,53 @@
+// Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
+#pragma once
+#include <cstdint>
+namespace porsche {
+static_assert(sizeof(void*) == 4, "original x86 pointer ABI");
+
+// Canonical audio state owners (Run983/Run986 declarations, not redefined).
+extern std::uint32_t audio_backend_channels_006b4a00;
+extern std::uint32_t audio_backend_voice_table_006b489c;
+
+// Run-local raw audio cells with no canonical owner in the current closure.
+extern std::uint32_t audio_voice_global_006ad760;
+extern unsigned char audio_voice_global_006ad779;
+extern std::uint32_t audio_voice_table_006ad7bc[24];
+
+// Direct call boundaries of the 1229-byte voice-setup body.
+void* __cdecl audio_voice_lookup_0058f820(std::uint32_t key);
+void __cdecl audio_voice_stream_init_00596f20(void* stream, const void* format);
+int __cdecl audio_voice_format_probe_00596640(void* voice, const void* format);
+void __cdecl audio_voice_release_00597010(void* stream);
+void __cdecl audio_voice_pan_setup_00596cd0(void* pan, void* voice);
+void __cdecl audio_voice_filter_setup_00596b60(void* voice, const void* format);
+int __cdecl audio_voice_commit_a_005967c0(void* voice);
+int __cdecl audio_voice_commit_b_00596c70();
+
+// Handler slots stored by the body and called through its tables. The
+// parameter counts follow the pushed arguments at each indirect site; the
+// 00596a10 slot is __stdcall because its site cleans 4 extra bytes.
+void __cdecl audio_voice_handler_005964a0();
+void __cdecl audio_voice_handler_00596d80();
+void __cdecl audio_voice_handler_00596e40();
+void __cdecl audio_voice_handler_00596d50();
+void __cdecl audio_voice_handler_00596ef0();
+void __cdecl audio_voice_handler_00596440(std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_005963e0(std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_00596370(std::uint32_t, std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_00596340(std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_005964e0();
+void __cdecl audio_voice_handler_00596850();
+void __cdecl audio_voice_handler_00596400(std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_00596a50(std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_005969c0(std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_00596890(std::uint32_t, std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_00596ac0(std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_00596b10(std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_00596a90(std::uint32_t, std::uint32_t);
+void __cdecl audio_voice_handler_00596b40();
+void __cdecl audio_voice_handler_00596ca0();
+void __cdecl audio_voice_handler_00596a10(std::uint32_t value, std::uint32_t extra);
+void __cdecl audio_voice_handler_005964c0();
+
+int __cdecl audio_backend_voice_setup_00589fe0(unsigned int voice_index, unsigned int flags, unsigned int arg3, int arg4, int arg5, unsigned int arg6, unsigned int arg7, unsigned int const* arg8, unsigned int* arg9, void const* arg10, unsigned int arg11);
+}
