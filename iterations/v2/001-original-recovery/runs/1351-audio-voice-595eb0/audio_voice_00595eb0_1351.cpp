@@ -22,7 +22,7 @@ __declspec(naked) int __cdecl audio_backend_stream_lock_00595eb0(void* connectio
         push eax
         mov edi, dword ptr [ebp + 8]
         lea ebx, [ebp + 0xe]
-        call audio_backend_stream_convert_00595560
+        call tiny_bswap_00595560
         mov edx, dword ptr [esp + 0x24]
         mov ecx, dword ptr [esi + 4]
         push edi

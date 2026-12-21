@@ -8,7 +8,7 @@ One 122-byte body at `00595eb0..00595f29`, 43 instructions, one plain `ret`. It 
 
 `int __cdecl audio_backend_stream_lock_00595eb0(void* connection, void* packet)` (Ghidra only had `FUN_00595eb0`; the body ends in plain `ret`, so it is cdecl and caller-clean).
 
-- `id = audio_backend_stream_field_00595f30(packet) & 0xffff`, then `packet->field0 = audio_backend_stream_convert_00595560(id)` stored as a 16-bit word at `connection+0xe`.
+- `id = audio_backend_stream_field_00595f30(packet) & 0xffff`, then `packet->field0 = tiny_bswap_00595560(id)` stored as a 16-bit word at `connection+0xe`.
 - Calls the packet callback `((void**)*(void**)(packet+4))[6]` (`+0x18`) with `(packet->field0, connection+0xe, connection+8)`.
 - If the callback result equals `connection+8`: sets the result to 1, reads `audio_probe_clock_0053c2e0()` into `connection+4`.
 - Otherwise stores `-1` at `connection+4` and returns the saved caller `ebx` value.
@@ -20,7 +20,7 @@ The body writes `connection+4`, `connection+0xe` (16-bit), `packet+0x28` and `pa
 
 ## Unowned callees exposed by admission
 
-None. `00595f30` is `audio_backend_stream_field_00595f30` (Run1346), `0053c2e0` is `audio_probe_clock_0053c2e0` (Run464), and `00595560` is owned by Run972. **Owner conflict:** Run972 names `00595560` `tiny_bswap_00595560`, while Run1348 declares it `audio_backend_stream_convert_00595560`; this packet uses the latter name and the body is a 16-bit byte swap. The fixture stubs all three deterministically.
+None. `00595f30` is `audio_backend_stream_field_00595f30` (Run1346), `0053c2e0` is `audio_probe_clock_0053c2e0` (Run464), and `00595560` is owned by Run972 as `tiny_bswap_00595560` (the body is a 16-bit byte swap). The fixture stubs all three deterministically.
 
 ## Native proof
 

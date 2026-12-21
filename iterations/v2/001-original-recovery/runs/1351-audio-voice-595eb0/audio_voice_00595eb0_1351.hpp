@@ -4,7 +4,7 @@
 #include "porsche/file_events.hpp"
 namespace porsche {
 std::uint32_t __cdecl audio_backend_stream_field_00595f30(void*);
-std::uint32_t __cdecl audio_backend_stream_convert_00595560(std::uint32_t);
+std::uint32_t __cdecl tiny_bswap_00595560(std::uint32_t);
 std::uint32_t __cdecl audio_probe_clock_0053c2e0();
 int __cdecl audio_backend_stream_lock_00595eb0(void* connection, void* packet);
 }
