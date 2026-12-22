@@ -61,14 +61,14 @@ extern unsigned char session_cell_00628fb0[4];
 
 // Direct call boundaries of the 3010-byte player tick.
 float __cdecl vec3_dot_00532910(const float*, const float*);
-void __cdecl session_tick_call_0049dd20(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
+void __cdecl session_tick_call_0049dd20(void* self);
 void __cdecl session_tick_call_00493bc0(std::uint32_t);
 float __cdecl session_tick_call_0049e440(std::uint32_t);
 float __cdecl session_tick_call_00493a10(std::uint32_t);
-void __cdecl session_tick_call_004a1900(std::uint32_t);
+void __cdecl session_tick_call_004a1900(void* self);
 void __cdecl session_tick_call_004a20d0(std::uint32_t, std::uint32_t, std::uint32_t);
-void __cdecl vec3_normalize_00532a00();
-void __cdecl session_tick_call_0049f0c0(std::uint32_t);
+void __cdecl vec3_normalize_00532a00(void* src, void* dst);
+void __cdecl session_tick_call_0049f0c0(void* self);
 void __cdecl vec3_scale_batch_00532360(int, const float*, float, float*);
 
 void __cdecl session_player_tick_regular_0049f160(void* player);
