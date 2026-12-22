@@ -20,7 +20,7 @@ std::int32_t __cdecl formatter_entry_005a0fbf(char*,const char*,...);
 void* __cdecl child_004a54f0(const char*,void*,std::uint32_t);
 void __cdecl child_00407d30(void*);
 void __cdecl child_004a55a0(void*);
-unsigned int __cdecl tiny_pop_004a55d0(void*);
+int __cdecl child_004a55d0(void*);
 void __cdecl child_004a55e0(void*,void*,int);
 void __cdecl child_0040aad0(void*,std::uint32_t);
 void __cdecl child_00407ef0();

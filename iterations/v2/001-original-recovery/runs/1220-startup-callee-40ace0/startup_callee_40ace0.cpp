@@ -32,22 +32,22 @@ L_0040ace0_020:
         call child_004a54f0
         mov esi, eax
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         add esp, 0x1c
         mov edi, offset startup_table_005e6d88+4
 L_0040ace0_05b:
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         shl eax, 5
         push esi
         mov dword ptr [edi - 4], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push esi
         mov dword ptr [edi], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push esi
         mov dword ptr [edi + 4], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push eax
         call child_004a53f0
         fcom dword ptr [startup_const_005b23f0]
@@ -77,13 +77,13 @@ L_0040ace0_09c:
         mov ebx, dword ptr [ecx]
 L_0040ace0_0d8:
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push esi
         mov dword ptr [esp + 0x18], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push esi
         mov dword ptr [esp + 0x20], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         add esp, 0xc
         cmp edi, ebx
         mov dword ptr [esp + 0x18], eax
@@ -104,11 +104,11 @@ L_0040ace0_11f:
         mov edi, 0x16
 L_0040ace0_124:
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         add esp, 0xc
         dec edi
         jne L_0040ace0_124
@@ -117,14 +117,14 @@ L_0040ace0_13c:
         mov edi, 0xc
 L_0040ace0_14b:
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push eax
         call child_004a53f0
         push esi
         fstp st(0)
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push eax
         call child_004a53f0
         add esp, 0x14
@@ -132,7 +132,7 @@ L_0040ace0_14b:
         fstp st(0)
         jne L_0040ace0_14b
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push eax
         call child_004a53f0
         add esp, 8

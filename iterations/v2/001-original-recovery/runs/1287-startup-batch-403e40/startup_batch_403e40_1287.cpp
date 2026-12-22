@@ -269,7 +269,7 @@ L_00403e40_281:
         mov ecx, dword ptr [session_ext_tuning_ptr_005e752c]
         lea edx, [ebp - 0x68]
         push edx
-        call sky_map_source_noop_005258a0
+        call sky_texture_noop_005258a0
         mov eax, dword ptr [ebp - 0x68]
         dec eax
         je L_00403e40_35b

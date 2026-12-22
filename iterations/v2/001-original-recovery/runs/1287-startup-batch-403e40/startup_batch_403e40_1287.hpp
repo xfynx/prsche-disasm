@@ -62,7 +62,7 @@ std::uint32_t __fastcall startup_403e40_call_0040e330(void*, void*, float);
 float __cdecl startup_403e40_call_0040e6e0(std::uint32_t, std::uint32_t);
 float __cdecl startup_403e40_call_0040e740(std::uint32_t, std::uint32_t);
 void __cdecl startup_403e40_call_0040f540(void* object, std::uint32_t mode);
-void __fastcall sky_map_source_noop_005258a0(void*, void*, std::uint32_t);
+void __fastcall sky_texture_noop_005258a0(void*, void*, std::uint32_t);
 void __cdecl heap_copy_dispatch_005323e0(void*, const void*, std::uint32_t);
 void __fastcall session_extension_vtable_release_005b252c(void*, void*, std::uint32_t);
 void __fastcall session_extension_d_tick_00403e40(void* self, void* unused_edx);

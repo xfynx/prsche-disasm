@@ -159,7 +159,7 @@ L_00403990_1b9:
         xor esi, esi
         test edi, edi
         jle L_00403990_1ff
-        mov edx, offset table_005e8b34
+        mov edx, offset application_player_object_table_005e8b34
 L_00403990_1d6:
         mov ecx, dword ptr [edx]
         mov eax, dword ptr [ecx + 0x52c]

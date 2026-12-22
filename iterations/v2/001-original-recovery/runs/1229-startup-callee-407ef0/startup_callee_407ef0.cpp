@@ -57,7 +57,7 @@ L_00407ef0_039:
         call child_004a54f0
         mov ebx, eax
         push ebx
-        call tiny_pop_004a55d0
+        call child_004a55d0
         add esp, 0x3c
         mov edi, offset startup_state_005e6ab4+0x58
 L_00407ef0_09d:
@@ -66,10 +66,10 @@ L_00407ef0_0a2:
         xor esi, esi
 L_00407ef0_0a4:
         push ebx
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push ebx
         mov byte ptr [edi + esi - 4], al
-        call tiny_pop_004a55d0
+        call child_004a55d0
         add esp, 8
         mov byte ptr [edi + esi], al
         inc esi
@@ -113,7 +113,7 @@ L_00407ef0_111:
         call child_004a54f0
         mov esi, eax
         push esi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push 0x54
         push offset startup_state_005e6ab4
         push esi

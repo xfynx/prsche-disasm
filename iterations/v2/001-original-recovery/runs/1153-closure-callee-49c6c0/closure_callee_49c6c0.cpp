@@ -43,7 +43,7 @@ L_0049c6c0_060:
         je L_0049c6c0_0bc
         push 1
         mov ecx, eax
-        call item_data_004903f0
+        call network_item_data_004903f0
         mov edi, eax
         test edi, edi
         je L_0049c6c0_0bc

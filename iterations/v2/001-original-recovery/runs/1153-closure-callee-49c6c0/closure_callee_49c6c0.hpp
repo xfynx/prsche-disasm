@@ -15,7 +15,7 @@ extern const char string_005d0cb0[];
 void __cdecl heap_enter_005322b0(void*);
 void __cdecl heap_leave_005322c0(void*);
 int __cdecl splash_progress_find_item_0048d720(int);
-void* __fastcall item_data_004903f0(void* self,void* unused_edx,short key);
+void* __fastcall network_item_data_004903f0(void* self,void* unused_edx,short key);
 void __cdecl heap_fill_0053c290(void*,unsigned int,unsigned int);
 void __cdecl heap_copy_dispatch_005323e0(void*,const void*,unsigned int);
 int __cdecl formatter_entry_005a0fbf(char*,const char*,...);

@@ -22,7 +22,7 @@ extern std::uint32_t startup_buffer_005e6e30;
 void* __cdecl allocate_00531ca0(const char*,std::int32_t,std::uint32_t);
 int __cdecl formatter_entry_005a0fbf(char*,const char*,...);
 void* __cdecl child_004a54f0(const char*,void*,std::uint32_t);
-unsigned int __cdecl tiny_pop_004a55d0(void*);
+int __cdecl child_004a55d0(void*);
 float __cdecl child_004a53f0(int);
 void __cdecl child_004a55e0(void*,void*,int);
 void __cdecl child_004a55a0(void*);
