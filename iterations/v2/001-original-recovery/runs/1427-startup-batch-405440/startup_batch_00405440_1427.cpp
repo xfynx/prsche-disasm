@@ -9,7 +9,7 @@ __declspec(naked) std::uint32_t __fastcall startup_403e40_call_00405440(void* se
         push ebp
         mov ebp, esp
         sub esp, 0x28
-        mov eax, dword ptr [startup_scene_count_005e8b58]
+        mov eax, dword ptr [application_active_player_count_005e8b58]
         push ebx
         dec eax
         push esi

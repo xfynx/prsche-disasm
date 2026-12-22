@@ -5,7 +5,7 @@
 
 namespace porsche {
 int data_005e6e30 = 0;
-int data_005e8b58 = 0;
+// 005e8b58 is owned by Run853 as application_active_player_count_005e8b58.
 unsigned char sky_flag_005cc81c = 0x1;
 unsigned char sky_flag_005cc81d = 0x1;
 std::uint32_t* data_005e8b34 = nullptr;

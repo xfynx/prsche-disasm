@@ -146,11 +146,22 @@ def audit_native(cfg, cache, sha):
 
 
 def audit_source_changes(old_sources, sources, added_sources, replaced_sources=None,
-                         native_sources=()):
-    """Allow only declared additions and explicitly proved one-for-one replacements."""
+                         native_sources=(), existing_providers=()):
+    """Allow only declared additions and explicitly proved one-for-one replacements.
+
+    A replacement target must be a compiler input that owns a passed native
+    packet. It may be a newly added source, or an existing source that is
+    already a proved provider (the canonical owner of the removed source's
+    storage). Both provider sets are passed in explicitly; every removal must
+    still be listed and every other source-set assertion stays strict.
+    """
     old_sources, sources = set(old_sources), set(sources)
     additions = set(added_sources)
     assert len(additions) == len(added_sources), 'duplicate added source'
+    existing = set(existing_providers)
+    assert len(existing) == len(existing_providers), 'duplicate existing provider'
+    assert existing <= old_sources, 'existing provider is not a prior compiler input'
+    assert existing <= set(native_sources), 'existing provider lacks a passed native packet'
     replacements = {} if replaced_sources is None else replaced_sources
     assert isinstance(replacements, dict), 'replaced_sources must map old paths to new paths'
     assert all(isinstance(old, str) and isinstance(new, str)
@@ -159,7 +170,8 @@ def audit_source_changes(old_sources, sources, added_sources, replaced_sources=N
     assert sources - old_sources == additions, 'unexpected added source'
     targets = set(replacements.values())
     assert len(targets) == len(replacements), 'replacement targets must be unique'
-    assert targets <= additions, 'replacement target must be a new compiler input'
+    assert targets <= additions | existing, \
+        'replacement target must be a new compiler input or an existing proved provider'
     assert targets <= set(native_sources), 'replacement target lacks a passed native packet'
     return replacements
 
@@ -321,7 +333,9 @@ def audit(config_path):
     if replacements:
         for item in batches:
             native_sources.update(load(ROOT / item['native_config'])['sources'])
-    audit_source_changes(old_sources, sources, cfg['added_sources'], replacements, native_sources)
+    existing_providers = native_sources & old_sources if replacements else set()
+    audit_source_changes(old_sources, sources, cfg['added_sources'], replacements,
+                         native_sources, existing_providers)
     assert current['source_count'] == len(sources)
     assert collections.Counter(Path(p).name for p in current['project_paths']) == collections.Counter(
         Path(p).name for p in baseline['project_paths'])

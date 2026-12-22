@@ -6,7 +6,7 @@
 namespace porsche {
 __declspec(naked) void __cdecl child_00406b40() {
     __asm {
-        mov eax, dword ptr [data_005e8b58]
+        mov eax, dword ptr [application_active_player_count_005e8b58]
         push esi
         xor esi, esi
         test eax, eax
@@ -17,7 +17,7 @@ L_00406b40_012:
         mov eax, dword ptr [edi]
         push eax
         call child_0040aaa0
-        mov eax, dword ptr [data_005e8b58]
+        mov eax, dword ptr [application_active_player_count_005e8b58]
         add esp, 4
         inc esi
         add edi, 4
@@ -29,13 +29,13 @@ L_00406b40_02b:
         call startup_service_noop_00516950
         call startup_service_noop_00516950
         call startup_service_noop_00516950
-        mov eax, dword ptr [data_005e8b58]
+        mov eax, dword ptr [application_active_player_count_005e8b58]
         xor esi, esi
         test eax, eax
         jle L_00406b40_059
 L_00406b40_04a:
         call startup_service_noop_00516950
-        mov eax, dword ptr [data_005e8b58]
+        mov eax, dword ptr [application_active_player_count_005e8b58]
         inc esi
         cmp esi, eax
         jl L_00406b40_04a
