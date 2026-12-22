@@ -1,0 +1,33 @@
+// Generated relocation table from scope-evidence.json. Do not edit.
+static const PatchData kDataPatches[] = {
+    {0x038, 0x005cc358, reinterpret_cast<const void*>(&porsche::startup_flag_005cc358)},
+    {0x03e, 0x005b24a8, reinterpret_cast<const void*>(&porsche::_DAT_005b24a8)},
+    {0x088, 0x00657430, reinterpret_cast<const void*>(&porsche::global_00657430)},
+    {0x0b8, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},
+    {0x0cd, 0x005b2554, reinterpret_cast<const void*>(&porsche::startup_const_005b2554)},
+    {0x0fb, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},
+    {0x110, 0x005b2658, reinterpret_cast<const void*>(&porsche::startup_bound_005b2658)},
+    {0x135, 0x005b2654, reinterpret_cast<const void*>(&porsche::startup_bound_005b2654)},
+    {0x148, 0x005b2654, reinterpret_cast<const void*>(&porsche::startup_bound_005b2654)},
+    {0x153, 0x005b2650, reinterpret_cast<const void*>(&porsche::startup_bound_005b2650)},
+    {0x173, 0x005b2410, reinterpret_cast<const void*>(&porsche::startup_const_005b2410)},
+    {0x193, 0x005b264c, reinterpret_cast<const void*>(&porsche::startup_bound_005b264c)},
+    {0x1b3, 0x005b2648, reinterpret_cast<const void*>(&porsche::startup_bound_005b2648)},
+    {0x1ed, 0x005b2430, reinterpret_cast<const void*>(&porsche::startup_const_005b2430)},
+    {0x234, 0x00657430, reinterpret_cast<const void*>(&porsche::global_00657430)},
+    {0x240, 0x005b2660, reinterpret_cast<const void*>(&porsche::startup_bound_005b2660)},
+    {0x268, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},
+    {0x27d, 0x005b2554, reinterpret_cast<const void*>(&porsche::startup_const_005b2554)},
+    {0x29a, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},
+    {0x2ad, 0x005b2658, reinterpret_cast<const void*>(&porsche::startup_bound_005b2658)},
+    {0x2ce, 0x005b2654, reinterpret_cast<const void*>(&porsche::startup_bound_005b2654)},
+    {0x2e1, 0x005b2654, reinterpret_cast<const void*>(&porsche::startup_bound_005b2654)},
+    {0x2ec, 0x005b2650, reinterpret_cast<const void*>(&porsche::startup_bound_005b2650)},
+    {0x309, 0x005b2410, reinterpret_cast<const void*>(&porsche::startup_const_005b2410)},
+    {0x329, 0x005b264c, reinterpret_cast<const void*>(&porsche::startup_bound_005b264c)},
+    {0x349, 0x005b2648, reinterpret_cast<const void*>(&porsche::startup_bound_005b2648)},
+    {0x387, 0x005b2430, reinterpret_cast<const void*>(&porsche::startup_const_005b2430)},
+};
+static const PatchCall kCallPatches[] = {
+    {0, 0, nullptr},
+};
