@@ -8,6 +8,8 @@
 
 #include <cstdint>
 
+#include "porsche/application_services_next.hpp"
+
 namespace porsche {
 
 // Owned original .data cells, with the raw original initializer bytes.
@@ -32,7 +34,9 @@ extern std::uint8_t view_slot_table_00627e80[0x218u];
 // [count*4 + 0x005e8c00] with the count at 0x005e8bfc; the parallel registry
 // table base at 0x005e8c24 bounds this slice to nine cells. Deeper extent is
 // unproven and remains a boundary.
-extern void* route_object_registry_table_005e8c00[9u];
+// These cells are dwords 1..9 of the canonical
+// application_audio_source_storage_005e8bfc view declared in the shared
+// header; the private probe owns the fixture allocation.
 
 // Owned original .bss cells written by 00468fb0: the 0x38-byte scene buffer
 // pointer, the transfer slot pointer filled from 0044b960, and the scene flag.

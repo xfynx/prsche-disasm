@@ -25,7 +25,6 @@
 namespace porsche {
 
 std::uint8_t view_slot_table_00627e80[0x218u] = {};
-void* route_object_registry_table_005e8c00[9u] = {};
 std::uint32_t view_setup_camera_005cf620[3u] = {0x00000000u, 0x3ecccccdu,
                                                 0x3f666666u};
 std::uint32_t view_route_flag_005cf584 = 1u;
@@ -86,7 +85,8 @@ void __cdecl application_main_function_004640b0() {
     for (;;) {
         const U selected = application_state_006573e8.word(0x0065741cu);
         const B* const route_object =
-            static_cast<const B*>(route_object_registry_table_005e8c00[selected]);
+            reinterpret_cast<const B*>(static_cast<std::uintptr_t>(
+                application_audio_source_storage_005e8bfc[1u + selected]));
         B* const slot = view_slot_table_00627e80 +
                         static_cast<std::size_t>(index) * 0x10cu;
         const U route_pointer = value_of(route_object);
@@ -148,7 +148,8 @@ void __cdecl application_main_function_004640b0() {
 
     const U selected = application_state_006573e8.word(0x0065741cu);
     const B* const route_object =
-        static_cast<const B*>(route_object_registry_table_005e8c00[selected]);
+        reinterpret_cast<const B*>(static_cast<std::uintptr_t>(
+            application_audio_source_storage_005e8bfc[1u + selected]));
     for (U field = 0u; field < 3u; ++field) {
         view_setup_camera_005cf620[field] =
             load_dword(route_object, 0x10e8u + field * 4u);

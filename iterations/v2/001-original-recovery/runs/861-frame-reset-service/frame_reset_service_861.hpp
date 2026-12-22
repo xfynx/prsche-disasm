@@ -3,6 +3,8 @@
 
 #include <cstdint>
 
+#include "porsche/application_services_next.hpp"
+
 namespace porsche {
 
 static_assert(sizeof(void*) == 4, "original x86 pointer ABI");
@@ -12,9 +14,10 @@ static_assert(sizeof(void*) == 4, "original x86 pointer ABI");
 extern std::uint32_t frame_reset_order_table_005e8b88[9u];
 extern std::uint32_t frame_reset_pair_table_005e8bac[9u];
 
-// Loader-zero secondary-player table. Its next independent cells begin at
-// 005e8e24, leaving 0x200 bytes / 128 DWORD slots at 005e8c24..005e8e23.
-extern std::uint32_t frame_reset_secondary_table_005e8c24[128u];
+// Loader-zero secondary-player table at 005e8c24, dword 10 of the canonical
+// application_audio_source_storage_005e8bfc view. Its next independent cells
+// begin at 005e8e24, leaving 0x200 bytes / 128 DWORD slots.
+// The private probe owns the fixture allocation of the canonical array.
 
 // Existing Run400 caller declaration uses this exact symbol.
 void __cdecl frame_reset_service_004110a0();

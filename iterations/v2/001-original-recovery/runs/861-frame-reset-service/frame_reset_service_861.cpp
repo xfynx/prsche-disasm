@@ -9,7 +9,6 @@ namespace porsche {
 
 std::uint32_t frame_reset_order_table_005e8b88[9u] = {};
 std::uint32_t frame_reset_pair_table_005e8bac[9u] = {};
-std::uint32_t frame_reset_secondary_table_005e8c24[128u] = {};
 
 void __cdecl frame_reset_service_004110a0() {
     // The initial primary count is latched for the complete three-table copy.
@@ -43,7 +42,8 @@ void __cdecl frame_reset_service_004110a0() {
                 application_state_006573e8.word(0x00658080u));
         }
         frame_player_reset_00410730(
-            frame_reset_secondary_table_005e8c24[index],
+            application_audio_source_storage_005e8bfc[10u +
+                static_cast<std::uint32_t>(index)],
             primary_bound + index);
         secondary_bound = static_cast<std::int32_t>(
             application_state_006573e8.word(0x0065807cu));
