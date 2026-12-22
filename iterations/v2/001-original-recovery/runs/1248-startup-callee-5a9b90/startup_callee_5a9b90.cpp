@@ -126,7 +126,7 @@ L_005a9b90_133:
         push dword ptr [ebp + 0x10]
         push ecx
         push dword ptr [ebp + 8]
-        call crt_sopen_005ad2ea
+        call child_005ad2ea
         mov ecx, eax
         add esp, 0x10
         cmp ecx, ebx

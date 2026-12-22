@@ -4,6 +4,6 @@
 #include "porsche/formatter_output.hpp"
 namespace porsche {
 extern std::int32_t crt_fmode_006b002c;
-int __cdecl crt_sopen_005ad2ea(const char* path, int oflag, int shflag, int pmode);
+int __cdecl child_005ad2ea(const char* path, int oflag, int shflag, int pmode);
 void* __cdecl callee_005a9b90(const char* path, const char* mode, int share, void* file);
 }

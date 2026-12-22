@@ -4,7 +4,7 @@
 namespace porsche {
 void* __fastcall callee_0046f0f0(void* self, void* unused_edx, std::uint32_t arg);
 void __fastcall startup_frame_init_00473210(void* self, void* unused_edx, std::uint32_t arg);
-void __cdecl callee_0049af70(void*);
+void __cdecl session_helper_tick_child_0049af70(void*);
 void __cdecl vec3_cross_00532880(const float*, const float*, float*);
 void __cdecl callee_004a4810(void*);
 void __cdecl callee_0049ab60(void*);

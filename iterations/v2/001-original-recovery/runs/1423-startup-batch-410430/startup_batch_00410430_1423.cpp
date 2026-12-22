@@ -47,7 +47,7 @@ L_00410430_066:
         dec edi
         jne L_00410430_066
         push ebx
-        call callee_0049af70
+        call session_helper_tick_child_0049af70
         mov edx, dword ptr [esp + 0x18]
         lea esi, [ebx + 0x37c]
         mov eax, dword ptr [esp + 0x1c]

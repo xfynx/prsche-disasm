@@ -48,11 +48,11 @@ L_005a81a6_056:
         lea eax, [ebp - 4]
         push edi
         push eax
-        call formatter_stream_skip_005a8c33
+        call child_005a8c33
         pop ecx
         pop ecx
         push eax
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         movzx eax, byte ptr [esi + 1]
         inc esi
         push eax
@@ -194,13 +194,13 @@ L_005a81a6_1b1:
         push dword ptr [ebp + 8]
         lea eax, [ebp - 4]
         push eax
-        call formatter_stream_skip_005a8c33
+        call child_005a8c33
         pop ecx
         jmp L_005a81a6_1e6
 L_005a81a6_1db:
         push dword ptr [ebp + 8]
         inc dword ptr [ebp - 4]
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
 L_005a81a6_1e6:
         pop ecx
         mov dword ptr [ebp - 0x14], eax
@@ -254,7 +254,7 @@ L_005a81a6_27f:
         dec dword ptr [ebp - 0xc]
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         mov dword ptr [ebp - 0x14], ebx
@@ -293,7 +293,7 @@ L_005a81a6_2cf:
         inc esi
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         mov dword ptr [ebp - 0x14], ebx
@@ -307,7 +307,7 @@ L_005a81a6_2f4:
         je L_005a81a6_362
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         mov al, byte ptr [formatter_float_decimal_word_005e54e0]
         mov byte ptr [esi], al
@@ -339,7 +339,7 @@ L_005a81a6_33d:
         inc esi
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         mov dword ptr [ebp - 0x14], ebx
@@ -360,7 +360,7 @@ L_005a81a6_37a:
         inc esi
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         cmp ebx, 0x2d
@@ -382,7 +382,7 @@ L_005a81a6_3a6:
 L_005a81a6_3b5:
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         mov dword ptr [ebp - 0x14], ebx
@@ -414,7 +414,7 @@ L_005a81a6_3fa:
         dec dword ptr [ebp - 4]
         push edi
         push ebx
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         cmp dword ptr [ebp - 0x1c], 0
         pop ecx
         pop ecx
@@ -493,7 +493,7 @@ L_005a81a6_4d8:
 L_005a81a6_4e9:
         push dword ptr [ebp + 8]
         inc dword ptr [ebp - 4]
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         mov dword ptr [ebp - 0x14], ebx
@@ -502,7 +502,7 @@ L_005a81a6_4fa:
         jne L_005a81a6_748
         push dword ptr [ebp + 8]
         inc dword ptr [ebp - 4]
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         cmp bl, 0x78
@@ -521,7 +521,7 @@ L_005a81a6_532:
         push dword ptr [ebp + 8]
         dec dword ptr [ebp - 4]
         push ebx
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         pop ecx
         pop ecx
         push 0x30
@@ -530,7 +530,7 @@ L_005a81a6_532:
 L_005a81a6_548:
         push dword ptr [ebp + 8]
         inc dword ptr [ebp - 4]
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         pop ecx
         mov ebx, eax
         mov dword ptr [ebp - 0x14], ebx
@@ -627,7 +627,7 @@ L_005a81a6_60e:
         push edi
         push dword ptr [ebp - 0x14]
         mov dword ptr [ebp - 0x30], esi
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         pop ecx
         pop ecx
 L_005a81a6_625:
@@ -640,7 +640,7 @@ L_005a81a6_625:
 L_005a81a6_639:
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         cmp eax, -1
         pop ecx
         mov dword ptr [ebp - 0x14], eax
@@ -668,7 +668,7 @@ L_005a81a6_639:
         je L_005a81a6_695
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         pop ecx
         mov byte ptr [ebp - 0x37], al
 L_005a81a6_695:
@@ -677,7 +677,7 @@ L_005a81a6_695:
         push eax
         lea eax, [ebp - 0x3e]
         push eax
-        call formatter_multibyte_005accba
+        call child_005accba
         mov ax, word ptr [ebp - 0x3e]
         add esp, 0xc
         mov word ptr [esi], ax
@@ -697,7 +697,7 @@ L_005a81a6_6c9:
         dec dword ptr [ebp - 4]
         push edi
         push eax
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         pop ecx
         pop ecx
 L_005a81a6_6d5:
@@ -737,7 +737,7 @@ L_005a81a6_726:
 L_005a81a6_737:
         push dword ptr [ebp + 8]
         inc dword ptr [ebp - 4]
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         pop ecx
         mov ebx, eax
 L_005a81a6_745:
@@ -769,7 +769,7 @@ L_005a81a6_786:
         mov edx, dword ptr [ebp - 0x24]
         push 4
         pop ecx
-        call formatter_shift_left_005acde0
+        call child_005acde0
         push ebx
         mov dword ptr [ebp - 0x28], eax
         mov dword ptr [ebp - 0x24], edx
@@ -802,14 +802,14 @@ L_005a81a6_7d0:
         mov edx, dword ptr [ebp - 0x24]
         push 3
         pop ecx
-        call formatter_shift_left_005acde0
+        call child_005acde0
         jmp L_005a81a6_7fd
 L_005a81a6_7ee:
         push 0
         push 0xa
         push dword ptr [ebp - 0x24]
         push dword ptr [ebp - 0x28]
-        call formatter_unsigned_multiply_005a6c90
+        call child_005a6c90
 L_005a81a6_7fd:
         mov dword ptr [ebp - 0x28], eax
         mov dword ptr [ebp - 0x24], edx
@@ -826,7 +826,7 @@ L_005a81a6_803:
 L_005a81a6_81b:
         push dword ptr [ebp + 8]
         inc dword ptr [ebp - 4]
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         mov dword ptr [ebp - 0x14], ebx
@@ -835,7 +835,7 @@ L_005a81a6_831:
         push dword ptr [ebp + 8]
         dec dword ptr [ebp - 4]
         push ebx
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         pop ecx
         pop ecx
 L_005a81a6_83f:
@@ -914,7 +914,7 @@ L_005a81a6_8e7:
 L_005a81a6_8f9:
         push dword ptr [ebp + 8]
         inc dword ptr [ebp - 4]
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         mov dword ptr [ebp - 0x14], ebx
@@ -923,7 +923,7 @@ L_005a81a6_90f:
         push dword ptr [ebp + 8]
         dec dword ptr [ebp - 4]
         push ebx
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         pop ecx
         pop ecx
 L_005a81a6_91d:
@@ -965,7 +965,7 @@ L_005a81a6_967:
 L_005a81a6_972:
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov ebx, eax
         pop ecx
         movzx eax, byte ptr [esi]
@@ -980,7 +980,7 @@ L_005a81a6_972:
         je L_005a81a6_9b4
         inc dword ptr [ebp - 4]
         push edi
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         pop ecx
         movzx ecx, byte ptr [esi]
         inc esi
@@ -1012,7 +1012,7 @@ L_005a81a6_9e1:
         push edi
         push ebx
 L_005a81a6_9e6:
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         pop ecx
         pop ecx
         jmp L_005a81a6_a06
@@ -1020,11 +1020,11 @@ L_005a81a6_9ef:
         dec dword ptr [ebp - 4]
         push edi
         push eax
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         dec dword ptr [ebp - 4]
         push edi
         push ebx
-        call formatter_stream_ungetc_005a8c1c
+        call child_005a8c1c
         add esp, 0x10
 L_005a81a6_a06:
         cmp dword ptr [ebp - 0x14], -1
