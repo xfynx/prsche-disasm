@@ -383,7 +383,7 @@ L_00410730_58d:
         dec ecx
         jne L_00410730_58d
         push ebp
-        call callee_00406d50
+        call child_00406d50
         mov dword ptr [ebp + 0x10e4], ebx
         mov dword ptr [ebp + 0x110c], ebx
         mov dword ptr [ebp + 0x1108], ebx

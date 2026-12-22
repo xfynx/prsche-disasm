@@ -32,7 +32,7 @@ void __cdecl startup_service_noop_00516950();
 void __cdecl startup_frame_call_00478f00();
 void __cdecl session_helper_tick_child_0049af70(void*);
 void __fastcall view_slot_snapshot_00473190(void*, void*, const void*);
-void __cdecl callee_00406d50(void*);
+void __cdecl child_00406d50(void*);
 
 void __cdecl frame_player_reset_00410730(unsigned int object, int index);
 }

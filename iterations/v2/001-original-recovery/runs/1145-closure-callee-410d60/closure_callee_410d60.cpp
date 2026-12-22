@@ -31,9 +31,9 @@ __declspec(naked) void __cdecl child_00410d60(void* object, std::int32_t index) 
         push esi
         call callee_0049ca30
         push esi
-        call callee_00406ef0
+        call child_00406ef0
         push esi
-        call callee_00406d50
+        call child_00406d50
         add esp, 0x28
         jmp L_00410d60_077
 L_00410d60_069:

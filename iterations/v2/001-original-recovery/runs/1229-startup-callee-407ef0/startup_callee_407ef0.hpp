@@ -18,10 +18,10 @@ extern std::uint32_t startup_state_005e6ab4[0x250/4];
 extern std::uint32_t startup_table_005e67c0[0x54*9/4];
 std::int32_t __cdecl formatter_entry_005a0fbf(char*,const char*,...);
 void* __cdecl child_004a54f0(const char*,void*,std::uint32_t);
-void __cdecl startup_bind_00407d30(void*);
+void __cdecl child_00407d30(void*);
 void __cdecl child_004a55a0(void*);
 unsigned int __cdecl tiny_pop_004a55d0(void*);
 void __cdecl startup_read_004a55e0(void*,void*,unsigned int);
-void __cdecl startup_record_0040aad0(void*,void*);
+void __cdecl child_0040aad0(void*,std::uint32_t);
 void __cdecl child_00407ef0();
 }

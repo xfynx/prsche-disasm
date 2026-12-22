@@ -29,7 +29,7 @@ __declspec(naked) void __fastcall session_extension_c_tick_00406020(void* self, 
         test ah, 4
         je L_00406020_09c
         push 0x10
-        call session_pool_alloc_0040b530
+        call session_extension_allocate_0040b530
         mov edi, eax
         add esp, 4
         cmp edi, ebx
@@ -38,7 +38,7 @@ __declspec(naked) void __fastcall session_extension_c_tick_00406020(void* self, 
         mov eax, dword ptr [esi + 4]
         mov ecx, edi
         push eax
-        call session_object_bind_0040b510
+        call session_extension_helper_ctor_0040b510
         mov dword ptr [edi + 0xc], ebp
         mov dword ptr [edi], offset vtable_005b252c
         jmp L_00406020_083
@@ -57,7 +57,7 @@ L_00406020_090:
         jmp L_00406020_0d3
 L_00406020_09c:
         push 8
-        call session_pool_alloc_0040b530
+        call session_extension_allocate_0040b530
         add esp, 4
         cmp eax, ebx
         je L_00406020_0b9
@@ -103,14 +103,14 @@ L_00406020_0d3:
         cmp dword ptr [esi + 0x1c], ebx
         jne L_00406020_440
         push 8
-        call session_pool_alloc_0040b530
+        call session_extension_allocate_0040b530
         add esp, 4
         cmp eax, ebx
         je L_00406020_124
         mov ecx, dword ptr [esi + 4]
         push ecx
         mov ecx, eax
-        call session_object_init_0040b5d0
+        call startup_403e40_call_0040b5d0
         mov edi, eax
         jmp L_00406020_126
 L_00406020_124:
@@ -130,7 +130,7 @@ L_00406020_134:
         call startup_call_00407820
         mov ecx, dword ptr [esi + 8]
         add esp, 4
-        call session_subtick_0040b4d0
+        call session_extension_sub_tick_0040b4d0
         pop edi
         pop esi
         pop ebp
@@ -145,7 +145,7 @@ L_00406020_134:
         je L_00406020_1b0
 L_00406020_16a:
         push 8
-        call session_pool_alloc_0040b530
+        call session_extension_allocate_0040b530
         add esp, 4
         cmp eax, ebx
         je L_00406020_187
@@ -169,7 +169,7 @@ L_00406020_19b:
         mov ecx, edi
         mov dword ptr [esi + 8], edi
         mov dword ptr [esi + 0xc], ebp
-        call session_subtick_0040b4d0
+        call session_extension_sub_tick_0040b4d0
         pop edi
         pop esi
         pop ebp
@@ -202,7 +202,7 @@ L_00406020_1b0:
         cmp eax, ebp
         jge L_00406020_25c
         push 0x10
-        call session_pool_alloc_0040b530
+        call session_extension_allocate_0040b530
         mov edi, eax
         add esp, 4
         cmp edi, ebx
@@ -210,7 +210,7 @@ L_00406020_1b0:
         mov edx, dword ptr [esi + 4]
         mov ecx, edi
         push edx
-        call session_object_bind_0040b510
+        call session_extension_helper_ctor_0040b510
         mov dword ptr [edi + 0xc], ebp
         mov dword ptr [edi], offset vtable_005b252c
         jmp L_00406020_236
@@ -227,7 +227,7 @@ L_00406020_243:
         mov ecx, edi
         mov dword ptr [esi + 8], edi
         mov dword ptr [esi + 0xc], 3
-        call session_subtick_0040b4d0
+        call session_extension_sub_tick_0040b4d0
         pop edi
         pop esi
         pop ebp
@@ -240,7 +240,7 @@ L_00406020_25c:
         mov ecx, dword ptr [esi + 4]
         push 0x10
         movsx ebx, word ptr [ecx + 8]
-        call session_pool_alloc_0040b530
+        call session_extension_allocate_0040b530
         mov edi, eax
         add esp, 4
         test edi, edi
@@ -248,7 +248,7 @@ L_00406020_25c:
         mov edx, dword ptr [esi + 4]
         mov ecx, edi
         push edx
-        call session_object_bind_0040b510
+        call session_extension_helper_ctor_0040b510
         mov dword ptr [edi + 0xc], ebp
         mov dword ptr [edi], offset vtable_005b252c
         jmp L_00406020_294
@@ -289,7 +289,7 @@ L_00406020_2e7:
         push edx
         call startup_call_0040cb40
         mov ecx, dword ptr [esi + 8]
-        call session_subtick_0040b4d0
+        call session_extension_sub_tick_0040b4d0
         pop edi
         pop esi
         pop ebp
@@ -299,7 +299,7 @@ L_00406020_2e7:
 L_00406020_307:
         mov ecx, dword ptr [esi + 8]
         mov dword ptr [esi + 0x18], ebp
-        call session_subtick_0040b4d0
+        call session_extension_sub_tick_0040b4d0
         pop edi
         pop esi
         pop ebp
@@ -309,7 +309,7 @@ L_00406020_307:
 L_00406020_31a:
         mov ecx, dword ptr [esi + 8]
         mov dword ptr [esi + 0x18], ebx
-        call session_subtick_0040b4d0
+        call session_extension_sub_tick_0040b4d0
         pop edi
         pop esi
         pop ebp
@@ -337,7 +337,7 @@ L_00406020_356:
         mov ecx, edi
         mov dword ptr [esi + 8], edi
         mov dword ptr [esi + 0xc], ebp
-        call session_subtick_0040b4d0
+        call session_extension_sub_tick_0040b4d0
         pop edi
         pop esi
         pop ebp
@@ -356,14 +356,14 @@ L_00406020_36b:
         test ah, 4
         jne L_00406020_440
         push 8
-        call session_pool_alloc_0040b530
+        call session_extension_allocate_0040b530
         add esp, 4
         cmp eax, ebx
         je L_00406020_3ae
         mov edx, dword ptr [esi + 4]
         mov ecx, eax
         push edx
-        call session_object_init_0040b5d0
+        call startup_403e40_call_0040b5d0
         mov edi, eax
         jmp L_00406020_3b0
 L_00406020_3ae:
@@ -386,7 +386,7 @@ L_00406020_3b0:
         je L_00406020_3fd
 L_00406020_3d9:
         push 8
-        call session_pool_alloc_0040b530
+        call session_extension_allocate_0040b530
         add esp, 4
         cmp eax, ebx
         je L_00406020_342
@@ -403,14 +403,14 @@ L_00406020_3fd:
         test eax, eax
         je L_00406020_440
         push 8
-        call session_pool_alloc_0040b530
+        call session_extension_allocate_0040b530
         add esp, 4
         cmp eax, ebx
         je L_00406020_426
         mov ecx, dword ptr [esi + 4]
         push ecx
         mov ecx, eax
-        call session_object_init_0040b5d0
+        call startup_403e40_call_0040b5d0
         mov edi, eax
         jmp L_00406020_428
 L_00406020_426:
@@ -427,7 +427,7 @@ L_00406020_436:
         mov dword ptr [esi + 0xc], 2
 L_00406020_440:
         mov ecx, dword ptr [esi + 8]
-        call session_subtick_0040b4d0
+        call session_extension_sub_tick_0040b4d0
         pop edi
         pop esi
         pop ebp

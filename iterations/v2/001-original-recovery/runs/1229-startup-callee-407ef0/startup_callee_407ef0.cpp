@@ -41,7 +41,7 @@ L_00407ef0_039:
         call child_004a54f0
         mov esi, eax
         push esi
-        call startup_bind_00407d30
+        call child_00407d30
         push esi
         call child_004a55a0
         mov eax, dword ptr [data_0065b2a8]
@@ -172,7 +172,7 @@ L_00407ef0_1a1:
         lea edx, [eax*8 + startup_state_005e6ab4+0x54]
         push edx
         push ecx
-        call startup_record_0040aad0
+        call child_0040aad0
         mov eax, dword ptr [startup_object_list_005e8b34+0x24]
         add esp, 8
         inc esi
