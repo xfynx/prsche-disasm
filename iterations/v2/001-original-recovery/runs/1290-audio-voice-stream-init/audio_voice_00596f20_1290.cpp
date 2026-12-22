@@ -44,7 +44,7 @@ __declspec(naked) std::int32_t __cdecl audio_voice_stream_init_00596f20(void* vo
         push eax
         push ecx
         push edx
-        call audio_voice_stream_create_0059a3e0
+        call audio_voice_create_0059a3e0
         push eax
         push ebp
         mov dword ptr [esi + 0x18], eax

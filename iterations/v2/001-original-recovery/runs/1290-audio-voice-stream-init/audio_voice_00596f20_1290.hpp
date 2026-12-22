@@ -4,7 +4,7 @@
 #include "porsche/application_audio_device.hpp"
 namespace porsche {
 extern std::uint32_t audio_backend_voice_table_006b489c;
-void* __cdecl audio_voice_stream_create_0059a3e0(std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t);
+int __cdecl audio_voice_create_0059a3e0(void* owner, int code, int format, int duration, int a5, int a6, void** output);
 void __cdecl audio_mixer_insert_node_00596cd0(std::uint32_t* head,std::uint32_t node);
 void __cdecl audio_mixer_initialize_output_0059a3d0(std::uint32_t object);
 int __cdecl audio_voice_initialize_0059a080(void* block,void* descriptor,std::int32_t index);

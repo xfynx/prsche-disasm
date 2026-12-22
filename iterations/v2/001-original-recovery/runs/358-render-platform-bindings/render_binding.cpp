@@ -25,4 +25,8 @@ void __cdecl render_win_disable_thread_calls_005b21b4(std::uint32_t module){
     (void)::DisableThreadLibraryCalls(reinterpret_cast<HMODULE>(static_cast<std::uintptr_t>(module)));
 }
 std::uint32_t __cdecl render_win_last_error_005b213c(){return platform_last_error();}
+// Same IAT slot 005b213c as the function view above: the cell holds the
+// GetLastError entry point for the memory-indirect call sites.
+std::uint32_t (__stdcall* get_last_error_005b213c)() =
+    reinterpret_cast<std::uint32_t (__stdcall*)()>(&::GetLastError);
 }

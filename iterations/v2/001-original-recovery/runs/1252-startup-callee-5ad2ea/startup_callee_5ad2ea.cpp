@@ -171,7 +171,7 @@ L_005ad2ea_1a0:
         cmp esi, edi
         jne L_005ad2ea_1d3
 L_005ad2ea_1bf:
-        call dword ptr [import_GetLastError_005b213c]
+        call dword ptr [get_last_error_005b213c]
         push eax
         call formatter_output_map_error_005a662b
         pop ecx

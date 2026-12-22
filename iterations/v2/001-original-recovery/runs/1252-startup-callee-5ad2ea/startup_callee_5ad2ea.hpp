@@ -8,7 +8,7 @@ namespace porsche {
 extern std::uint32_t crt_default_mode_006b0054;
 extern std::uint32_t crt_umask_006afca8;
 extern void* import_CreateFileA_005b21fc;
-extern void* import_GetLastError_005b213c;
+extern std::uint32_t (__stdcall* get_last_error_005b213c)();
 extern void* import_GetFileType_005b20e0;
 extern void* import_CloseHandle_005b2164;
 int __cdecl crt_close_005a7568(std::uint32_t);

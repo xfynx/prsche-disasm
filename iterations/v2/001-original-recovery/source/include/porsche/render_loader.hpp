@@ -19,6 +19,10 @@ void __cdecl render_win_free_library_005b2088(std::uint32_t module);
 std::uint32_t __cdecl render_win_get_module_005b2138(const char* name);
 void __cdecl render_win_disable_thread_calls_005b21b4(std::uint32_t module);
 std::uint32_t __cdecl render_win_last_error_005b213c();
+// 005b213c is the GetLastError IAT slot itself. The function above is the
+// direct-call view of that import; this pointer cell is the slot, kept so the
+// original `call dword ptr [005b213c]` instructions stay memory-indirect.
+extern std::uint32_t (__stdcall* get_last_error_005b213c)();
 void __cdecl render_loader_format_005a0fbf(char* out,const char* format,...);
 void __cdecl render_loader_report_00565340(const char* message);
 void __cdecl render_loader_directx_00574eb0(std::uint32_t result[2],const char* dll);
