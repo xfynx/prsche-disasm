@@ -10,7 +10,7 @@ For each of the `count` (`005e8b58`) entries of `005e8b34`, calls `0040aaa0` wit
 
 ## State ownership
 
-Reuses the canonical `startup_service_noop_00516950` (`startup_service_516950.hpp`). `0040aaa0` and `0040aed0` are still unowned; the packet declares them as the logged endpoints `child_0040aaa0(std::uint32_t)` and `child_0040aed0()`. No registry owner for the `.data` cells `005e8b58`/`005e8b34`; they are fixture-local `data_005e8b58` and `data_005e8b34`. No owner conflict for this VA.
+Reuses the canonical `startup_service_noop_00516950` (`startup_service_516950.hpp`). `0040aaa0` and `0040aed0` are still unowned; the packet declares them as the logged endpoints `child_0040aaa0(std::uint32_t)` and `child_0040aed0()`. `005e8b58` is owned canonically by Run853 (`application_active_player_count_005e8b58`); `005e8b34` has no registry owner and stays fixture-local `data_005e8b34`. No owner conflict for this VA.
 
 ## Native proof
 

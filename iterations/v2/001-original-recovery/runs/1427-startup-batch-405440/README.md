@@ -8,7 +8,7 @@ One 522-byte body at `00405440..00405649` (165 instructions, two exits at `00405
 
 `std::uint32_t __fastcall startup_403e40_call_00405440(void* self, void* unused_edx)`; the admission decorated name `?startup_403e40_call_00405440@porsche@@YIIPAX0@Z` matches (one `ecx` receiver, no stack argument, `RET`).
 
-- Walks `startup_scene_count_005e8b58` entries of `startup_scene_list_005e8bac` from the last index down to zero.
+- Walks `application_active_player_count_005e8b58` entries of `startup_scene_list_005e8bac` from the last index down to zero.
 - Skips a scene whose byte `+0x52c` has bit 0 clear. Otherwise resolves its view object through `view_slot_objects_005e6774[scene+0x520]` and indexes the view tables `+0x70`/`+0x9c` with `self+0x18`.
 - With view `+0x78` clear, doubles `+0x84` and, when the `+0x9c` entry is positive, calls `00403120(1000.0f, (short)(*(void**)(view+4))[8])`. Otherwise takes the `+0x9c` entry directly.
 - Forces the working float to `1.0f` while `startup_phase_word_006573f4 == 2`.
