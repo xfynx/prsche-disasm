@@ -4,7 +4,7 @@
 #error Original instruction ABI requires MSVC x86
 #endif
 namespace porsche {
-__declspec(naked) std::int32_t __cdecl child_005a78eb(std::uint32_t fd, const void* buffer, std::uint32_t length) {
+__declspec(naked) std::int32_t __cdecl child_005a78eb(std::uint32_t fd, void* buffer, std::uint32_t length) {
     __asm {
         push ebp
         mov ebp, esp

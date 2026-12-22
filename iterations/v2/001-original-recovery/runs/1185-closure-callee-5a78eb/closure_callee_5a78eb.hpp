@@ -7,5 +7,5 @@
 namespace porsche {
 extern std::uint32_t (__stdcall* read_file_005b21f4)(void*,void*,std::uint32_t,std::uint32_t*,void*);
 extern std::uint32_t (__stdcall* get_last_error_005b213c)();
-std::int32_t __cdecl child_005a78eb(std::uint32_t fd, const void* buffer, std::uint32_t length);
+std::int32_t __cdecl child_005a78eb(std::uint32_t fd, void* buffer, std::uint32_t length);
 }

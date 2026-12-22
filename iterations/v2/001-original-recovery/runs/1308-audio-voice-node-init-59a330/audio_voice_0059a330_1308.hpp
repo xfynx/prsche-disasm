@@ -2,6 +2,6 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void __cdecl audio_voice_node_callback_0059a200();
+int __cdecl audio_voice_node_0059a200(void* object, int value, float* a, float* b);
 void __cdecl audio_voice_node_init_0059a330(void* node);
 }

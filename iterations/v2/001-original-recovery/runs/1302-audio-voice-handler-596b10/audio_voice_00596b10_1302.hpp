@@ -2,6 +2,6 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-std::uint32_t __cdecl audio_voice_apply_b_00599970(std::int32_t index, std::uint32_t value);
+void __cdecl audio_voice_apply_b_00599970(std::int32_t index, std::int32_t value);
 void __cdecl audio_voice_handler_00596b10(void* voice, std::uint32_t value);
 }

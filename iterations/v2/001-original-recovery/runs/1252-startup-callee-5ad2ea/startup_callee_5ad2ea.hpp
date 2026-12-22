@@ -12,7 +12,7 @@ extern void* import_GetLastError_005b213c;
 extern void* import_GetFileType_005b20e0;
 extern void* import_CloseHandle_005b2164;
 int __cdecl crt_close_005a7568(std::uint32_t);
-int __cdecl child_005a78eb(std::uint32_t, char*, std::uint32_t);
-int __cdecl child_005ae591(std::uint32_t, std::uint32_t);
+int __cdecl child_005a78eb(std::uint32_t, void*, std::uint32_t);
+int __cdecl child_005ae591(std::uint32_t, std::int32_t);
 int __cdecl child_005ad2ea(const char* path, int oflag, int shflag, int pmode);
 }

@@ -3,6 +3,6 @@
 #include <cstdint>
 #include "porsche/formatter_text.hpp"
 namespace porsche {
-int __cdecl formatter_stream_getc_005a8c02(void*);
+int __cdecl child_005a8c02(void*);
 int __cdecl child_005a8c33(int* count,void* stream);
 }

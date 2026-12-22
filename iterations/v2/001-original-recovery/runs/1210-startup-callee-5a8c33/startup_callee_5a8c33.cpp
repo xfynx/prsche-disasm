@@ -12,7 +12,7 @@ __declspec(naked) int __cdecl child_005a8c33(int* count,void* stream) {
 L_005a8c33_006:
         push dword ptr [esp + 0x10]
         inc dword ptr [esi]
-        call formatter_stream_getc_005a8c02
+        call child_005a8c02
         mov edi, eax
         push edi
         call formatter_text_space_005a2c7a

@@ -78,7 +78,7 @@ L_00596f20_0b3:
         push edi
         push eax
         mov dword ptr [esi + 0x20], eax
-        call audio_voice_record_init_0059a080
+        call audio_voice_initialize_0059a080
         mov esi, dword ptr [esi + 0x20]
         push esi
         push ebp

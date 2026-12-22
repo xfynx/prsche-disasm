@@ -16,7 +16,7 @@ __declspec(naked) int __cdecl child_005a8c02(void* stream) {
         ret
 L_005a8c02_012:
         push edx
-        call formatter_stream_fill_005a77aa
+        call child_005a77aa
         pop ecx
         ret
     }

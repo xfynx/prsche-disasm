@@ -2,6 +2,6 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-int __cdecl formatter_stream_fill_005a77aa(void*);
+int __cdecl child_005a77aa(void*);
 int __cdecl child_005a8c02(void* stream);
 }

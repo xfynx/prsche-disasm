@@ -7,6 +7,6 @@ extern std::uint32_t audio_backend_voice_table_006b489c;
 void* __cdecl audio_voice_stream_create_0059a3e0(std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t);
 void __cdecl audio_mixer_insert_node_00596cd0(std::uint32_t* head,std::uint32_t node);
 void __cdecl audio_mixer_initialize_output_0059a3d0(std::uint32_t object);
-void __cdecl audio_voice_record_init_0059a080(void* block,void* a,std::uint32_t b);
+int __cdecl audio_voice_initialize_0059a080(void* block,void* descriptor,std::int32_t index);
 std::int32_t __cdecl audio_voice_stream_init_00596f20(void* voice, const void* format);
 }

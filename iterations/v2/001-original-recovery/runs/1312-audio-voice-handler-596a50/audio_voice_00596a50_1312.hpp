@@ -3,6 +3,6 @@
 #include <cstdint>
 namespace porsche {
 std::int64_t __cdecl audio_stream_ftol_005a0f98();
-void __cdecl audio_voice_note_apply_00599830(std::int16_t note, std::int32_t level);
+void __cdecl audio_voice_note_apply_00599830(std::int32_t note, std::int32_t level);
 void __cdecl audio_voice_handler_00596a50(void* record, std::int32_t value);
 }
