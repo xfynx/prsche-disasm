@@ -98,7 +98,7 @@ L_005ae591_0c2:
         jne L_005ae591_10a
         call formatter_lowio_errno_005a669e
         mov dword ptr [eax], 0xd
-        call dword ptr [render_win_last_error_005b213c]
+        call dword ptr [get_last_error_005b213c]
         mov edi, eax
         call formatter_lowio_doserrno_005a66a7
         mov dword ptr [eax], edi
