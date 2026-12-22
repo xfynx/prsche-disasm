@@ -1,0 +1,141 @@
+// One 424-byte body at 00407030 versus the original PE bytes. The object, its
+// distance target, the service list and the track pointer are arena-backed; the
+// one callee is a logged endpoint; eight data cells are fixture owned.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00407030_1520.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved_arena[sizeof arena];
+static U scenario,cases;
+static unsigned short test_cw;
+static U args[1];
+static U log_words[64],log_count;
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void word(U v){if(log_count<64)log_words[log_count++]=v;}
+static float fbits(U v){float f;std::memcpy(&f,&v,4);return f;}
+
+namespace porsche {
+const float rectangle_zero_005b23f8 = 0.0f;
+const std::uint32_t audio_coded_quarter_005b2468 = 0x3e800000u;
+const float startup_distance_limit_005b25c4 = 400.0f;
+const float startup_distance_scale_005b25c0 = fbits(0x37800080u);
+std::int32_t player_service_count_005e8ab8 = 0;
+void* player_service_objects_005e8b10[16] = {};
+std::int32_t startup_gate_flag_00657494 = 0;
+void* track_road_data_00628bc0 = nullptr;
+
+void __cdecl startup_service_noop_00516950(){ word(5); }
+}
+
+struct PatchData{U off,va;const void* to;};
+struct PatchCall{U off,va;void* to;};
+#include "relocation_table.inc"
+
+struct R{unsigned short cw,sw;U top,before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1,logs;U words[64];B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};
+ log_count=0;
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.before,esp
+  mov gr.ebx0,ebx
+  mov gr.esi0,esi
+  mov gr.edi0,edi
+  mov gr.ebp0,ebp
+  cld
+  push dword ptr [args]
+  mov ecx,0x33333333
+  mov edx,0x22222222
+  mov eax,f
+  call eax
+  add esp,4
+  mov gr.result,eax
+  fnstcw gr.cw
+  fnstsw gr.sw
+  xor eax,eax
+  fnstsw ax
+  and eax,0x3800
+  shr eax,11
+  mov gr.top,eax
+  mov gr.after,esp
+  mov gr.ebx1,ebx
+  mov gr.esi1,esi
+  mov gr.edi1,edi
+  mov gr.ebp1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1
+  fnclex}
+ gr.logs=log_count;
+ std::memcpy(gr.words,log_words,sizeof log_words);
+ require(gr.before==gr.after,"stack cleanup");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+
+static void init(){
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ B* o=arena+0x100;
+ B* target=arena+0x1000;
+ B* track=arena+0x5000;
+ *reinterpret_cast<int*>(o+8)=static_cast<int>(scenario%13)-6;
+ *reinterpret_cast<U*>(o+0x52c)=((scenario%3)==0)?0x400u:0u;
+ *reinterpret_cast<float*>(o+0x330)=static_cast<float>(scenario%5)-2.0f;
+ *reinterpret_cast<float*>(o+0x338)=static_cast<float>(scenario%7)-3.0f;
+ *reinterpret_cast<float*>(target+0x330)=0.5f*static_cast<float>(static_cast<int>(scenario%9)-4);
+ *reinterpret_cast<float*>(target+0x338)=0.25f*static_cast<float>(static_cast<int>(scenario%11)-5);
+ *reinterpret_cast<U*>(o+0xed4)=((scenario%2)==0)?0u:addr(target);
+ if(scenario%3==2){
+  *reinterpret_cast<float*>(o+0x330)=800.0f;
+  *reinterpret_cast<float*>(o+0x338)=-600.0f;
+  *reinterpret_cast<float*>(target+0x330)=0.0f;
+  *reinterpret_cast<float*>(target+0x338)=0.0f;
+ }
+ *reinterpret_cast<int*>(track+8)=static_cast<int>(scenario%9)-4;
+ porsche::track_road_data_00628bc0=track;
+ porsche::startup_gate_flag_00657494=(scenario%4==0)?0:1;
+ U count=scenario%4;
+ porsche::player_service_count_005e8ab8=static_cast<std::int32_t>(count);
+ for(U i=0;i<count;++i){
+  B* e=arena+0x3000+i*0x100;
+  *reinterpret_cast<float*>(e+0x330)=0.5f*static_cast<float>(static_cast<int>((scenario+i)%9)-4);
+  *reinterpret_cast<float*>(e+0x338)=0.25f*static_cast<float>(static_cast<int>((scenario+2*i)%11)-5);
+  porsche::player_service_objects_005e8b10[i]=e;
+ }
+ for(U i=count;i<16;++i)porsche::player_service_objects_005e8b10[i]=nullptr;
+ args[0]=addr(o);
+}
+
+static void run(void** original){
+ ++cases;init();invoke(original[0]);R a=gr;
+ std::memcpy(saved_arena,arena,sizeof arena);
+ init();invoke(reinterpret_cast<void*>(&porsche::startup_call_00407030));R b=gr;
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"whole arena and unknown bytes");
+ require(a.result==b.result,"used return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+ require(a.logs==b.logs&&!std::memcmp(a.words,b.words,sizeof log_words),"ordered callee log");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_407030[]={@BODY_00407030@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_407030,sizeof original_407030);
+ for(const PatchData& p:kDataPatches){if(!p.to)continue;require(rd(pages+p.off)==p.va,"original absolute operand");U v=addr(p.to);std::memcpy(pages+p.off,&v,4);}
+ for(const PatchCall& p:kCallPatches){if(!p.to)continue;require(pages[p.off]==0xe8&&0x00407030u+p.off+5+rd(pages+p.off+1)==p.va,"raw call identity");U rel=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to))-(addr(pages)+p.off+5);std::memcpy(pages+p.off+1,&rel,4);}
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original_407030),"cache flush");
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
