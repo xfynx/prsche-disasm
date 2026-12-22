@@ -2,8 +2,8 @@
 #pragma once
 #include <cstdint>
 #include "../1005-session-helper-tick/session_helper_tick_1005.hpp"
+#include "porsche/application_state.hpp"
 namespace porsche {
-extern std::uint32_t& global_006573f8; // canonical application state arena
 extern void* track_road_data_00628bc0; // Run664
 extern const float rectangle_zero_005b23f8; // Run382
 extern const float render_surface_half_005b23f0; // Run511

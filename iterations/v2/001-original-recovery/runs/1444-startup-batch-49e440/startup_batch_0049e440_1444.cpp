@@ -726,7 +726,7 @@ L_0049e440_9ae:
         fld dword ptr [esp + 0x28]
 L_0049e440_9c5:
         fstp dword ptr [esi + 0xdb4]
-        mov eax, dword ptr [word_006573f8]
+        mov eax, dword ptr [application_state_006573e8 + 0x10]
         test eax, eax
         je L_0049e440_a14
         fmul dword ptr [float_005b3f64]

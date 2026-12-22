@@ -1,6 +1,7 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
 #include <cstdint>
+#include "porsche/application_state.hpp"
 namespace porsche {
 extern unsigned char fixture_arena[0x10000];
 extern const float rectangle_zero_005b23f8;
@@ -35,8 +36,6 @@ extern std::uint32_t startup_sequence_word_00606ac4;
 extern void* track_road_data_00628bc0;
 extern std::uint32_t session_random_product_00655a0c;
 extern std::int32_t session_ext_speed_mode_006573f0;
-extern std::uint32_t startup_index_006573f4;
-extern std::int32_t session_ext_limit_mode_00657404;
 extern std::uint32_t data_00657430;
 extern void* session_extension_d_switch_table_004050a4[10];
 std::uint32_t __fastcall startup_403e40_call_00403850(void*, void*, std::uint32_t, std::uint32_t);

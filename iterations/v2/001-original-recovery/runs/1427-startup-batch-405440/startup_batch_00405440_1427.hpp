@@ -2,12 +2,12 @@
 #pragma once
 #include <cstdint>
 #include "porsche/startup_sequence.hpp"
+#include "porsche/application_state.hpp"
 namespace porsche {
 extern std::int32_t startup_scene_count_005e8b58;
 extern std::uint32_t startup_scene_list_005e8bac[8];
 extern std::uint32_t startup_render_context_00628bc0;
 extern std::uint32_t view_slot_objects_005e6774[4];
-extern std::int32_t startup_phase_word_006573f4;
 extern const float const_005b23f8;
 extern std::uint32_t render_service_005e752c;
 extern const float const_005b242c;

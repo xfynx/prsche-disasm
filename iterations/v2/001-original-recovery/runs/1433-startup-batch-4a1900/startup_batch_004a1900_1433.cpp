@@ -141,7 +141,7 @@ L_004a1900_19f:
         fstp dword ptr [esi + 0x9ec]
         fadd dword ptr [esi + 0xab0]
         fstp dword ptr [esi + 0xab0]
-        mov eax, dword ptr [startup_flag_006573f8]
+        mov eax, dword ptr [application_state_006573e8 + 0x10]
         test eax, eax
         je L_004a1900_206
         fld dword ptr [esp + 0x10]

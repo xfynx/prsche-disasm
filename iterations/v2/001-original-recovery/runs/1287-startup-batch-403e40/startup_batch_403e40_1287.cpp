@@ -241,7 +241,7 @@ L_00403e40_1ff:
         push eax
         push edx
         call heap_copy_dispatch_005323e0
-        mov eax, dword ptr [session_ext_limit_mode_00657404]
+        mov eax, dword ptr [application_state_006573e8 + 0x1c]
         add esp, 0xc
         cmp eax, ebx
         jne L_00403e40_281
@@ -515,7 +515,7 @@ L_00403e40_4e3:
         add esp, 4
         cmp eax, ebx
         je L_00403e40_573
-        mov ebx, dword ptr [startup_index_006573f4]
+        mov ebx, dword ptr [application_state_006573e8 + 0xc]
         mov ecx, dword ptr [esi + 0x58]
         mov edx, dword ptr [esi + 0x18]
         mov edi, dword ptr [esi + 0x68]
@@ -1398,7 +1398,7 @@ L_00403e40_e8e:
         cmp eax, edi
         je L_00403e40_ef3
         mov edx, dword ptr [esi + 0x58]
-        mov ebx, dword ptr [startup_index_006573f4]
+        mov ebx, dword ptr [application_state_006573e8 + 0xc]
         mov edi, dword ptr [esi + 0x68]
         mov ecx, dword ptr [edx + 4]
         mov edx, dword ptr [esi + 0x18]
@@ -1494,7 +1494,7 @@ L_00403e40_f86:
         cmp eax, edi
         je L_00403e40_1014
         mov edx, dword ptr [esi + 0x58]
-        mov ebx, dword ptr [startup_index_006573f4]
+        mov ebx, dword ptr [application_state_006573e8 + 0xc]
         mov edi, dword ptr [esi + 0x68]
         mov ecx, dword ptr [edx + 4]
         mov edx, dword ptr [esi + 0x18]

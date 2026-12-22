@@ -7,7 +7,7 @@ static const PatchData kDataPatches[] = {
     {0x064, 0x00627e80, reinterpret_cast<const void*>(&porsche::view_slot_table_00627e80)},
     {0x086, 0x00606870, reinterpret_cast<const void*>(&porsche::fe_loop_word_00606870)},
     {0x093, 0x00606ad4, reinterpret_cast<const void*>(&porsche::entry_fe_frame_word_00606ad4)},
-    {0x0e9, 0x006573e8, reinterpret_cast<const void*>(&porsche::application_word_006573e8)},
+    {0x0e9, 0x006573e8, reinterpret_cast<const void*>(&porsche::application_state_006573e8)},
     {0x0f1, 0x00657408, reinterpret_cast<const void*>(&porsche::startup_state_word_00657408)},
     {0x105, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},
     {0x120, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},

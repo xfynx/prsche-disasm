@@ -196,7 +196,7 @@ L_0049dd20_287:
         mov dword ptr [ecx + 0xd94], eax
         jmp L_0049dd20_2e6
 L_0049dd20_2a0:
-        mov edx, dword ptr [application_word_006573f8]
+        mov edx, dword ptr [application_state_006573e8 + 0x10]
         mov esi, 0xc
         cmp edx, ebp
         jne L_0049dd20_2b7
@@ -275,7 +275,7 @@ L_0049dd20_399:
 L_0049dd20_3a3:
         mov byte ptr [ecx + 0xd85], 1
 L_0049dd20_3aa:
-        mov eax, dword ptr [application_word_00657404]
+        mov eax, dword ptr [application_state_006573e8 + 0x1c]
         mov dword ptr [esp + 0x10], 0x437c0000
         cmp eax, ebp
         jle L_0049dd20_3c3

@@ -82,7 +82,7 @@ L_00407ef0_0a4:
         jl L_00407ef0_09d
         push ebx
         call child_004a55a0
-        mov eax, dword ptr [startup_state_006573ec]
+        mov eax, dword ptr [application_state_006573e8 + 0x4]
         add esp, 4
         test eax, eax
         je L_00407ef0_0e5

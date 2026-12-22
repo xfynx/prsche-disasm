@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include "porsche/application_state.hpp"
 
 namespace porsche {
 
@@ -15,7 +16,6 @@ extern void* session_ext_active_list_005e8ac4[64];
 extern std::int32_t session_ext_primary_count_005e8ae8;
 extern void* session_ext_primary_list_005e8e2c[64];
 extern std::int32_t session_ext_speed_mode_006573f0;
-extern std::int32_t session_ext_limit_mode_00657404;
 
 // Original 00405690..004056a1 (18B, __fastcall, ret 0).
 void __fastcall session_extension_a_tick_00405690(void* self, void* unused_edx);

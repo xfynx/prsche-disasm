@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdint>
 #include "porsche/startup_sequence.hpp"
+#include "porsche/application_state.hpp"
 namespace porsche {
 double __cdecl ff_effect_calc_grip_004938a0(const void*);
 void __cdecl symbol_00493aa0(void*);
@@ -49,6 +50,5 @@ extern std::uint32_t word_005d102c;
 extern std::uint32_t word_00628f98;
 extern float float_00628fb0;
 extern std::uint32_t word_00655a0c;
-extern std::uint32_t word_006573f8;
 float __cdecl session_tick_call_0049e440(unsigned int);
 }

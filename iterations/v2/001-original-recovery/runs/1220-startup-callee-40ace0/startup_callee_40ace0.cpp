@@ -64,7 +64,7 @@ L_0040ace0_09c:
         fdivr dword ptr [startup_const_005b24a8]
         fstp dword ptr [edi - 8]
         jl L_0040ace0_05b
-        mov eax, dword ptr [startup_state_006573ec]
+        mov eax, dword ptr [application_state_006573e8 + 0x4]
         test eax, eax
         jne L_0040ace0_11f
         mov eax, dword ptr [startup_count_005e8bf8]
@@ -88,7 +88,7 @@ L_0040ace0_0d8:
         cmp edi, ebx
         mov dword ptr [esp + 0x18], eax
         jne L_0040ace0_116
-        mov edx, dword ptr [startup_index_006573f4]
+        mov edx, dword ptr [application_state_006573e8 + 0xc]
         mov eax, dword ptr [esp + edx*4 + 0x10]
         push eax
         call startup_float_004a53f0

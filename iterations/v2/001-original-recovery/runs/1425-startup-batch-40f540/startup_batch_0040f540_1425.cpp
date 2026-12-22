@@ -6,7 +6,7 @@
 namespace porsche {
 __declspec(naked) void __cdecl startup_403e40_call_0040f540(void* object, std::uint32_t mode) {
     __asm {
-        mov eax, dword ptr [data_006573ec]
+        mov eax, dword ptr [application_state_006573e8 + 0x4]
         sub esp, 0x14
         cmp eax, 4
         push ebx

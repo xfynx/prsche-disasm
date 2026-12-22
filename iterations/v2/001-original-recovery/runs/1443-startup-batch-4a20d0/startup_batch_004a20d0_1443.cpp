@@ -475,7 +475,7 @@ L_004a20d0_5f0:
         push esi
         push edi
         call symbol_004a1dc0
-        mov eax, dword ptr [word_006573f8]
+        mov eax, dword ptr [application_state_006573e8 + 0x10]
         add esp, 0xc
         test eax, eax
         je L_004a20d0_636

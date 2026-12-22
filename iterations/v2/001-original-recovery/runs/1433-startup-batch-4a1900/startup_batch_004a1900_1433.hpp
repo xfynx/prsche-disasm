@@ -1,9 +1,9 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
 #include <cstdint>
+#include "porsche/application_state.hpp"
 namespace porsche {
 extern std::int32_t startup_word_00606ae0;
-extern std::int32_t startup_flag_006573f8;
 extern const float float_table_005d0d50[64];
 extern const float float_table_005d0e4c[64];
 extern const float const_005b23f0;

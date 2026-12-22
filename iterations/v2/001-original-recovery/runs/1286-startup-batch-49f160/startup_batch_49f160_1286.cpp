@@ -649,7 +649,7 @@ L_0049f160_992:
         fmul dword ptr [session_cell_005b2604]
         faddp st(1),st
         fstp dword ptr [esi + 0xe04]
-        mov eax, dword ptr [session_cell_006573f8]
+        mov eax, dword ptr [application_state_006573e8 + 0x10]
         test eax, eax
         je L_0049f160_a2f
         fld dword ptr [esi + 0xdc0]

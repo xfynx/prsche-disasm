@@ -38,10 +38,10 @@ L_00410580_042:
         lea eax, [eax + edx*2]
         shl eax, 7
         mov edi, dword ptr [eax + startup_table_00658200]
-        mov eax, dword ptr [startup_state_006573e8]
+        mov eax, dword ptr [application_state_006573e8]
         cmp eax, 3
         jne L_00410580_08f
-        mov eax, dword ptr [data_00657400]
+        mov eax, dword ptr [application_state_006573e8 + 0x18]
         test eax, eax
         je L_00410580_08f
         mov eax, 0xea

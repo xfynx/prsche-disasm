@@ -75,7 +75,7 @@ void __cdecl session_helper_tick_child_0049af70(void* raw) {
     put(player,0x460,flags);
     U mode=flags&15u;
     put(player,0x464,mode);
-    if (global_006573f8!=0 && (mode==1 || mode==10)) put<U>(player,0x464,2);
+    if (application_state_006573e8.word(0x006573f8u)!=0 && (mode==1 || mode==10)) put<U>(player,0x464,2);
     const std::int32_t segment=get<std::int16_t>(player,8);
     const std::int32_t stride=segment*80;
     const B* const road=get<const B*>(track_road_data_00628bc0,12);

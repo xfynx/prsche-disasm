@@ -113,7 +113,7 @@ L_00462f30_154:
         call frame_query_0046d960
         test eax, eax
         je L_00462f30_237
-        cmp dword ptr [state_006573e8], 9
+        cmp dword ptr [application_state_006573e8], 9
         je L_00462f30_1c5
         mov eax, dword ptr [count_005e8bfc]
         xor edi, edi

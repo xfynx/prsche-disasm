@@ -1,6 +1,7 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
 #include <cstdint>
+#include "porsche/application_state.hpp"
 namespace porsche {
 static_assert(sizeof(void*) == 4, "original x86 pointer ABI");
 
@@ -52,7 +53,6 @@ extern unsigned char session_cell_005b4a74[4];
 extern unsigned char session_cell_005b260c[4];
 extern unsigned char session_cell_005b25e8[4];
 extern unsigned char session_cell_005b2604[4];
-extern unsigned char session_cell_006573f8[4];
 extern unsigned char session_cell_005b4a30[4];
 extern unsigned char session_cell_005b4a70[4];
 extern unsigned char session_cell_005b2464[4];

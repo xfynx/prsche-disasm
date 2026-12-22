@@ -74,7 +74,7 @@ L_00461e80_0df:
         test edx, edx
         je L_00461e80_18c
 L_00461e80_0e7:
-        cmp dword ptr [application_word_006573e8], 3
+        cmp dword ptr [application_state_006573e8], 3
         jne L_00461e80_0fd
         mov eax, dword ptr [startup_state_word_00657408]
         test eax, eax

@@ -62,7 +62,7 @@ L_00405440_0a4:
 L_00405440_0a8:
         mov eax, dword ptr [ecx + eax*4]
 L_00405440_0ab:
-        cmp dword ptr [startup_phase_word_006573f4], 2
+        cmp dword ptr [application_state_006573e8 + 0xc], 2
         jne L_00405440_0bb
         mov dword ptr [ebp - 4], 0x3f800000
 L_00405440_0bb:

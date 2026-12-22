@@ -487,7 +487,7 @@ L_00463410_57f:
         push edx
         push ecx
         call vec3_dot_00532910
-        mov eax, dword ptr [application_word_006573e8]
+        mov eax, dword ptr [application_state_006573e8]
         add esp, 8
         fmul dword ptr [esp + 0xc]
         cmp eax, 3

@@ -74,7 +74,7 @@ L_00410d60_129:
         je L_00410d60_147
         cmp dword ptr [data_00657420], ebp
         je L_00410d60_147
-        cmp dword ptr [data_00657404], ebx
+        cmp dword ptr [application_state_006573e8 + 0x1c], ebx
         jl L_00410d60_147
         mov dword ptr [esi + 0xe24], 0x49b740
 L_00410d60_147:

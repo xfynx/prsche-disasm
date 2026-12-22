@@ -113,7 +113,7 @@ L_00410730_13a:
         add esp, 0x14
         cmp esi, ebx
         je L_00410730_19f
-        cmp dword ptr [startup_state_006573ec], 4
+        cmp dword ptr [application_state_006573e8 + 0x4], 4
         jne L_00410730_19f
         push esi
         push ebp

@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdint>
 #include "porsche/startup_sequence.hpp"
+#include "porsche/application_state.hpp"
 namespace porsche {
 void __cdecl symbol_004a1c70(void*, void*, std::uint32_t);
 void __cdecl symbol_004a1dc0(void*, void*, std::uint32_t);
@@ -25,6 +26,5 @@ extern const float float_005b49b0;
 extern const float float_005b4aa0;
 extern const float float_005b4aa4;
 extern float float_00628fb0;
-extern std::uint32_t word_006573f8;
 void __cdecl session_tick_call_004a20d0(unsigned int, unsigned int, unsigned int);
 }

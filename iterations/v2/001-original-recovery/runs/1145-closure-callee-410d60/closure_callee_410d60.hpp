@@ -1,6 +1,7 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
 #include <cstdint>
+#include "porsche/application_state.hpp"
 namespace porsche {
 void* __cdecl allocate_00531ca0(const char*, std::int32_t, std::uint32_t);
 void __cdecl callee_0049c6c0(void*);
@@ -15,7 +16,6 @@ std::uint32_t __cdecl formatter_compare_005a134b(std::uint32_t, std::uint32_t, c
 void* __fastcall callee_00478ea0(void* self, void* unused_edx, std::uint32_t);
 extern std::uint32_t data_00658080;
 extern std::uint32_t data_00657420;
-extern std::uint32_t data_00657404;
 extern std::uint32_t data_0065741c;
 extern std::uint32_t data_0065b300;
 extern const char string_005cc598[];

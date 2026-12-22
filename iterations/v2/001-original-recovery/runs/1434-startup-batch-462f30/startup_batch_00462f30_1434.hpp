@@ -1,6 +1,7 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
 #include <cstdint>
+#include "porsche/application_state.hpp"
 namespace porsche {
 extern std::uint32_t table_00627e80[256];
 extern void* table_00627ea0[256];
@@ -22,7 +23,6 @@ extern std::uint32_t mode_005e99f4;
 extern std::int32_t count_005e8bfc;
 extern std::uint32_t array_005e8c00[16];
 extern std::uint32_t table_00658294[2048];
-extern std::uint32_t state_006573e8;
 void* __fastcall context_entry_create_00471a50(void* self, void* unused_edx, std::uint32_t);
 std::uint32_t __cdecl frame_query_0046d960();
 std::uint32_t __cdecl frame_value_0046d890();

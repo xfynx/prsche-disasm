@@ -9,7 +9,7 @@ __declspec(naked) void __cdecl session_tick_call_0049f0c0(void* object) {
         mov ecx, dword ptr [esp + 4]
         test byte ptr [ecx + 0x52c], 0x10
         jne L_0049f0c0_097
-        cmp dword ptr [startup_state_006573e8], 3
+        cmp dword ptr [application_state_006573e8], 3
         jne L_0049f0c0_023
         mov eax, dword ptr [startup_state_word_00657408]
         test eax, eax

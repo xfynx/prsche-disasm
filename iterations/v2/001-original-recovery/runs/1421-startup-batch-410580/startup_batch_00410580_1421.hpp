@@ -1,13 +1,12 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
 #include <cstdint>
+#include "porsche/application_state.hpp"
 namespace porsche {
 extern std::uint32_t data_00657430;
 extern void* track_road_data_00628bc0;
 extern std::uint32_t data_00657494;
 extern std::uint32_t startup_table_00658200[];
-extern std::uint32_t startup_state_006573e8;
-extern std::uint32_t data_00657400;
 extern std::int32_t session_ext_primary_count_005e8ae8;
 extern std::uint32_t data_00658080;
 extern std::uint32_t startup_branch_flags[3];

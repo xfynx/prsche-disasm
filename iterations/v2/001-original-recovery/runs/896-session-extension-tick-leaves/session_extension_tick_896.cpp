@@ -17,7 +17,6 @@ void* session_ext_active_list_005e8ac4[64] = {};
 std::int32_t session_ext_primary_count_005e8ae8 = 0;
 void* session_ext_primary_list_005e8e2c[64] = {};
 std::int32_t session_ext_speed_mode_006573f0 = 0;
-std::int32_t session_ext_limit_mode_00657404 = 0;
 
 namespace {
 
@@ -93,7 +92,7 @@ void __cdecl session_extension_budget_assign_00405ad0() {
     if (session_ext_primary_count_005e8ae8 == 1) {
         budget = 3;
     } else {
-        budget = (session_ext_limit_mode_00657404 != 1) ? 4 : 2;
+        budget = (application_state_006573e8.word(0x00657404u) != 1) ? 4 : 2;
     }
 
     if (session_ext_primary_count_005e8ae8 > 0) {
