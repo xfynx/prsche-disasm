@@ -144,7 +144,7 @@ L_00463410_176:
         fld dword ptr [session_scale_005b24a8]
         fsub dword ptr [esi + view_slot_table_00627e80+0xcc]
         fmul dword ptr [sky_effect_c_fifteen_005b243c]
-        call ftol_005a0f98
+        call audio_stream_ftol_005a0f98
         mov ecx, eax
         lea edx, [ecx + 3]
         cmp edi, edx
@@ -357,7 +357,7 @@ L_00463410_3f9:
         fstp st(0)
         fld dword ptr [rectangle_zero_005b23f8]
 L_00463410_40e:
-        call ftol_005a0f98
+        call audio_stream_ftol_005a0f98
         mov edx, dword ptr [ebx + 0xc]
         lea edi, [eax + eax*4]
         fld dword ptr [esi + view_slot_table_00627e80+0x30]
