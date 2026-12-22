@@ -4,6 +4,6 @@
 #include "porsche/formatter_stdio.hpp"
 namespace porsche {
 void* __cdecl callee_005a9d00();
-void* __cdecl callee_005a9b90(void*, void*, void*, int);
+void* __cdecl callee_005a9b90(const char*, const char*, int, void*);
 void* __cdecl callee_005a35ea(void* path, void* mode, int share);
 }

@@ -3,6 +3,6 @@
 #include <cstdint>
 #include "porsche/files.hpp"
 namespace porsche {
-std::uint32_t __cdecl child_00568260(std::uint32_t, std::uint32_t, std::uint32_t);
+std::uint32_t __cdecl child_00568260(const char*, std::uint32_t, void*);
 std::uint32_t __cdecl child_00533f00(std::uint32_t a, std::uint32_t b);
 }

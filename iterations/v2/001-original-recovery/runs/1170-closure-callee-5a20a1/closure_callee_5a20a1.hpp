@@ -3,6 +3,6 @@
 #include <cstdint>
 #include "porsche/formatter_stdio.hpp"
 namespace porsche {
-std::int32_t __cdecl child_005a20d0(std::int32_t, std::int32_t, std::int32_t, std::int32_t);
+std::uint32_t __cdecl child_005a20d0(const void*, std::uint32_t, std::uint32_t, void*);
 std::int32_t __cdecl child_005a20a1(std::int32_t a, std::int32_t b, std::int32_t c, std::int32_t d);
 }

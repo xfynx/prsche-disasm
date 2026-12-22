@@ -9,7 +9,7 @@ __declspec(naked) int __cdecl child_005ae591(std::uint32_t fd, std::int32_t size
         push ebp
         mov ebp, esp
         mov eax, 0x1004
-        call callee_005a1e90
+        call child_005a1e90
         push ebx
         push esi
         xor esi, esi

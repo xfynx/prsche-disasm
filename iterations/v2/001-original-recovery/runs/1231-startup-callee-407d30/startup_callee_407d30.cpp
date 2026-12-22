@@ -13,50 +13,50 @@ __declspec(naked) void __cdecl child_00407d30(void* object) {
         push edi
         mov edi, dword ptr [esp + 0x38]
         push edi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         add esp, 4
         mov esi, offset startup_table_005e67c0+4
 L_00407d30_019:
         push edi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x40], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x1c], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x24], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov ebp, eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x30], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x38], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x40], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x4c], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov ebx, eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x58], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x60], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         push edi
         mov dword ptr [esp + 0x68], eax
-        call tiny_pop_004a55d0
+        call child_004a55d0
         mov ecx, dword ptr [esp + 0x70]
         add esp, 0x38
         mov edx, dword ptr [ecx*4 + startup_selector_005cc1a4]

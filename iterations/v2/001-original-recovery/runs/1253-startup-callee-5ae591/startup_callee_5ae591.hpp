@@ -6,7 +6,7 @@
 #include "porsche/formatter_lowio.hpp"
 #include "porsche/render_loader.hpp"
 namespace porsche {
-void callee_005a1e90();
+void __cdecl child_005a1e90();
 std::int32_t __cdecl crt_setmode_005aea10(std::uint32_t,std::uint32_t);
 extern void* import_SetEndOfFile_005b2240;
 int __cdecl child_005ae591(std::uint32_t fd, std::int32_t size);
