@@ -20,6 +20,6 @@ void __cdecl session_helper_tick_child_0049af70(void*);
 void __cdecl vec3_add_batch_00532300(int, const float*, const float*, float*);
 void __cdecl math_helper_00532330(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
 void __cdecl math_helper_00532360(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
-void __cdecl math_helper_005328d0(std::uint32_t, std::uint32_t);
+void __cdecl vec3_normalize_005328d0(const float*, float*);
 void __cdecl startup_frame_call_004a1510(void* frame);
 }

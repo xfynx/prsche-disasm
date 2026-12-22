@@ -32,15 +32,15 @@ __declspec(naked) void __cdecl startup_frame_call_004a1510(void* frame) {
         mov dword ptr [esp + 0x58], eax
         lea esi, [eax + 0x34]
         rep movsd
-        call math_helper_005328d0
+        call vec3_normalize_005328d0
         lea eax, [ebp + 0x370]
         push eax
         push eax
-        call math_helper_005328d0
+        call vec3_normalize_005328d0
         lea eax, [ebp + 0x37c]
         push eax
         push eax
-        call math_helper_005328d0
+        call vec3_normalize_005328d0
         lea edi, [ebp + 0x490]
         mov ecx, 9
         mov esi, ebx

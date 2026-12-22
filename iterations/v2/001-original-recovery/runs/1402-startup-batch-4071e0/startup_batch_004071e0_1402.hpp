@@ -7,6 +7,6 @@ extern std::uint32_t audio_coded_quarter_005b2468;
 extern float startup_distance_limit_005b25c8;
 extern float startup_distance_scale_005b25c0;
 extern const char startup_distance_text_005cc160[];
-void __cdecl startup_service_noop_00516950(const char*, double);
+void __cdecl startup_service_noop_00516950();
 unsigned int __cdecl startup_403e40_call_004071e0(void* object);
 }

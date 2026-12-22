@@ -68,11 +68,11 @@ L_00410430_066:
         mov dword ptr [edx + 4], eax
         mov ecx, dword ptr [ecx + 8]
         mov dword ptr [edx + 8], ecx
-        call callee_00532880
+        call vec3_cross_00532880
         push esi
         push edi
         push ebp
-        call callee_00532880
+        call vec3_cross_00532880
         push ebp
         call callee_004a4810
         lea edi, [ebx + 0x3b8]
