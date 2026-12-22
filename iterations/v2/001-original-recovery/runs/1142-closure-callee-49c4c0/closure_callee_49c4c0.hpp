@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void __cdecl callee_004dba70(const char* format,std::uint32_t value);
+void __cdecl child_004dba70(const char* format,void* value);
 extern std::uint32_t data_00628f80;
 extern std::uint32_t data_00628f84;
 extern const char string_005d0c58[];

@@ -9,7 +9,7 @@ int __cdecl formatter_entry_005a0fbf(char* out,const char* format,...);
 void* __cdecl resource_open_quiet_0059d9b0(const char* path,unsigned int flags);
 void* __cdecl resource_open_0059d8e0(const char* path,unsigned int flags);
 float __cdecl callee_004a2dc0(void* p);
-float __cdecl callee_004a2950(void* p);
+float __cdecl child_004a2950(char const* p);
 void __cdecl heap_copy_dispatch_005323e0(void* dst,const void* src,unsigned int count);
 unsigned int __cdecl free_00531f90(void* p);
 void __cdecl child_0049ca30(void* self);

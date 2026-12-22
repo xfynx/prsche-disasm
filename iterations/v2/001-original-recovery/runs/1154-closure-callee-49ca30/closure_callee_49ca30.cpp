@@ -80,7 +80,7 @@ L_0049ca30_09f:
         mov esi, dword ptr [edi + 0x760]
         add edx, 0x2a8
         push edx
-        call callee_004a2950
+        call child_004a2950
         fmul dword ptr [esi + 0x140]
         push 0x130
         push ebx

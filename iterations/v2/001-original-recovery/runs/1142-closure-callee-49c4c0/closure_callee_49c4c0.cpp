@@ -90,7 +90,7 @@ L_0049c4c0_0f9:
 L_0049c4c0_10f:
         push edx
         push offset string_005d0c58
-        call callee_004dba70
+        call child_004dba70
         add esp, 8
         xor esi, esi
 L_0049c4c0_11f:

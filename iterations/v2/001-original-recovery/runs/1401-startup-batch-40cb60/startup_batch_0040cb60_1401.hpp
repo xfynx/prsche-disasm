@@ -4,6 +4,6 @@
 #include <cstdint>
 namespace porsche {
 void __fastcall startup_403e40_call_00403620(void*, void*, void*, void*, void*);
-void __fastcall startup_403e40_call_0040cca0(void*, void*, std::uint32_t, std::uint32_t);
+void __fastcall startup_403e40_call_0040cca0(void*, void*, void*, void*);
 void* __fastcall startup_403e40_call_0040cb60(void* self, void* unused_edx, void* a1, void* a2, void* a3, void* a4, void* a5, void* a6, void* a7, void* a8);
 }

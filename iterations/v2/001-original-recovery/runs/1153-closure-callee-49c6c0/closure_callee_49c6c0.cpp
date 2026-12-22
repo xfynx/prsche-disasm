@@ -221,7 +221,7 @@ L_0049c6c0_16f:
         fstp dword ptr [eax + 0xf4]
 L_0049c6c0_356:
         push esi
-        call callee_0049cb50
+        call child_0049cb50
         add esp, 4
         pop edi
         pop esi

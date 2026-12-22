@@ -15,7 +15,7 @@ std::int32_t __cdecl callee_0040f480(void*, std::uint32_t);
 std::int32_t __fastcall track_segment_advance_004817d0(void*, void*, std::int32_t, std::int32_t, std::int32_t);
 void __cdecl startup_frame_call_0049e220(void*);
 void __stdcall callee_00403450(std::uint32_t, void*);
-void __cdecl startup_frame_call_0049b090(void*, void*, void*, void*);
+void __cdecl startup_frame_call_0049b090(unsigned int, unsigned int, unsigned int, unsigned int);
 void __cdecl view_slot_camera_transform_004618b0(std::int32_t);
 void __cdecl callee_0040f400(void*);
 void __cdecl startup_403e40_call_0040f540(void* object, std::uint32_t mode);

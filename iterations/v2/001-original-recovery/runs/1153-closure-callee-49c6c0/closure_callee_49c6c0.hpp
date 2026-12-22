@@ -23,6 +23,6 @@ void* __cdecl resource_open_quiet_0059d9b0(const char*,unsigned int);
 void* __cdecl resource_open_0059d8e0(const char*,unsigned int);
 int __cdecl resource_predicate_unrooted_00561ba0(const char*);
 unsigned int __cdecl free_00531f90(void*);
-void __cdecl callee_0049cb50(void*);
+void __cdecl child_0049cb50(void*);
 void __cdecl child_0049c6c0(void* self);
 }

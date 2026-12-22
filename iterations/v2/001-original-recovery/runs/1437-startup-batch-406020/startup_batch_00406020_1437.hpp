@@ -17,6 +17,6 @@ void __cdecl startup_call_00407820(std::uint32_t);
 void* __fastcall startup_403e40_call_0040b5d0(void*,void*,void*);
 std::uint32_t __cdecl startup_call_00407030(std::uint32_t);
 std::uint32_t __fastcall startup_call_00405ed0(void*,void*,std::uint32_t);
-void* __fastcall tiny_pair_a_0040cb40(void*,void*,unsigned int);
+void __fastcall tiny_pair_a_0040cb40(void*,void*,unsigned int);
 void __fastcall session_extension_c_tick_00406020(void* self, void* unused_edx);
 }

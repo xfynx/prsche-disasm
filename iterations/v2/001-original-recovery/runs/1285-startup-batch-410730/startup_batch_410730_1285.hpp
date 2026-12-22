@@ -14,7 +14,7 @@ extern float session_float_005b273c;
 extern float session_float_005b2738;
 
 // Direct call boundaries of the 1581-byte reset body.
-void __cdecl startup_frame_reset_0040f0b0(std::uint32_t self);
+void __cdecl startup_frame_reset_0040f0b0(void* self);
 void __fastcall startup_frame_init_00473210(void* self, void* unused_edx, std::uint32_t value);
 void __cdecl startup_frame_call_004a1280(std::uint32_t, std::uint32_t);
 void __cdecl startup_frame_call_0049b510(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);

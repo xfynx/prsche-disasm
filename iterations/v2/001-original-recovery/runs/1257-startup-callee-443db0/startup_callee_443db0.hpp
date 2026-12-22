@@ -3,7 +3,7 @@
 #include <cstdint>
 #include "porsche/formatter_entry.hpp"
 namespace porsche {
-void __cdecl child_00443ca0(void*, void*);
+void __cdecl child_00443ca0(unsigned char const*, unsigned char*);
 void __fastcall child_00447c50(void*, void*, std::uint32_t, std::uint32_t);
 int __cdecl child_00523e20(void*, void*);
 int __fastcall child_00523b00(void*, void*, std::uint32_t, std::uint32_t);
