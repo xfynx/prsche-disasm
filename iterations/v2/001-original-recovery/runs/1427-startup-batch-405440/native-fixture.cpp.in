@@ -1,0 +1,206 @@
+// One 522-byte body at 00405440 versus the original PE bytes. The scene list,
+// view slot objects, render context, service pointers and scratch words are
+// proof-only transport: the arena reproduces the original absolute offsets and
+// no production data ownership is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_batch_00405440_1427.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+enum{LOG_CAP=4096};
+static U logs[LOG_CAP],saved_logs[LOG_CAP];
+static unsigned short test_cw;
+static U self_ptr;
+static U saved_cells[16],saved_list[8],saved_views[4];
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info){
+ std::printf("fault at %08x code=%08x case=%u scenario=%u logs=%u\n",U(reinterpret_cast<std::uintptr_t>(info->ExceptionRecord->ExceptionAddress)),info->ExceptionRecord->ExceptionCode,cases,scenario,log_count);
+ std::fflush(stdout);ExitProcess(11);return EXCEPTION_EXECUTE_HANDLER;
+}
+static void word(U v){require(log_count<LOG_CAP,"log capacity");logs[log_count++]=v;}
+static U offset(const void* p){
+ U a=addr(p),base=addr(arena);
+ return (a>=base&&a<base+sizeof arena)?a-base:0xffffffffu;
+}
+
+namespace porsche {
+std::int32_t startup_scene_count_005e8b58;
+std::uint32_t startup_scene_list_005e8bac[8];
+std::uint32_t startup_render_context_00628bc0;
+std::uint32_t view_slot_objects_005e6774[4];
+std::int32_t startup_phase_word_006573f4;
+std::uint32_t startup_sequence_word_00606ac0;
+std::uint32_t startup_sequence_word_00606ac4;
+const float const_005b23f8=0.0f;
+const float const_005b242c=1.5f;
+std::uint32_t render_service_005e752c;
+std::int32_t random_state_005d102c;
+std::int32_t random_seed_005d1028;
+std::int32_t random_value_00655a0c;
+std::int32_t __cdecl startup_403e40_call_00403120(std::uint32_t a,std::uint32_t b){
+ word(0x403120);word(a);word(b);return (scenario&1)?1:0;
+}
+std::int16_t __fastcall track_segment_advance_004817d0(void* self,void* unused_edx,std::int32_t a,std::int32_t b,std::int32_t c){
+ word(0x4817d0);word(offset(self));word(U(reinterpret_cast<std::uintptr_t>(unused_edx)));word(U(a));word(U(b));word(U(c));
+ return static_cast<std::int16_t>(scenario%5+5+scenario%3);
+}
+std::int32_t __fastcall startup_403e40_call_0040e4b0(void* self,void* unused_edx,std::uint32_t a,std::uint32_t b){
+ word(0x40e4b0);word(offset(self));word(U(reinterpret_cast<std::uintptr_t>(unused_edx)));word(a);word(b);return (scenario%4==1)?-1:static_cast<std::int32_t>(scenario%5);
+}
+std::int32_t __cdecl startup_403e40_call_00407cc0(std::uint32_t a){
+ word(0x407cc0);word(a);return scenario&1;
+}
+std::int32_t __fastcall startup_403e40_call_0040e5a0(void* self,void* unused_edx,std::uint32_t a,std::uint32_t b){
+ word(0x40e5a0);word(offset(self));word(U(reinterpret_cast<std::uintptr_t>(unused_edx)));word(a);word(*reinterpret_cast<U*>(b));return 0;
+}
+} // namespace porsche
+
+static void prime_stack(){volatile U buf[0x80];for(U i=0;i<0x80;++i)buf[i]=0xcdcdcdcdu;}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f,const char* who){
+ gr=R{};
+ prime_stack();
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.before,esp
+  mov gr.b0,ebx
+  mov gr.s0,esi
+  mov gr.d0,edi
+  mov gr.p0,ebp
+  cld
+  mov ecx,24
+L_00405440_pad:
+  push 0x12345678
+  dec ecx
+  jne L_00405440_pad
+  mov ecx,dword ptr [self_ptr]
+  mov edx,0x11111111
+  mov eax,f
+  call eax
+  add esp,0x60
+  mov gr.result,eax
+  fnstcw gr.cw
+  fnstsw gr.sw
+  mov gr.after,esp
+  mov gr.b1,ebx
+  mov gr.s1,esi
+  mov gr.d1,edi
+  mov gr.p1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1
+  fnclex}
+ if(!(gr.b0==gr.b1&&gr.s0==gr.s1&&gr.d0==gr.d1&&gr.p0==gr.p1)){U* sl=reinterpret_cast<U*>(gr.before);std::printf("who %s regs b %08x %08x s %08x %08x d %08x %08x p %08x %08x slots %08x %08x %08x ret %08x logs %u:",who,gr.b0,gr.b1,gr.s0,gr.s1,gr.d0,gr.d1,gr.p0,gr.p1,sl[-36],sl[-37],sl[-38],sl[-24],log_count);for(U q=(log_count>24)?log_count-24:0;q<log_count;++q)std::printf(" %08x",logs[q]);std::printf("\n");}
+ require(gr.before==gr.after,"stack cleanup");require(gr.b0==gr.b1&&gr.s0==gr.s1&&gr.d0==gr.d1&&gr.p0==gr.p1,"nonvolatile registers");
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ B* scene=arena+0x1000;B* view=arena+0x5000;B* self=arena+0x6000;B* ctx=arena+0x6100;B* aux=arena+0x6200;B* svc=arena+0x6300;
+ porsche::startup_scene_count_005e8b58=1+(scenario&3);
+ for(U i=0;i<8;++i)porsche::startup_scene_list_005e8bac[i]=addr(scene+(i&3)*0x1000);
+ for(U i=0;i<4;++i){
+  B* o=scene+i*0x1000;
+  *reinterpret_cast<U*>(o+0x520)=i;
+  *reinterpret_cast<B*>(o+0x52c)=(scenario%3==1)?0:1;
+  *reinterpret_cast<std::int16_t*>(o+8)=static_cast<std::int16_t>(scenario-3);
+  *reinterpret_cast<float*>(o+0xec0)=(scenario&1)?0.5f:-0.25f;
+ }
+ for(U i=0;i<4;++i){
+  B* v=view+i*0x200;
+  *reinterpret_cast<U*>(v+0x78)=static_cast<U>((i+scenario)%2);
+  *reinterpret_cast<U*>(v+0x84)=scenario*3+i;
+  *reinterpret_cast<U*>(v+0x9c)=addr(aux);
+  *reinterpret_cast<U*>(v+4)=addr(svc);
+  *reinterpret_cast<U*>(v+0x68)=scenario+0x100;
+  *reinterpret_cast<U*>(v+0x88)=scenario%5;
+  for(U k=0;k<4;++k)*reinterpret_cast<U*>(v+k*4+0x70)=scenario+k;
+  porsche::view_slot_objects_005e6774[i]=addr(v);
+ }
+ *reinterpret_cast<U*>(self+0x18)=scenario%4;
+ self_ptr=addr(self);
+ for(U k=0;k<4;++k)*reinterpret_cast<U*>(aux+k*4)=scenario*11+k;
+ *reinterpret_cast<std::int16_t*>(svc+8)=static_cast<std::int16_t>(scenario*2);
+ porsche::startup_render_context_00628bc0=addr(ctx);
+ porsche::startup_phase_word_006573f4=(scenario%3==0)?2:0;
+ porsche::startup_sequence_word_00606ac0=scenario+9;
+ porsche::startup_sequence_word_00606ac4=(scenario%5==0)?0u:(0x2c0u+scenario);
+ porsche::render_service_005e752c=addr(arena+0x6400);
+ porsche::random_state_005d102c=static_cast<std::int32_t>(scenario+1);
+ porsche::random_seed_005d1028=static_cast<std::int32_t>(scenario*13+7);
+ porsche::random_value_00655a0c=0;
+}
+static void save_globals(){
+ saved_cells[0]=U(porsche::startup_scene_count_005e8b58);
+ saved_cells[1]=porsche::startup_render_context_00628bc0;
+ saved_cells[2]=U(porsche::startup_phase_word_006573f4);
+ saved_cells[3]=porsche::startup_sequence_word_00606ac0;
+ saved_cells[4]=porsche::startup_sequence_word_00606ac4;
+ std::memcpy(&saved_cells[5],&porsche::const_005b23f8,4);
+ std::memcpy(&saved_cells[6],&porsche::const_005b242c,4);
+ saved_cells[7]=porsche::render_service_005e752c;
+ saved_cells[8]=U(porsche::random_state_005d102c);
+ saved_cells[9]=U(porsche::random_seed_005d1028);
+ saved_cells[10]=U(porsche::random_value_00655a0c);
+ std::memcpy(saved_list,porsche::startup_scene_list_005e8bac,sizeof saved_list);
+ std::memcpy(saved_views,porsche::view_slot_objects_005e6774,sizeof saved_views);
+}
+static void run(void** original){
+ ++cases;init();invoke(original[0],"original");R a=gr;
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ save_globals();
+ init();invoke(reinterpret_cast<void*>(&porsche::startup_403e40_call_00405440),"native");R b=gr;
+ if(saved_count!=log_count)std::printf("log length %u vs %u case=%u scenario=%u\n",saved_count,log_count,cases,scenario);
+ for(U i=0;i<saved_count&&i<log_count;++i)if(saved_logs[i]!=logs[i]){std::printf("log diff at %u: %08x vs %08x case=%u scenario=%u\n",i,saved_logs[i],logs[i],cases,scenario);break;}
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena and unknown bytes");
+ require(saved_cells[0]==U(porsche::startup_scene_count_005e8b58)&&saved_cells[1]==porsche::startup_render_context_00628bc0&&saved_cells[2]==U(porsche::startup_phase_word_006573f4)&&saved_cells[3]==porsche::startup_sequence_word_00606ac0&&saved_cells[4]==porsche::startup_sequence_word_00606ac4&&!std::memcmp(&saved_cells[5],&porsche::const_005b23f8,4)&&!std::memcmp(&saved_cells[6],&porsche::const_005b242c,4)&&saved_cells[7]==porsche::render_service_005e752c&&saved_cells[8]==U(porsche::random_state_005d102c)&&saved_cells[9]==U(porsche::random_seed_005d1028)&&saved_cells[10]==U(porsche::random_value_00655a0c),"data cells");
+ require(!std::memcmp(saved_list,porsche::startup_scene_list_005e8bac,sizeof saved_list)&&!std::memcmp(saved_views,porsche::view_slot_objects_005e6774,sizeof saved_views),"pointer tables");
+ require(a.result==b.result,"used return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_data(B* p,U off,U expected,U target){require(rd(p+off)==expected,"raw data identity");std::memcpy(p+off,&target,4);}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel32=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel32,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter(fault_report);
+ static B original_405440[]={@BODY_00405440@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_405440,sizeof original_405440);
+ patch_data(pages,0x007,0x005e8b58,addr(&porsche::startup_scene_count_005e8b58));
+ patch_data(pages,0x020,0x005e8bac,addr(&porsche::startup_scene_list_005e8bac));
+ patch_data(pages,0x044,0x00628bc0,addr(&porsche::startup_render_context_00628bc0));
+ patch_data(pages,0x04e,0x005e6774,addr(&porsche::view_slot_objects_005e6774));
+ patch_data(pages,0x0ad,0x006573f4,addr(&porsche::startup_phase_word_006573f4));
+ patch_data(pages,0x0bd,0x00606ac4,addr(&porsche::startup_sequence_word_00606ac4));
+ patch_data(pages,0x0e2,0x005b23f8,addr(&porsche::const_005b23f8));
+ patch_data(pages,0x156,0x005e752c,addr(&porsche::render_service_005e752c));
+ patch_data(pages,0x16d,0x005b242c,addr(&porsche::const_005b242c));
+ patch_data(pages,0x17b,0x005d102c,addr(&porsche::random_state_005d102c));
+ patch_data(pages,0x183,0x005d1028,addr(&porsche::random_seed_005d1028));
+ patch_data(pages,0x188,0x00655a0c,addr(&porsche::random_value_00655a0c));
+ patch_data(pages,0x19e,0x005d1028,addr(&porsche::random_seed_005d1028));
+ patch_data(pages,0x1f5,0x005e752c,addr(&porsche::render_service_005e752c));
+ patch_call(pages,0x00405440,0x091,0x00403120,addr(&porsche::startup_403e40_call_00403120));
+ patch_call(pages,0x00405440,0x109,0x004817d0,addr(&porsche::track_segment_advance_004817d0));
+ patch_call(pages,0x00405440,0x15c,0x0040e4b0,addr(&porsche::startup_403e40_call_0040e4b0));
+ patch_call(pages,0x00405440,0x1ae,0x00407cc0,addr(&porsche::startup_403e40_call_00407cc0));
+ patch_call(pages,0x00405440,0x1fe,0x0040e5a0,addr(&porsche::startup_403e40_call_0040e5a0));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
