@@ -3,5 +3,5 @@
 #include <cstdint>
 #include "porsche/fe_stream.hpp"
 namespace porsche {
-void __stdcall child_0056dae0(void* block);
+int __stdcall child_0056dae0(void* block);
 }

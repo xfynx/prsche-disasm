@@ -9,7 +9,7 @@ extern std::uint32_t data_00658080;
 extern std::uint32_t startup_branch_flags[3];
 extern const float render_surface_half_005b23f0;
 extern unsigned char session_cell_005b2448[4];
-std::int16_t __fastcall track_segment_advance_004817d0(void*,void*,std::int32_t,std::int32_t,std::int32_t);
+std::int32_t __fastcall track_segment_advance_004817d0(void*,void*,std::int32_t,std::int32_t,std::int32_t);
 int __cdecl callee_0040e650(void);
 void __cdecl startup_frame_call_00410580(std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t);
 }

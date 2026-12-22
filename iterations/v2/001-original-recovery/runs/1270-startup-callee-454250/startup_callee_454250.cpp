@@ -4,7 +4,7 @@
 #error Original instruction ABI requires MSVC x86
 #endif
 namespace porsche {
-__declspec(naked) void __fastcall child_00454250(void* self, void* unused_edx, void* arg1, void* arg2, std::uint32_t arg3) {
+__declspec(naked) void* __fastcall child_00454250(void* self, void* unused_edx, void* arg1, void* arg2, std::uint32_t arg3) {
     __asm {
         sub esp, 0x24
         mov eax, dword ptr [esp + 0x28]

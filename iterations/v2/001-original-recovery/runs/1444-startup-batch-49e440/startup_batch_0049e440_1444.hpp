@@ -8,7 +8,7 @@ double __cdecl ff_effect_calc_grip_004938a0(const void*);
 void __cdecl symbol_00493aa0(void*);
 void __cdecl symbol_0049d9b0(void*);
 void __cdecl symbol_0049daf0(void*);
-std::int32_t __cdecl audio_stream_ftol_005a0f98();
+__int64 __cdecl audio_stream_ftol_005a0f98();
 extern const float float_005b23f0;
 extern const float float_005b23f8;
 extern const float float_005b2400;

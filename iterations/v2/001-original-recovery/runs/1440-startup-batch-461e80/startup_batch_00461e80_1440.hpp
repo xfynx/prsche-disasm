@@ -22,7 +22,7 @@ extern void* track_road_data_00628bc0;
 extern std::uint8_t view_slot_table_00627e80[0x218];
 extern std::uint8_t view_mode_camera_presets_005cf610[21*16];
 std::uint8_t __cdecl view_slot_height_query_00461370(std::int32_t, const float*, float*);
-std::int16_t __fastcall track_segment_advance_004817d0(void*, void*, std::int32_t, std::int32_t, std::int32_t);
+std::int32_t __fastcall track_segment_advance_004817d0(void*, void*, std::int32_t, std::int32_t, std::int32_t);
 void __cdecl vec3_add_batch_00532300(int, const float*, const float*, float*);
 void __cdecl vec3_scale_batch_00532360(int, const float*, float, float*);
 void __cdecl transform_vectors_00532a40(std::int32_t, const float*, const void*, float*);
