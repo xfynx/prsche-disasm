@@ -12,5 +12,5 @@ void __cdecl callee_00406cd0(void*);
 float __cdecl callee_004173c0(void*);
 float __cdecl callee_00417680(void*);
 void __cdecl callee_0040ebb0(void*);
-void __fastcall startup_403e40_call_00407af0(void*, void*, void*, int, int, float, void const*);
+void __cdecl startup_403e40_call_00407af0(void*, int, int, float, void const*);
 }

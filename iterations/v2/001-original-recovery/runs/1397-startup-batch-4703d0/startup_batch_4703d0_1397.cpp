@@ -32,7 +32,7 @@ __declspec(naked) void __cdecl startup_frame_call_004703d0(std::uint32_t object)
         jne L_004703d0_082
         push edi
         mov ecx, esi
-        call startup_object_value_0046af50
+        call camera_elem_u32_7c_0046af50
         mov eax, dword ptr [esi]
         mov edi, dword ptr [world_registry_00628bd4]
         lea ecx, [esp + 0x14]
@@ -47,7 +47,7 @@ __declspec(naked) void __cdecl startup_frame_call_004703d0(std::uint32_t object)
         call dword ptr [edx + 0x38]
         push eax
         mov ecx, esi
-        call startup_object_value_0046af50
+        call camera_elem_u32_7c_0046af50
         push eax
         mov ecx, edi
         call startup_register_call_00483290

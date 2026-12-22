@@ -6,7 +6,7 @@ One 296-byte body at `00407890..004079b7` (75 instructions, one exit at `0040792
 
 ## Recovered behavior
 
-`void __fastcall startup_403e40_call_00407890(void*, void*, void* object, int index, int mode, int flag, int factor)`; the decorated name is `?startup_403e40_call_00407890@porsche@@YIXPAX0@Z`. The two register arguments are never read (ECX is overwritten by the road pointer at entry). Five stack arguments, caller-cleaned stack (`ret`).
+`void __cdecl startup_403e40_call_00407890(void* object, int index, int mode, int flag, int factor)`; the decorated name is `?startup_403e40_call_00407890@porsche@@YAXPAXHHHH@Z`. All five arguments are stack-passed: the body reads `[esp+4..0x14]` and never reads ECX or EDX as inputs (ECX is overwritten by the road pointer at entry and EDX is derived). The original body ends in a plain `ret` and the caller cleans 0x14 bytes (`add esp, 0x14` at `00403e40`), so the ABI is caller-cleaned `__cdecl` with five arguments, not `__fastcall`.
 
 - Stores `index & 0xffff` at `[object+8]` and selects `edx` from `startup_branch_flags[2]`: when set, `edx = ([data_00657430] != 0) ? -1 : 1`; otherwise `edx = mode`.
 - Writes that selector to `[object+0xeb0]` and `[object+0xeac]`.

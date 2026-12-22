@@ -19,7 +19,7 @@ void* __fastcall child_0043fef0(void* self, void* unused_edx);
 void __cdecl child_00441070(void* param);
 void* __fastcall child_0044a5e0(void* self, void* unused_edx, void* owner, std::uint32_t capacity);
 void __fastcall child_00447920(void* self, void* unused_edx, void* arg1, std::uint32_t flags);
-void __cdecl callee_00444130(void* a0, void* a1, void* a2, void* a3, void* a4, void* a5, void* a6);
+void __cdecl child_00444130(void* a0, void* a1, unsigned int a2, unsigned int a3, void* a4, int a5, int a6);
 std::uint8_t __fastcall child_005239b0(void* self, void* unused_edx, void* arg);
 int __cdecl child_00523e20(void* a, void* b);
 int __fastcall child_00523ad0(void* self, void* unused_edx, std::uint32_t, std::uint32_t);

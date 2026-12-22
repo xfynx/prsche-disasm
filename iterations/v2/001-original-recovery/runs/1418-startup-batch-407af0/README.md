@@ -6,7 +6,7 @@ One 299-byte body at `00407af0..00407c1a` (70 instructions, one exit at `00407c1
 
 ## Recovered behavior
 
-`void __fastcall startup_403e40_call_00407af0(void*, void*, void* object, int index, int selector, float scale, void const* source)`; the decorated name is `?startup_403e40_call_00407af0@porsche@@YIXPAX0@Z`. The two register arguments are never read. Five stack arguments, caller-cleaned stack (`ret`).
+`void __cdecl startup_403e40_call_00407af0(void* object, int index, int selector, float scale, void const* source)`; the decorated name is `?startup_403e40_call_00407af0@porsche@@YAXPAXHHMPBX@Z`. All five arguments are stack-passed: the body reads them at `[esp+4..0x14]` (offset by its own frame and pushes) and never reads ECX or EDX as inputs. The original body ends in a plain `ret` and the caller cleans 0x14 bytes (`add esp, 0x14` at `00403e40`), so the ABI is caller-cleaned `__cdecl` with five arguments, not `__fastcall`.
 
 - Sets `[object+0x7f] = 1`, stores `index & 0xffff` at `[object+8]`, and derives the selector from `startup_branch_flags[2]`: when set, `([data_00657430] != 0) ? -1 : 1`; otherwise the incoming `selector`.
 - Writes it to `[object+0xeb0]`/`[object+0xeac]`, zeroes `[object+0xeb8]`/`[object+0xec0]`, calls `tiny_zero_fields_0040a990(object)`, then scales the selector as an integer by `scale` (`fild` + `fmul`) into a stack local.

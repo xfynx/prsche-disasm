@@ -64,7 +64,7 @@ L_00406020_09c:
         mov ecx, dword ptr [esi + 4]
         push ecx
         mov ecx, eax
-        call session_object_create_0040de10
+        call startup_403e40_call_0040de10
         mov edi, eax
         jmp L_00406020_0bb
 L_00406020_0b9:
@@ -152,7 +152,7 @@ L_00406020_16a:
         mov edx, dword ptr [esi + 4]
         mov ecx, eax
         push edx
-        call session_object_create_0040de10
+        call startup_403e40_call_0040de10
         mov edi, eax
         jmp L_00406020_189
 L_00406020_187:
@@ -287,7 +287,7 @@ L_00406020_2e7:
         mov edx, dword ptr [esp + 0x10]
         mov ecx, edi
         push edx
-        call startup_call_0040cb40
+        call tiny_pair_a_0040cb40
         mov ecx, dword ptr [esi + 8]
         call session_extension_sub_tick_0040b4d0
         pop edi
@@ -393,7 +393,7 @@ L_00406020_3d9:
         mov ecx, dword ptr [esi + 4]
         push ecx
         mov ecx, eax
-        call session_object_create_0040de10
+        call startup_403e40_call_0040de10
         mov edi, eax
         jmp L_00406020_344
 L_00406020_3fd:

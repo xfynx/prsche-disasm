@@ -59,7 +59,7 @@ L_0043ee10_060:
         push ecx
         push 0
         mov ecx, eax
-        call application_child_init_00454250
+        call child_00454250
         jmp L_0043ee10_0c3
 L_0043ee10_0c1:
         xor eax, eax

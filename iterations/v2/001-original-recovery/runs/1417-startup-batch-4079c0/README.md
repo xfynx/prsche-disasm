@@ -6,7 +6,7 @@ One 297-byte body at `004079c0..00407ae8` (69 instructions, one exit at `00407ae
 
 ## Recovered behavior
 
-`void __fastcall startup_403e40_call_004079c0(void*, void*, void* object, int index, int selector, void const* source3, void const* source9)`; the decorated name is `?startup_403e40_call_004079c0@porsche@@YIXPAX0@Z`. The two register arguments are never read. Five stack arguments, caller-cleaned stack (`ret`).
+`void __cdecl startup_403e40_call_004079c0(void* object, int index, int selector, void const* source3, void const* source9)`; the decorated name is `?startup_403e40_call_004079c0@porsche@@YAXPAXHHPBX1@Z`. All five arguments are stack-passed: the body reads them at `[esp+4..0x14]` (offset by its own frame and pushes) and never reads ECX or EDX as inputs. The original body ends in a plain `ret` and the caller cleans 0x14 bytes (`add esp, 0x14` at `00403e40`), so the ABI is caller-cleaned `__cdecl` with five arguments, not `__fastcall`.
 
 - Stores `index & 0xffff` at `[object+8]` and derives the selector from `startup_branch_flags[2]`: when set, `([data_00657430] != 0) ? -1 : 1`; otherwise the incoming `selector`.
 - Writes it to `[object+0xeb0]` and `[object+0xeac]`, zeroes `[object+0xeb8]`/`[object+0xec0]`, calls `tiny_zero_fields_0040a990(object)`.

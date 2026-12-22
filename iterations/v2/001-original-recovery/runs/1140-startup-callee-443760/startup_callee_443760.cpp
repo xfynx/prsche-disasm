@@ -219,7 +219,7 @@ L_00443760_279:
         push ebx
         push esi
         push edi
-        call callee_00444130
+        call child_00444130
         mov ecx, dword ptr [sky_global_00611610]
         add esp, 0x34
         add ecx, 0x34

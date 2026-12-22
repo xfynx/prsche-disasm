@@ -9,5 +9,5 @@ extern const float sky_block_minimum_005b2580;
 extern const float render_surface_half_005b23f0;
 void __cdecl callee_00407690(void*,int);
 void __cdecl callee_0040af70(void*);
-void __fastcall startup_403e40_call_00407890(void*, void*, void*, int, int, int, int);
+void __cdecl startup_403e40_call_00407890(void*, int, int, int, int);
 }

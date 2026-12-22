@@ -121,13 +121,13 @@ L_00462f30_154:
         jle L_00462f30_228
         mov esi, offset application_audio_source_storage_005e8bfc + 4
 L_00462f30_18b:
-        call frame_value_0046d890
+        call entry_fe_call_0046d890
         mov edx, dword ptr [esi]
         mov dword ptr [edx + 0x10e4], eax
         mov eax, dword ptr [esi]
         mov ecx, dword ptr [eax + 0x10e4]
         push ecx
-        call resource_notify_00413960
+        call entry_fe_call_00413960
         mov eax, dword ptr [application_audio_source_storage_005e8bfc]
         add esp, 4
         inc edi
@@ -151,7 +151,7 @@ L_00462f30_1c5:
         jne L_00462f30_228
         push 0xa
         push esi
-        call startup_route_call_00465790
+        call entry_fe_service_00465790
         add esp, 8
 L_00462f30_228:
         mov dword ptr [entry_count_00606850], 0x14
@@ -191,7 +191,7 @@ L_00462f30_293:
         push ecx
 L_00462f30_2fb:
         push esi
-        call startup_route_call_00465790
+        call entry_fe_service_00465790
         add esp, 8
 L_00462f30_304:
         mov ecx, dword ptr [ebx + table_00627ea0]
