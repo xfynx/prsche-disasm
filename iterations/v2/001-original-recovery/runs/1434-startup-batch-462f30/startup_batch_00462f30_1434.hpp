@@ -26,7 +26,7 @@ std::int32_t __cdecl entry_fe_call_0046d960();
 std::uint32_t __cdecl entry_fe_call_0046d890();
 void __cdecl entry_fe_call_00413960(std::uint32_t);
 void __cdecl entry_fe_service_00465790(std::uint32_t, std::uint32_t);
-void __cdecl startup_route_call_00463c30();
+void __cdecl view_route_finish_00463c30();
 void __cdecl transform_vectors_00532a40(std::int32_t, const float*, const void*, float*);
 void __cdecl vec3_add_batch_00532300(int, const float*, const float*, float*);
 void __cdecl math_helper_00532470(std::uint32_t, std::uint32_t, std::uint32_t);

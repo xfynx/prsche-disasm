@@ -5,7 +5,7 @@
 #include "porsche/application_context_base.hpp"
 #include "porsche/context_effects.hpp"
 namespace porsche {
-int __cdecl callee_0059ddd0(void* out);
+int __cdecl child_0059ddd0(const char* name);
 std::uint32_t __cdecl resource_loadat_quiet_0059db50(const char* name,void* buffer,std::uint32_t max_bytes);
 extern std::uint32_t data_0065b348;
 extern std::uint32_t data_00628f88;

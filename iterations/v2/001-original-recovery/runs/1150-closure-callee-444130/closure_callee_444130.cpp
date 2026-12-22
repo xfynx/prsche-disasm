@@ -22,7 +22,7 @@ __declspec(naked) void __cdecl child_00444130(void* dst, void* src, std::uint32_
         test bl, bl
         je L_00444130_358
         mov eax, 0x41c
-        call callee_005a1e90
+        call child_005a1e90
         mov ebx, esp
         push esi
         add ebx, 0x1f

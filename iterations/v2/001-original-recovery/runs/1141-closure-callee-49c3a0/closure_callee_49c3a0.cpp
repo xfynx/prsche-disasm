@@ -17,7 +17,7 @@ __declspec(naked) void __cdecl child_0049c3a0() {
         call formatter_entry_005a0fbf
         lea edx, [esp + 0x14]
         push edx
-        call callee_0059ddd0
+        call child_0059ddd0
         mov esi, eax
         add esp, 0x14
         test esi, esi

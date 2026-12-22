@@ -85,7 +85,7 @@ L_0040f540_100:
         cmp eax, 3
         jne L_0040f540_114
         fld dword ptr [edi + 0xafc]
-        call ftol_005a0f98
+        call audio_stream_ftol_005a0f98
         mov esi, eax
         jmp L_0040f540_118
 L_0040f540_114:
@@ -128,7 +128,7 @@ L_0040f540_153:
         lea edx, [esp + 0x10]
         push edx
         push esi
-        call callee_00403450
+        call session_read_pair_00403450
         mov eax, dword ptr [esp + 0x10]
         mov edx, dword ptr [track_road_data_00628bc0]
         lea ecx, [esi + esi*4]

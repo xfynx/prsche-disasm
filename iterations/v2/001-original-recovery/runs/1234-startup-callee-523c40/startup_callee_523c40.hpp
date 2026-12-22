@@ -3,7 +3,7 @@
 #include <cstdint>
 namespace porsche {
 void* __stdcall child_0056dac0(std::int32_t size);
-void __stdcall callee_0056dae0(void* p);
+void __stdcall child_0056dae0(void* p);
 char* __cdecl child_00523d70(char* p, char* end);
 char* __cdecl child_00523dc0(char* p);
 void* __cdecl callee_00523c40(void* a, void* b);

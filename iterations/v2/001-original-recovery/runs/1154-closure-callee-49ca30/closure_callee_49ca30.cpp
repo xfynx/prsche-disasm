@@ -69,7 +69,7 @@ L_0049ca30_09f:
         mov ecx, dword ptr [edi + 0x558]
         add ecx, 0x2a8
         push ecx
-        call callee_004a2dc0
+        call child_004a2dc0
         fmul dword ptr [esi]
         add esp, 4
         add esi, 4

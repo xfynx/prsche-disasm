@@ -26,7 +26,7 @@ __declspec(naked) void* __cdecl callee_00523c40(void* a, void* b) {
         mov dword ptr [ebp + 0x190c], eax
         jne L_00523c40_045
         push ebp
-        call callee_0056dae0
+        call child_0056dae0
         pop edi
         pop ebp
         xor eax, eax

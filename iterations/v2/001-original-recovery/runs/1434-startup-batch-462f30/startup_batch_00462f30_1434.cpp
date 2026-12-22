@@ -202,7 +202,7 @@ L_00462f30_304:
         call dword ptr [edx]
         mov dword ptr [ebx + table_00627ea0], ebp
 L_00462f30_31a:
-        call startup_route_call_00463c30
+        call view_route_finish_00463c30
         pop edi
         pop esi
         pop ebp
