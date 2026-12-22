@@ -10,7 +10,7 @@ __declspec(naked) void* __cdecl callee_00523c40(void* a, void* b) {
         push ebp
         push edi
         push 0x1914
-        call callee_0056dac0
+        call child_0056dac0
         mov ebp, eax
         test ebp, ebp
         je L_00523c40_120
@@ -21,7 +21,7 @@ __declspec(naked) void* __cdecl callee_00523c40(void* a, void* b) {
         rep stosd
         lea eax, [ebx + 1]
         push eax
-        call callee_0056dac0
+        call child_0056dac0
         test eax, eax
         mov dword ptr [ebp + 0x190c], eax
         jne L_00523c40_045

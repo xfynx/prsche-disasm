@@ -70,7 +70,7 @@ L_0056d8c0_08b:
         push eax
         push 1
         push ecx
-        call callee_005a20a1
+        call child_005a20a1
         add esp, 0x10
         test eax, eax
         jle L_0056d8c0_0aa

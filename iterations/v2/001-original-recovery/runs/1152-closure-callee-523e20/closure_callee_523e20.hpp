@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-int __cdecl callee_00523fb0(void* a, void* b);
-void __cdecl callee_00523e50(void* a, void* b);
+int __cdecl child_00523fb0(void* table, const char* name);
+void __cdecl child_00523e50(void* table, int index);
 int __cdecl child_00523e20(void* a, void* b);
 }

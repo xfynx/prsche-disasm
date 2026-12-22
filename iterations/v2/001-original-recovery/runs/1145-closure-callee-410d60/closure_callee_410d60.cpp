@@ -27,9 +27,9 @@ __declspec(naked) void __cdecl child_00410d60(void* object, std::int32_t index) 
         call allocate_00531ca0
         push esi
         mov dword ptr [esi + 0x764], eax
-        call callee_0049c6c0
+        call child_0049c6c0
         push esi
-        call callee_0049ca30
+        call child_0049ca30
         push esi
         call child_00406ef0
         push esi

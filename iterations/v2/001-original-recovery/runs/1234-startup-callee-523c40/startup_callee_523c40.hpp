@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void* __stdcall callee_0056dac0(unsigned int size);
+void* __stdcall child_0056dac0(std::int32_t size);
 void __stdcall callee_0056dae0(void* p);
 void* __cdecl callee_00523d70(void* p, void* end);
 void* __cdecl callee_00523dc0(void* p);

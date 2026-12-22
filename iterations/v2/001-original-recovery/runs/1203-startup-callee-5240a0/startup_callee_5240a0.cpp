@@ -19,7 +19,7 @@ __declspec(naked) void* __cdecl child_005240a0(void* self, const char* name) {
         jl L_005240a0_027
         push eax
         push esi
-        call child_005240d0
+        call tiny_slot_array_005240d0
         add esp, 8
         pop edi
         pop esi

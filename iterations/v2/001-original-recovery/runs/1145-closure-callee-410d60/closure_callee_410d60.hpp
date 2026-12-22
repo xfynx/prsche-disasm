@@ -4,8 +4,8 @@
 #include "porsche/application_state.hpp"
 namespace porsche {
 void* __cdecl allocate_00531ca0(const char*, std::int32_t, std::uint32_t);
-void __cdecl callee_0049c6c0(void*);
-void __cdecl callee_0049ca30(void*);
+void __cdecl child_0049c6c0(void* self);
+void __cdecl child_0049ca30(void* self);
 void __cdecl child_00406ef0(void*);
 void __cdecl child_00406d50(void*);
 void* __cdecl startup_network_allocate_0059ef90(std::uint32_t);

@@ -12,7 +12,7 @@ __declspec(naked) void __fastcall child_00523aa0(void* self, void* unused_edx) {
         test eax, eax
         je L_00523aa0_018
         push eax
-        call callee_00523e00
+        call child_00523e00
         add esp, 4
         mov dword ptr [esi], 0
 L_00523aa0_018:

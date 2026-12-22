@@ -3,6 +3,6 @@
 #include <cstdint>
 namespace porsche {
 int __cdecl child_00524030(void* self, const char* name);
-void* __cdecl child_005240d0(void* self, int index);
+unsigned int __cdecl tiny_slot_array_005240d0(unsigned int receiver, unsigned int index);
 void* __cdecl child_005240a0(void* self, const char* name);
 }

@@ -12,14 +12,14 @@ __declspec(naked) int __cdecl child_00523e20(void* a, void* b) {
         mov edi, dword ptr [esp + 0xc]
         push eax
         push edi
-        call callee_00523fb0
+        call child_00523fb0
         mov esi, eax
         add esp, 8
         test esi, esi
         jl L_00523e20_024
         push esi
         push edi
-        call callee_00523e50
+        call child_00523e50
         add esp, 8
 L_00523e20_024:
         mov eax, esi

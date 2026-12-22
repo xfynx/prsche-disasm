@@ -3,6 +3,6 @@
 #include <cstdint>
 namespace porsche {
 void __cdecl heap_copy_dispatch_005323e0(void*, const void*, std::uint32_t);
-int __cdecl callee_005a20a1(void*, std::uint32_t, std::uint32_t, void*);
+std::int32_t __cdecl child_005a20a1(std::int32_t a, std::int32_t b, std::int32_t c, std::int32_t d);
 int __stdcall child_0056d8c0(void* stream, void* destination, int count);
 }
