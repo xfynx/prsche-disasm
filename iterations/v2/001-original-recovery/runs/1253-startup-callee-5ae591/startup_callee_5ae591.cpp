@@ -42,7 +42,7 @@ __declspec(naked) int __cdecl child_005ae591(std::uint32_t fd, std::int32_t size
         call formatter_crt_memset_005abe90
         push 0x8000
         push dword ptr [ebp + 8]
-        call crt_setmode_005aea10
+        call child_005aea10
         add esp, 0x14
         mov dword ptr [ebp + 0xc], eax
 L_005ae591_073:
@@ -74,7 +74,7 @@ L_005ae591_0b0:
 L_005ae591_0b3:
         push dword ptr [ebp + 0xc]
         push dword ptr [ebp + 8]
-        call crt_setmode_005aea10
+        call child_005aea10
         pop ecx
         pop ecx
         jmp L_005ae591_10a

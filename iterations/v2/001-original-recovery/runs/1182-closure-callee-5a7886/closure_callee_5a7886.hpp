@@ -4,6 +4,6 @@
 #include "porsche/formatter_lowio.hpp"
 #include "porsche/formatter_cleanup.hpp"
 namespace porsche {
-std::int32_t __cdecl child_005a78eb(std::uint32_t fd, const void* buffer, std::uint32_t length);
+std::int32_t __cdecl child_005a78eb(std::uint32_t fd, void* buffer, std::uint32_t length);
 std::int32_t __cdecl child_005a7886(std::uint32_t fd, const void* buffer, std::uint32_t length);
 }
