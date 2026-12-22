@@ -46,7 +46,7 @@ L_004031f0_054:
         mov eax, dword ptr [edx]
         lea ecx, [eax*8 + 4]
         mov dword ptr [esi + 8], ecx
-        mov edx, dword ptr [data_00657430]
+        mov edx, dword ptr [application_state_006573e8 + 0x48]
         mov eax, dword ptr [data_0065b2e4]
         push edx
         push 0x657444

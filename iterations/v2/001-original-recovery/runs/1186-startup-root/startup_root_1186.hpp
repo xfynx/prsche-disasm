@@ -51,7 +51,6 @@ extern void* startup_sorted_table_00606acc;
 extern char startup_autobahn_name_005cc7f8[9];
 extern char startup_sorted_table_sc32_005cc7f0[5];
 extern char startup_sorted_table_sc64_005cc7e8[5];
-extern char string_00657444[64];
 void __cdecl view_route_finish_00463c30();
 
 } // namespace porsche

@@ -6,7 +6,7 @@
 namespace porsche {
 __declspec(naked) void __cdecl child_00406d50(void* self) {
     __asm {
-        mov ecx, dword ptr [data_00657430]
+        mov ecx, dword ptr [application_state_006573e8 + 0x48]
         mov eax, dword ptr [esp + 4]
         neg ecx
         sbb ecx, ecx

@@ -11,7 +11,7 @@ __declspec(naked) void __cdecl session_tick_call_0049f0c0(void* object) {
         jne L_0049f0c0_097
         cmp dword ptr [application_state_006573e8], 3
         jne L_0049f0c0_023
-        mov eax, dword ptr [startup_state_word_00657408]
+        mov eax, dword ptr [application_state_006573e8 + 0x20]
         test eax, eax
         jne L_0049f0c0_097
 L_0049f0c0_023:

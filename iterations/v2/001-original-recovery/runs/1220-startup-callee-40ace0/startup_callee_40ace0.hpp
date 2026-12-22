@@ -12,7 +12,6 @@ extern std::uint32_t startup_const_005b24a8;
 extern std::uint32_t startup_table_005e6d88[25];
 extern std::uint32_t startup_count_005e8bf8;
 extern std::uint32_t startup_owner_005e8bd4;
-extern std::uint32_t startup_result_00657410;
 extern std::uint32_t startup_flag_005cc358;
 extern std::uint32_t startup_const_005b2404;
 extern std::uint32_t startup_const_005b2640;

@@ -23,7 +23,7 @@ __declspec(naked) void __fastcall startup_403e40_call_004079c0(void*, void*, voi
         mov dword ptr [esp + 0x1c], 0
         mov dword ptr [esp + 0x20], 0
         je L_004079c0_05c
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         neg eax
         sbb eax, eax
         and al, 0xfe

@@ -1,5 +1,6 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
+#include "porsche/application_state.hpp"
 #include <cstdint>
 namespace porsche {
 extern std::uint32_t data_004a2bc0;
@@ -21,7 +22,6 @@ extern std::uint32_t data_005b4ab4;
 extern std::uint32_t data_005b4ab8;
 extern std::uint32_t data_005b4abc;
 extern std::uint32_t data_005e6e34;
-extern std::uint32_t data_00657430;
 extern const char string_005cc7f8[];
 extern const char string_005cf760[];
 extern const char string_005d0f78[];
@@ -36,7 +36,6 @@ extern const char string_005d1004[];
 extern const char string_005d100c[];
 extern const char string_005d1014[];
 extern const char string_005d101c[];
-extern char string_00657444[64];
 extern std::uint32_t track_table_005e74ac[30];
 std::int32_t __cdecl track_name_code_004a2bc0(const char*);
 std::int32_t __cdecl compare_005ae3c0(const char*, const char*);

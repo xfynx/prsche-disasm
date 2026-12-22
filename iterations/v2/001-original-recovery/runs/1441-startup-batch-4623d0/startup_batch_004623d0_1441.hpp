@@ -1,5 +1,6 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
+#include "porsche/application_state.hpp"
 #include <cstdint>
 namespace porsche {
 extern const float render_surface_half_005b23f0;
@@ -21,7 +22,6 @@ extern std::uint32_t fe_loop_word_00606870;
 extern std::uint32_t frame_reset_word_00606a98;
 extern std::uint32_t entry_fe_frame_word_00606ad4;
 extern void* track_road_data_00628bc0;
-extern std::uint32_t application_word_00657430;
 extern std::uint8_t view_slot_table_00627e80[0x218];
 extern std::uint8_t view_mode_camera_presets_005cf610[21*16];
 std::uint8_t __cdecl view_slot_height_query_00461370(std::int32_t, const float*, float*);

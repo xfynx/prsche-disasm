@@ -3,9 +3,7 @@
 #include <cstdint>
 #include "porsche/application_state.hpp"
 namespace porsche {
-extern std::uint32_t data_00657430;
 extern void* track_road_data_00628bc0;
-extern std::uint32_t data_00657494;
 extern std::uint32_t startup_table_00658200[];
 extern std::int32_t session_ext_primary_count_005e8ae8;
 extern std::uint32_t data_00658080;

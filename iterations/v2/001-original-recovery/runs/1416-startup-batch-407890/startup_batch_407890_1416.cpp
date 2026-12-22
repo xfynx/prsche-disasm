@@ -15,7 +15,7 @@ __declspec(naked) void __fastcall startup_403e40_call_00407890(void*, void*, voi
         mov edx, dword ptr [startup_branch_flags+8]
         test edx, edx
         je L_00407890_02e
-        mov edx, dword ptr [data_00657430]
+        mov edx, dword ptr [application_state_006573e8 + 0x48]
         neg edx
         sbb edx, edx
         and edx, 0xfffffffe

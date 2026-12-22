@@ -29,7 +29,7 @@ __declspec(naked) void __cdecl child_00411130() {
         mov dword ptr [data_005e8ab8], edi
         mov dword ptr [data_005e8b5c], edi
         jle L_00411130_13f
-        mov dword ptr [esp + 0x10], offset startup_slot_storage_0065808c
+        mov dword ptr [esp + 0x10], offset application_state_006573e8 + 0x6a4
         jmp L_00411130_06b
 L_00411130_069:
         xor edi, edi

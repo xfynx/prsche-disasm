@@ -2,6 +2,7 @@
 // Run835: entry_fe_service_00465790 closed cluster (17 functions, 4,563B code,
 // 336B .data table at 005cf610..005cf75f, 76B .bss).
 #pragma once
+#include "porsche/application_state.hpp"
 
 #include <cstdint>
 
@@ -39,7 +40,6 @@ extern void* startup_network_00628c70;
 extern std::uint32_t global_005e99f4;
 extern std::uint32_t fe_loop_word_00606850;
 // Reference into the canonical application state arena at offset 0x48.
-extern std::uint32_t& global_00657430;
 
 void __cdecl view_route_counter_00465cf0(std::int32_t index);
 // Opaque 63B transform wrapper boundary (retains 005df364/005df3e4 outside scope).

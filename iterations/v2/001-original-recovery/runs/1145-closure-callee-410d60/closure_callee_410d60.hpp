@@ -15,8 +15,6 @@ void __fastcall callee_00443db0(void* self, void* unused_edx, void*);
 std::uint32_t __cdecl formatter_compare_005a134b(std::uint32_t, std::uint32_t, const void*, const void*, std::uint32_t);
 void* __fastcall callee_00478ea0(void* self, void* unused_edx, std::uint32_t);
 extern std::uint32_t data_00658080;
-extern std::uint32_t data_00657420;
-extern std::uint32_t data_0065741c;
 extern std::uint32_t data_0065b300;
 extern const char string_005cc598[];
 extern const char string_005cc590[];

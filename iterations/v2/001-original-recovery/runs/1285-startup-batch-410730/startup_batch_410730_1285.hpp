@@ -6,8 +6,6 @@ namespace porsche {
 static_assert(sizeof(void*) == 4, "original x86 pointer ABI");
 
 // Canonical state names from earlier runs (run-local storage).
-extern std::uint32_t data_00657430;
-extern std::uint32_t data_00657494;
 extern void* track_road_data_00628bc0;
 extern unsigned short startup_night_shape_enabled_00628a28;
 

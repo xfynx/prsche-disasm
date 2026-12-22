@@ -11,7 +11,7 @@ __declspec(naked) void __cdecl startup_sequence_call_00414db0() {
         mov esi, 1
         xor edi, edi
         push offset startup_autobahn_name_005cc7f8
-        push offset string_00657444
+        push offset application_state_006573e8 + 0x5c
         mov dword ptr [global_00606a88], esi
         mov dword ptr [frame_reset_word_00606a8c], edi
         mov dword ptr [frame_reset_word_00606a90], edi

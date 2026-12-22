@@ -171,7 +171,7 @@ L_00463c30_0ff:
         test al, al
         je L_00463c30_206
 L_00463c30_1cc:
-        mov eax, dword ptr [data_0065741c]
+        mov eax, dword ptr [application_state_006573e8 + 0x34]
         mov eax, dword ptr [eax*4 + route_object_registry_table_005e8c00]
         mov dword ptr [esi - 0xc2], eax
         mov dword ptr [esi - 0xbe], eax

@@ -92,7 +92,7 @@ L_0040ace0_0d8:
         mov eax, dword ptr [esp + edx*4 + 0x10]
         push eax
         call startup_float_004a53f0
-        fstp dword ptr [startup_result_00657410]
+        fstp dword ptr [application_state_006573e8 + 0x28]
         add esp, 4
 L_0040ace0_116:
         inc edi

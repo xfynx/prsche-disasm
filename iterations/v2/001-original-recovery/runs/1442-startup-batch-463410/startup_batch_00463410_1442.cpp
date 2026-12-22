@@ -55,7 +55,7 @@ L_00463410_078:
         push ecx
         push edx
         call vec3_dot_00532910
-        mov edx, dword ptr [application_word_00657430]
+        mov edx, dword ptr [application_state_006573e8 + 0x48]
         add esp, 8
         test edx, edx
         je L_00463410_0af
@@ -492,7 +492,7 @@ L_00463410_57f:
         fmul dword ptr [esp + 0xc]
         cmp eax, 3
         jne L_00463410_5c8
-        mov eax, dword ptr [startup_state_word_00657408]
+        mov eax, dword ptr [application_state_006573e8 + 0x20]
         test eax, eax
         je L_00463410_5c8
         fstp st(0)

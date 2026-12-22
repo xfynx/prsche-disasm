@@ -41,7 +41,7 @@ __declspec(naked) void* __fastcall startup_403e40_call_0040cb60(void* self, void
         mov dword ptr [esi + 0x88], edx
         mov edx, dword ptr [esi + 4]
         mov dword ptr [esi + 0x8c], eax
-        mov ecx, dword ptr [data_00657430]
+        mov ecx, dword ptr [application_state_006573e8 + 0x48]
         mov edi, dword ptr [edx + 0xeb0]
         mov dword ptr [esi + 0x44], eax
         neg ecx

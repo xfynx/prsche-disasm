@@ -15,7 +15,7 @@ __declspec(naked) void __cdecl startup_route_call_00461e80(unsigned int, unsigne
         push edi
         shl eax, 5
         add eax, ebp
-        mov edi, dword ptr [application_word_00657430]
+        mov edi, dword ptr [application_state_006573e8 + 0x48]
         mov dword ptr [esp + 0x10], 0x3dcccccd
         mov dword ptr [esp + 0x40], 0x3dcccccd
         lea esi, [ebp + eax*2]
@@ -76,7 +76,7 @@ L_00461e80_0df:
 L_00461e80_0e7:
         cmp dword ptr [application_state_006573e8], 3
         jne L_00461e80_0fd
-        mov eax, dword ptr [startup_state_word_00657408]
+        mov eax, dword ptr [application_state_006573e8 + 0x20]
         test eax, eax
         jne L_00461e80_18c
 L_00461e80_0fd:

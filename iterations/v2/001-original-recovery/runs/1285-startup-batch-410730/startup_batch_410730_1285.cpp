@@ -26,7 +26,7 @@ __declspec(naked) void __cdecl frame_player_reset_00410730(unsigned int object, 
         mov dword ptr [ebp + 0xb04], 0x3f7ae148
         mov dword ptr [ebp + 0xb08], 0x3c23d70a
         mov dword ptr [ebp + 0xb0c], ebx
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         neg eax
         sbb eax, eax
         and al, 0xfe
@@ -147,7 +147,7 @@ L_00410730_19f:
         push ecx
         jmp L_00410730_1ff
 L_00410730_1d7:
-        cmp dword ptr [data_00657494], ebx
+        cmp dword ptr [application_state_006573e8 + 0xac], ebx
         je L_00410730_1f4
         mov ecx, dword ptr [track_road_data_00628bc0]
         xor eax, eax
@@ -165,7 +165,7 @@ L_00410730_1f4:
 L_00410730_1ff:
         push ebp
         call startup_frame_call_00410580
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         add esp, 0x10
         cmp eax, ebx
         je L_00410730_21f
@@ -190,7 +190,7 @@ L_00410730_22b:
         fild dword ptr [esp + 0x74]
         add esp, 0x10
         fstp dword ptr [ebp + 0xafc]
-        cmp dword ptr [data_00657494], ebx
+        cmp dword ptr [application_state_006573e8 + 0xac], ebx
         je L_00410730_273
         movsx ecx, word ptr [esi]
         push ecx

@@ -36,7 +36,6 @@ extern std::uint32_t startup_sequence_word_00606ac4;
 extern void* track_road_data_00628bc0;
 extern std::uint32_t session_random_product_00655a0c;
 extern std::int32_t session_ext_speed_mode_006573f0;
-extern std::uint32_t data_00657430;
 extern void* session_extension_d_switch_table_004050a4[10];
 std::uint32_t __fastcall startup_403e40_call_00403850(void*, void*, std::uint32_t, std::uint32_t);
 void __fastcall startup_403e40_call_00403ba0(void*, void*, std::uint32_t, std::uint32_t, std::uint32_t);

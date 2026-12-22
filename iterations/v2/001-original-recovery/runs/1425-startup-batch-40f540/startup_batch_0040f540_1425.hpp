@@ -5,11 +5,9 @@
 namespace porsche {
 extern const float const_005b260c;
 extern const float const_005b24a8;
-extern std::uint32_t data_00657430;
 extern void* track_road_data_00628bc0;
 extern std::uint32_t data_005e671c;
 extern std::uint32_t global_005e99f4;
-extern std::uint32_t data_0065741c;
 std::int32_t __cdecl compare_005ae3c0(const char*, const char*);
 float __cdecl vec3_dot_00532910(const float*, const float*);
 std::int32_t __cdecl ftol_005a0f98();

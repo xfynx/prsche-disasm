@@ -86,7 +86,7 @@ L_00403990_0e2:
         mov eax, dword ptr [flag_005e7544]
         test eax, eax
         je L_00403990_131
-        mov eax, dword ptr [flag_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         neg eax
         sbb eax, eax
         and al, 0xfe

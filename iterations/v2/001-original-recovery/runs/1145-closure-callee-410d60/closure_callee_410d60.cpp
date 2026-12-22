@@ -72,7 +72,7 @@ L_00410d60_113:
 L_00410d60_129:
         test al, 4
         je L_00410d60_147
-        cmp dword ptr [data_00657420], ebp
+        cmp dword ptr [application_state_006573e8 + 0x38], ebp
         je L_00410d60_147
         cmp dword ptr [application_state_006573e8 + 0x1c], ebx
         jl L_00410d60_147
@@ -104,7 +104,7 @@ L_00410d60_175:
         ret
 L_00410d60_189:
         mov ecx, dword ptr [esi + 0x520]
-        mov eax, dword ptr [data_0065741c]
+        mov eax, dword ptr [application_state_006573e8 + 0x34]
         push edi
         cmp ecx, eax
         mov edi, 3

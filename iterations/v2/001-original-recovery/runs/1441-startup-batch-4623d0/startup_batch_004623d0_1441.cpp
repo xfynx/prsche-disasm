@@ -33,7 +33,7 @@ __declspec(naked) void __cdecl startup_route_call_004623d0(unsigned int, unsigne
         mov ecx, dword ptr [ecx + 8]
         mov dword ptr [esp + 0x2c], ecx
         mov edi, dword ptr [ebx + 0xd30]
-        mov ecx, dword ptr [application_word_00657430]
+        mov ecx, dword ptr [application_state_006573e8 + 0x48]
         test edi, edi
         setg dl
         xor edx, ecx

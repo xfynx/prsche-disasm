@@ -1,6 +1,7 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
 #include <cstdint>
+#include "porsche/application_state.hpp"
 #include "porsche/fe_stream.hpp"
 namespace porsche {
 extern const char string_5d0fd4[];
@@ -23,6 +24,5 @@ extern const char string_5d0f98[];
 extern const char string_5d0fa0[];
 extern const char string_5d0d30[];
 extern const char string_5d0f90[];
-extern char string_00657444[64];
 std::int32_t __cdecl track_name_code_004a2bc0(const char* name);
 }

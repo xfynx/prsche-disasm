@@ -34,7 +34,7 @@ L_004a2dc0_034:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_202
-        cmp dword ptr [data_00657430], ebx
+        cmp dword ptr [application_state_006573e8 + 0x48], ebx
         je L_004a2dc0_12b
         mov dword ptr [track_table_005e74ac + 0x0], 0x14
         mov dword ptr [track_table_005e74ac + 0x4], 0x32
@@ -139,7 +139,7 @@ L_004a2dc0_243:
 L_004a2dc0_250:
         fld dword ptr [data_005b4ab0]
 L_004a2dc0_256:
-        cmp dword ptr [data_00657430], ebx
+        cmp dword ptr [application_state_006573e8 + 0x48], ebx
         je L_004a2dc0_2d1
         mov eax, 0x46
         pop edi
@@ -179,7 +179,7 @@ L_004a2dc0_32f:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_550
-        cmp dword ptr [data_00657430], ebx
+        cmp dword ptr [application_state_006573e8 + 0x48], ebx
         je L_004a2dc0_498
         mov eax, 0xc8
         cmp esi, 5
@@ -290,7 +290,7 @@ L_004a2dc0_550:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_7ed
-        mov ecx, dword ptr [data_00657430]
+        mov ecx, dword ptr [application_state_006573e8 + 0x48]
         mov edx, 0x12c
         cmp ecx, ebx
         mov edi, 0x112
@@ -404,7 +404,7 @@ L_004a2dc0_7ed:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_975
-        cmp dword ptr [data_00657430], ebx
+        cmp dword ptr [application_state_006573e8 + 0x48], ebx
         je L_004a2dc0_8aa
         mov dword ptr [track_table_005e74ac + 0x0], ebx
         mov dword ptr [track_table_005e74ac + 0x4], 0x14
@@ -477,7 +477,7 @@ L_004a2dc0_975:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_a98
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov dword ptr [track_table_005e74ac + 0x0], 0x12c
         cmp eax, ebx
         je L_004a2dc0_9db
@@ -535,7 +535,7 @@ L_004a2dc0_a98:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_d10
-        cmp dword ptr [data_00657430], ebx
+        cmp dword ptr [application_state_006573e8 + 0x48], ebx
         je L_004a2dc0_bef
         mov dword ptr [track_table_005e74ac + 0x0], 0x235
         mov dword ptr [track_table_005e74ac + 0x4], 0x262
@@ -624,7 +624,7 @@ L_004a2dc0_d10:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_ea7
-        cmp dword ptr [data_00657430], ebx
+        cmp dword ptr [application_state_006573e8 + 0x48], ebx
         je L_004a2dc0_dd1
         mov dword ptr [track_table_005e74ac + 0x0], 0x2da
         mov dword ptr [track_table_005e74ac + 0x4], 0x33e
@@ -684,7 +684,7 @@ L_004a2dc0_ea7:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_111b
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov dword ptr [track_table_005e74ac + 0x0], 0x32
         cmp eax, ebx
         mov dword ptr [track_table_005e74ac + 0x4], 0xaf
@@ -770,7 +770,7 @@ L_004a2dc0_111b:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_12ce
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov dword ptr [track_table_005e74ac + 0x0], 0x10e
         cmp eax, ebx
         je L_004a2dc0_11f1
@@ -837,7 +837,7 @@ L_004a2dc0_12ce:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_13aa
-        cmp dword ptr [data_00657430], ebx
+        cmp dword ptr [application_state_006573e8 + 0x48], ebx
         je L_004a2dc0_132e
         mov dword ptr [track_table_005e74ac + 0x0], 0x172
         mov dword ptr [track_table_005e74ac + 0x4], 0x226
@@ -881,7 +881,7 @@ L_004a2dc0_13aa:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_14d1
-        cmp dword ptr [data_00657430], ebx
+        cmp dword ptr [application_state_006573e8 + 0x48], ebx
         je L_004a2dc0_1446
         mov dword ptr [track_table_005e74ac + 0x0], 0x26c
         mov dword ptr [track_table_005e74ac + 0x4], 0x258
@@ -937,7 +937,7 @@ L_004a2dc0_14d1:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_1714
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov dword ptr [track_table_005e74ac + 0x0], 0x32
         cmp eax, ebx
         mov dword ptr [track_table_005e74ac + 0x4], 0x96
@@ -1030,7 +1030,7 @@ L_004a2dc0_1714:
         add esp, 8
         test eax, eax
         jne L_004a2dc0_1805
-        cmp dword ptr [data_00657430], ebx
+        cmp dword ptr [application_state_006573e8 + 0x48], ebx
         je L_004a2dc0_1792
         mov dword ptr [track_table_005e74ac + 0x0], 0x262
         mov dword ptr [track_table_005e74ac + 0x4], 0x2a8

@@ -51,7 +51,7 @@ L_00443760_05b:
         push ecx
         mov ecx, dword ptr [sky_global_006115e8]
         call scene_stage_table_load_0044d270
-        push offset data_00657444
+        push offset application_state_006573e8 + 0x5c
         call child_00441070
         mov esi, dword ptr [render_service_ops_005dec08]
         push offset table_005dec18

@@ -1,5 +1,6 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
+#include "porsche/application_state.hpp"
 #include <cstdint>
 #include "porsche/fe_stream.hpp"
 namespace porsche {
@@ -20,8 +21,6 @@ extern const char string_005d0d24[];
 extern const char string_005d0f78[];
 extern const char string_005d0f70[];
 extern const char string_005d0f68[];
-extern char string_00657444[];
-extern std::int32_t global_00657430;
 extern const float float_005b25e0;
 extern const float float_005b25e8;
 extern const float float_005b24e8;

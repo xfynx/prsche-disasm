@@ -1,6 +1,7 @@
 // Porsche.exe SHA256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
 #pragma once
 #include <cstdint>
+#include "porsche/application_state.hpp"
 #include "porsche/fe_stream.hpp"
 namespace porsche {
 void __cdecl startup_table_acquire_0049c3a0();
@@ -11,7 +12,6 @@ void __cdecl child_00410d60(void* object, std::int32_t index);
 void __cdecl startup_sorted_table_insert_00414c30(void* table, std::uint32_t value0, std::uint32_t value1, std::int32_t key);
 extern std::uint32_t data_00658080;
 extern std::uint32_t data_0065807c;
-extern std::uint8_t startup_slot_storage_0065808c[];
 extern const char startup_alloc_name_005cc5b4[];
 extern const char startup_alloc_name_005cc5a4[];
 extern std::uint32_t startup_slot_table_00628fc0[];

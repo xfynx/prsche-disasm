@@ -35,7 +35,7 @@ __declspec(naked) std::int32_t __cdecl track_name_code_004a2bc0(const char* name
         test eax, eax
         jne L_004a2bc0_079
         push offset string_5d0fc4
-        push offset string_00657444
+        push offset application_state_006573e8 + 0x5c
         call compare_005ae3c0
         add esp, 8
         test eax, eax
@@ -48,7 +48,7 @@ L_004a2bc0_079:
         test eax, eax
         jne L_004a2bc0_0a5
         push offset string_5d0fc4
-        push offset string_00657444
+        push offset application_state_006573e8 + 0x5c
         call compare_005ae3c0
         add esp, 8
         test eax, eax

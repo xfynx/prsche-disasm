@@ -6,7 +6,7 @@
 namespace porsche {
 __declspec(naked) void __cdecl startup_frame_call_00410580(std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t) {
     __asm {
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov ecx, dword ptr [track_road_data_00628bc0]
         push ebx
         mov ebx, dword ptr [esp + 0xc]
@@ -16,7 +16,7 @@ __declspec(naked) void __cdecl startup_frame_call_00410580(std::uint32_t,std::ui
         push edi
         mov dword ptr [esp + 0x18], ecx
         je L_00410580_03d
-        mov eax, dword ptr [data_00657494]
+        mov eax, dword ptr [application_state_006573e8 + 0xac]
         test eax, eax
         jne L_00410580_038
         neg ebx

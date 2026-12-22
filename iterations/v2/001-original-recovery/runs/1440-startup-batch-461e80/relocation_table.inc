@@ -1,6 +1,6 @@
 // Generated relocation table from scope-evidence.json. Do not edit.
 static const PatchData kDataPatches[] = {
-    {0x014, 0x00657430, reinterpret_cast<const void*>(&porsche::application_word_00657430)},
+    {0x014, 0x00657430, reinterpret_cast<const void*>(reinterpret_cast<B*>(&porsche::application_state_006573e8)+0x48)},
     {0x03a, 0x00627f3c, reinterpret_cast<const void*>(porsche::view_slot_table_00627e80+0xbc)},
     {0x043, 0x005cf610, reinterpret_cast<const void*>(&porsche::view_mode_camera_presets_005cf610)},
     {0x057, 0x00606a98, reinterpret_cast<const void*>(&porsche::frame_reset_word_00606a98)},
@@ -8,7 +8,7 @@ static const PatchData kDataPatches[] = {
     {0x086, 0x00606870, reinterpret_cast<const void*>(&porsche::fe_loop_word_00606870)},
     {0x093, 0x00606ad4, reinterpret_cast<const void*>(&porsche::entry_fe_frame_word_00606ad4)},
     {0x0e9, 0x006573e8, reinterpret_cast<const void*>(&porsche::application_state_006573e8)},
-    {0x0f1, 0x00657408, reinterpret_cast<const void*>(&porsche::startup_state_word_00657408)},
+    {0x0f1, 0x00657408, reinterpret_cast<const void*>(reinterpret_cast<B*>(&porsche::application_state_006573e8)+0x20)},
     {0x105, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},
     {0x120, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},
     {0x140, 0x005b2468, reinterpret_cast<const void*>(&porsche::audio_coded_quarter_005b2468)},

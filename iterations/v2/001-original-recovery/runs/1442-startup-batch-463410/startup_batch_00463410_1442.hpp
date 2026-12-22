@@ -14,8 +14,6 @@ extern std::uint32_t fe_loop_word_00606870;
 extern std::uint32_t frame_reset_word_00606a98;
 extern std::uint32_t entry_fe_frame_word_00606ad4;
 extern void* track_road_data_00628bc0;
-extern std::uint32_t startup_state_word_00657408;
-extern std::uint32_t application_word_00657430;
 extern std::uint8_t view_slot_table_00627e80[0x218];
 void __cdecl startup_slot_update_00462b80(std::uint32_t, float);
 void __fastcall sector_track_step_00474060(void*, void*, const float*, std::uint8_t);

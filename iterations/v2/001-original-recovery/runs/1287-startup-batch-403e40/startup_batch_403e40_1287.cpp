@@ -275,7 +275,7 @@ L_00403e40_281:
         je L_00403e40_35b
         sub eax, 2
         jne L_00403e40_1252
-        mov ecx, dword ptr [data_00657430]
+        mov ecx, dword ptr [application_state_006573e8 + 0x48]
         mov eax, dword ptr [ebp - 0x60]
         neg ecx
         sbb ecx, ecx
@@ -356,7 +356,7 @@ L_00403e40_329:
         ret
 L_00403e40_35b:
         mov eax, dword ptr [session_random_multiplier_005d102c]
-        mov ebx, dword ptr [data_00657430]
+        mov ebx, dword ptr [application_state_006573e8 + 0x48]
         imul eax, dword ptr [session_random_state_005d1028]
         mov dword ptr [session_random_product_00655a0c], eax
         and eax, 0xffff
@@ -612,7 +612,7 @@ L_00403e40_5f8:
         mov eax, dword ptr [esi + 0x58]
         cmp eax, edi
         jne L_00403e40_6bc
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov ecx, dword ptr [esi + 4]
         neg eax
         sbb eax, eax
@@ -912,7 +912,7 @@ L_00403e40_970:
         cmp eax, 4
         jne L_00403e40_999
 L_00403e40_979:
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov ecx, dword ptr [esi + 4]
         neg eax
         sbb eax, eax
@@ -976,7 +976,7 @@ L_00403e40_a00:
         jne L_00403e40_ada
         cmp dword ptr [esi + 0x54], edi
         je L_00403e40_1252
-        mov ecx, dword ptr [data_00657430]
+        mov ecx, dword ptr [application_state_006573e8 + 0x48]
         mov edx, dword ptr [esi + 4]
         neg ecx
         sbb ecx, ecx
@@ -1087,7 +1087,7 @@ L_00403e40_b0f:
         cmp eax, 4
         jne L_00403e40_bcf
 L_00403e40_b4c:
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov ecx, dword ptr [esi + 4]
         neg eax
         sbb eax, eax
@@ -1184,7 +1184,7 @@ L_00403e40_c18:
 L_00403e40_c30:
         cmp dword ptr [esi + 0x54], edi
         je L_00403e40_ce8
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov ecx, dword ptr [esi + 4]
         neg eax
         sbb eax, eax

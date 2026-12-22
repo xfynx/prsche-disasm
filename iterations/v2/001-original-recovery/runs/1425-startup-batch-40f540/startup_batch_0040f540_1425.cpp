@@ -98,7 +98,7 @@ L_0040f540_118:
         test eax, eax
         jne L_0040f540_153
 L_0040f540_126:
-        mov eax, dword ptr [data_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         mov ecx, dword ptr [track_road_data_00628bc0]
         cmp eax, ebx
         push -1
@@ -151,7 +151,7 @@ L_0040f540_19e:
         cmp eax, 2
         jge L_0040f540_1d1
         mov eax, dword ptr [edi + 0x520]
-        mov ecx, dword ptr [data_0065741c]
+        mov ecx, dword ptr [application_state_006573e8 + 0x34]
         cmp eax, ecx
         jne L_0040f540_1d1
         push ebx

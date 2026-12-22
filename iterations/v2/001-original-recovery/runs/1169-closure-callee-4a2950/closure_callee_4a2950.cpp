@@ -9,7 +9,7 @@ __declspec(naked) float __cdecl child_004a2950(const char* name) {
         push ecx
         push esi
         push offset string_005cc7f8
-        push offset string_00657444
+        push offset application_state_006573e8 + 0x5c
         mov dword ptr [esp + 0xc], 0x3f800000
         call compare_005ae3c0
         add esp, 8
@@ -48,7 +48,7 @@ L_004a2950_070:
         ret
 L_004a2950_079:
         push offset string_005cf760
-        push offset string_00657444
+        push offset application_state_006573e8 + 0x5c
         call compare_005ae3c0
         add esp, 8
         test eax, eax
@@ -120,18 +120,18 @@ L_004a2950_15a:
         ret
 L_004a2950_163:
         push offset string_005d0f88
-        push offset string_00657444
+        push offset application_state_006573e8 + 0x5c
         call compare_005ae3c0
         add esp, 8
         test eax, eax
         jne L_004a2950_18b
-        mov eax, dword ptr [global_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         test eax, eax
         je L_004a2950_268
         jmp L_004a2950_020
 L_004a2950_18b:
         push offset string_005d0f80
-        push offset string_00657444
+        push offset application_state_006573e8 + 0x5c
         call compare_005ae3c0
         add esp, 8
         test eax, eax
@@ -173,12 +173,12 @@ L_004a2950_18b:
         ret
 L_004a2950_218:
         push offset string_005d0f78
-        push offset string_00657444
+        push offset application_state_006573e8 + 0x5c
         call compare_005ae3c0
         add esp, 8
         test eax, eax
         jne L_004a2950_268
-        mov eax, dword ptr [global_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         test eax, eax
         je L_004a2950_268
         mov esi, dword ptr [esp + 0xc]

@@ -3,7 +3,6 @@
 #include <cstdint>
 #include "porsche/application_state.hpp"
 namespace porsche {
-extern std::uint32_t startup_state_word_00657408;
 extern float startup_scale_005b2438;
 extern const float rectangle_zero_005b23f8;
 extern float _DAT_005b24a8;

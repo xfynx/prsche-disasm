@@ -730,7 +730,7 @@ void __cdecl view_route_select_00463260(I slot_index) {
     float dot = vec3_dot_00532910(
         reinterpret_cast<const float*>(car + 0x37cu),
         reinterpret_cast<const float*>(road_base + car_seg * 0x50 + 0x1c));
-    if (global_00657430 != 0u) {
+    if (application_state_006573e8.word(0x00657430u) != 0u) {
         dot = -dot;
     }
     I dir = (dot < 0.0f) ? -1 : 1;

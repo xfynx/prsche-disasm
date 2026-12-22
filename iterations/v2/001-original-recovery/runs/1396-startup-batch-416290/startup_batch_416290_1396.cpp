@@ -21,7 +21,7 @@ __declspec(naked) float __cdecl startup_frame_float_00416290(std::uint32_t eleme
         push esi
         call startup_frame_helper_00481b70
         mov ecx, dword ptr [esp + 4]
-        mov eax, dword ptr [global_00657430]
+        mov eax, dword ptr [application_state_006573e8 + 0x48]
         sub esi, ecx
         mov dword ptr [esp + 4], esi
         pop esi
@@ -34,7 +34,7 @@ __declspec(naked) float __cdecl startup_frame_float_00416290(std::uint32_t eleme
         fmulp st(1),st
         fadd dword ptr [esp + 0x10]
         je L_00416290_078
-        mov eax, dword ptr [global_00657494]
+        mov eax, dword ptr [application_state_006573e8 + 0xac]
         fsubr dword ptr [_DAT_005b24a8]
         test eax, eax
         jne L_00416290_078
