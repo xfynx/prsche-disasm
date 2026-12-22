@@ -5,7 +5,7 @@ namespace porsche {
 void* __cdecl startup_network_allocate_0059ef90(std::uint32_t bytes);
 void __fastcall context_empty_range_00505810(void* self, void* unused_edx, void* arg);
 void* __fastcall scene_stage_table_ctor_0044d0b0(void* self, void* unused_edx, void* owner, std::uint32_t capacity);
-int __cdecl formatter_005a0fbf(char* out, const char* format, ...);
+std::int32_t __cdecl formatter_entry_raw_005a0fbf(char* output, const char* format, const std::uint32_t* raw_arguments);
 void __fastcall scene_stage_table_load_0044d270(void* self, void* unused_edx, const char* path, std::uint32_t zero);
 std::uint8_t __fastcall child_005239b0(void* self, void* unused_edx, void* arg);
 int __cdecl child_00523e20(void* a, void* b);

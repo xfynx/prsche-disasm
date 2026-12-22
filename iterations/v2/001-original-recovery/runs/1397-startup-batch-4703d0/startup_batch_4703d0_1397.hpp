@@ -5,8 +5,8 @@ namespace porsche {
 extern void* world_registry_00628bd4;
 extern const char string_005cf908[];
 extern const char string_005cfa48[];
-std::uint32_t __cdecl startup_table_get_0046d9b0();
-std::uint32_t __cdecl startup_core_effect_005a134b(std::uint32_t,std::uint32_t,const char*,const char*,std::uint32_t);
+std::uint32_t* __cdecl scene_elem_vector_get_0046d9b0();
+std::uint32_t __cdecl formatter_compare_005a134b(std::uint32_t,std::uint32_t,const void*,const void*,std::uint32_t);
 std::uint32_t __fastcall startup_object_check_0046af40(void*,void*);
 std::uint32_t __fastcall camera_elem_u32_7c_0046af50(void const*,void*);
 void __stdcall startup_register_call_00483290(std::uint32_t,std::uint32_t,std::uint32_t);

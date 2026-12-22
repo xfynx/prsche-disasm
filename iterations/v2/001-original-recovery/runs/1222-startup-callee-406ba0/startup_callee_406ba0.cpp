@@ -22,12 +22,12 @@ __declspec(naked) void __cdecl child_00406ba0(void* object) {
         mov dword ptr [startup_state_005e6d10], eax
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [startup_value_005e6d14]
         push edi
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [startup_value_005e6d18]
         add esp, 0x1c
         xor ebx, ebx
@@ -40,27 +40,27 @@ L_00406ba0_05f:
         push edi
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [esi]
         push edi
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [esi + 4]
         push edi
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [esi + 8]
         push edi
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [esi + 0xc]
         push edi
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [esi + 0x10]
         push edi
         call tiny_pop_004a55d0
@@ -71,7 +71,7 @@ L_00406ba0_05f:
         fstp dword ptr [esi + 0x14]
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [esi + 0x18]
         push edi
         call tiny_pop_004a55d0
@@ -82,13 +82,13 @@ L_00406ba0_05f:
         fstp dword ptr [esi + 0x1c]
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [esi + 0x20]
         add esp, 0x40
         push edi
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [esi + 0x24]
         push edi
         call tiny_pop_004a55d0

@@ -23,7 +23,7 @@ L_00463c30_020:
         lea eax, [esi - 0x9e]
         lea ecx, [esi + 0x1a]
         push eax
-        call startup_route_call_00474440
+        call sector_track_relocate_00474440
 L_00463c30_036:
         call startup_route_call_00426a60
         mov edi, dword ptr [startup_network_00628c70]

@@ -8,7 +8,7 @@ __declspec(naked) void __cdecl session_angle_transform_005a2a10() {
     __asm {
         sub esp, 8
         fst qword ptr [esp]
-        call math_check_005a4f68
+        call tiny_nan_check_005a4f68
         call math_core_005a2a2d
         add esp, 8
         ret

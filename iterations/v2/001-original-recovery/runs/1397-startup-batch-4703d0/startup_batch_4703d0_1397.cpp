@@ -12,7 +12,7 @@ __declspec(naked) void __cdecl startup_frame_call_004703d0(std::uint32_t object)
         mov si, word ptr [eax + 0xde]
         test si, si
         jl L_004703d0_082
-        call startup_table_get_0046d9b0
+        call scene_elem_vector_get_0046d9b0
         mov eax, dword ptr [eax]
         push 0
         movsx ecx, si
@@ -21,7 +21,7 @@ __declspec(naked) void __cdecl startup_frame_call_004703d0(std::uint32_t object)
         mov edx, dword ptr [eax + ecx*4]
         push 0
         push edx
-        call startup_core_effect_005a134b
+        call formatter_compare_005a134b
         mov esi, eax
         add esp, 0x14
         test esi, esi

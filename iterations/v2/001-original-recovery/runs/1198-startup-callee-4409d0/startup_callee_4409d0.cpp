@@ -77,7 +77,7 @@ L_004409d0_090:
         lea eax, [esp + 0xac]
         push 0x5cdaec
         push eax
-        call formatter_005a0fbf
+        call formatter_entry_raw_005a0fbf
         add esp, 0x10
         lea ecx, [esp + 0xa4]
         push ebp
@@ -91,7 +91,7 @@ L_004409d0_0df:
         lea eax, [esp + 0xac]
         push 0x5cdae0
         push eax
-        call formatter_005a0fbf
+        call formatter_entry_raw_005a0fbf
         mov eax, dword ptr [data_0065b928]
         add esp, 0x10
         cmp eax, ebp
@@ -380,7 +380,7 @@ L_004409d0_504:
         lea ecx, [esp + 0xac]
         push 0x5cda9c
         push ecx
-        call formatter_005a0fbf
+        call formatter_entry_raw_005a0fbf
         mov eax, dword ptr [esp + 0x2c]
         lea edx, [esp + 0xb4]
         push edx

@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void __cdecl math_check_005a4f68();
+unsigned int __cdecl tiny_nan_check_005a4f68(unsigned int low, unsigned int high);
 void __cdecl math_core_005a2a2d();
 void __cdecl session_angle_transform_005a2a10();
 }

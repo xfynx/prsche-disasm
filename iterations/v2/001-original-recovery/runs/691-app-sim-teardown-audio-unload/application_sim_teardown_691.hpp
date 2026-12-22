@@ -79,7 +79,7 @@ void __cdecl application_sim_boundary_004a6c90(const char* path,
                                                std::int32_t kind);
 void __cdecl application_sim_boundary_004690f0();
 void __cdecl application_sim_boundary_00413fd0();
-void __cdecl application_sim_boundary_004a8a80();
+void __cdecl sky_sim_boundary_004a8a80();
 void __cdecl application_sim_boundary_004afe50();
 void __cdecl application_sim_boundary_004a4760();
 void __cdecl application_sim_boundary_00414f80();

@@ -11,6 +11,6 @@ extern std::uint32_t startup_block_005e6d1c[11];
 extern std::uint32_t startup_block_005e6d48[11];
 extern std::uint32_t startup_const_005b25b8;
 unsigned int __cdecl tiny_pop_004a55d0(void*);
-float __cdecl startup_float_004a53f0(std::int32_t);
+float __cdecl child_004a53f0(int);
 void __cdecl child_00406ba0(void* object);
 }

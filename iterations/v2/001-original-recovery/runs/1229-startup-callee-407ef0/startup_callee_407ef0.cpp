@@ -117,7 +117,7 @@ L_00407ef0_111:
         push 0x54
         push offset startup_state_005e6ab4
         push esi
-        call startup_read_004a55e0
+        call child_004a55e0
         mov eax, dword ptr [startup_flag_005e8abc]
         add esp, 0x1c
         test eax, eax

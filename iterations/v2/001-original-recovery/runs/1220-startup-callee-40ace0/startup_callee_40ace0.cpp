@@ -49,7 +49,7 @@ L_0040ace0_05b:
         mov dword ptr [edi + 4], eax
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fcom dword ptr [startup_const_005b23f0]
         add esp, 0x14
         fnstsw ax
@@ -91,7 +91,7 @@ L_0040ace0_0d8:
         mov edx, dword ptr [application_state_006573e8 + 0xc]
         mov eax, dword ptr [esp + edx*4 + 0x10]
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         fstp dword ptr [application_state_006573e8 + 0x28]
         add esp, 4
 L_0040ace0_116:
@@ -121,12 +121,12 @@ L_0040ace0_14b:
         push esi
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         push esi
         fstp st(0)
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         add esp, 0x14
         dec edi
         fstp st(0)
@@ -134,7 +134,7 @@ L_0040ace0_14b:
         push esi
         call tiny_pop_004a55d0
         push eax
-        call startup_float_004a53f0
+        call child_004a53f0
         add esp, 8
         xor eax, eax
         mov dword ptr [esp + 8], eax
@@ -154,15 +154,15 @@ L_0040ace0_188:
         push offset startup_block_005e6e00
         push esi
         fstp st(0)
-        call startup_read_004a55e0
+        call child_004a55e0
         push 0x10
         push offset startup_block_005e6e10
         push esi
-        call startup_read_004a55e0
+        call child_004a55e0
         push 0x10
         push offset startup_block_005e6e20
         push esi
-        call startup_read_004a55e0
+        call child_004a55e0
         push esi
         call child_004a55a0
         add esp, 0x28

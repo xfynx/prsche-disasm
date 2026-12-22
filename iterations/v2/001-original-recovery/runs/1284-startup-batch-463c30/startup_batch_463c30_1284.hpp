@@ -20,7 +20,7 @@ extern float session_scale_005b2604;
 extern std::uint32_t fe_loop_word_00606870;
 
 // Direct call boundaries of the 1060-byte body.
-void __stdcall startup_route_call_00474440(std::uint32_t);
+void __fastcall sector_track_relocate_00474440(void*, void*, const float*);
 unsigned char __cdecl startup_route_call_00426a60();
 void __cdecl startup_route_call_004617c0(std::uint32_t);
 float __cdecl vec3_dot_00532910(const float*, const float*);

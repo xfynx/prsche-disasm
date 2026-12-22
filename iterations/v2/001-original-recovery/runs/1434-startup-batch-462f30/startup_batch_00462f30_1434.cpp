@@ -62,7 +62,7 @@ L_00462f30_03a:
         push ecx
         push edx
         push 1
-        call math_helper_00532a40
+        call transform_vectors_00532a40
         mov edx, dword ptr [ebx + table_00627e80]
         lea eax, [ebx + table_00627ea4]
         lea ecx, [esp + 0x2c]
@@ -71,7 +71,7 @@ L_00462f30_03a:
         push ecx
         push edx
         push 1
-        call math_helper_00532300
+        call vec3_add_batch_00532300
         mov eax, dword ptr [ebx + table_00627e80]
         lea esi, [ebx + table_00627efc]
         add eax, 0x364
@@ -110,7 +110,7 @@ L_00462f30_03a:
 L_00462f30_154:
         cmp dword ptr [mode_005e99f4], 2
         jne L_00462f30_293
-        call frame_query_0046d960
+        call entry_fe_call_0046d960
         test eax, eax
         je L_00462f30_237
         cmp dword ptr [application_state_006573e8], 9

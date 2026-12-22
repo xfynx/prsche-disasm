@@ -23,8 +23,8 @@ void* __cdecl allocate_00531ca0(const char*,std::int32_t,std::uint32_t);
 int __cdecl formatter_entry_005a0fbf(char*,const char*,...);
 void* __cdecl child_004a54f0(const char*,void*,std::uint32_t);
 unsigned int __cdecl tiny_pop_004a55d0(void*);
-float __cdecl startup_float_004a53f0(std::int32_t);
-void __cdecl startup_read_004a55e0(void*,void*,unsigned int);
+float __cdecl child_004a53f0(int);
+void __cdecl child_004a55e0(void*,void*,int);
 void __cdecl child_004a55a0(void*);
 void __cdecl child_0040ace0();
 }

@@ -110,7 +110,7 @@ L_004a1510_153:
         push ebp
         call startup_frame_helper_004994f0
         push ebp
-        call startup_frame_call_0049af70
+        call session_helper_tick_child_0049af70
         push ebp
         call startup_frame_helper_00499520
         push offset data_006559c8
@@ -166,7 +166,7 @@ L_004a1510_153:
         push eax
         push esi
         push 1
-        call math_helper_00532300
+        call vec3_add_batch_00532300
         lea ecx, [esp + 0x2c]
         lea edx, [esp + 0x44]
         push ecx
@@ -174,7 +174,7 @@ L_004a1510_153:
         push edx
         push eax
         push 1
-        call math_helper_00532300
+        call vec3_add_batch_00532300
         lea ecx, [ebp + 0x7f8]
         lea edx, [esp + 0x48]
         push ecx
@@ -191,7 +191,7 @@ L_004a1510_153:
         push edx
         push eax
         push 1
-        call math_helper_00532300
+        call vec3_add_batch_00532300
         lea ecx, [esp + 0x1c]
         lea edx, [esp + 0x34]
         push ecx
@@ -215,7 +215,7 @@ L_004a1510_153:
         push edx
         push eax
         push 1
-        call math_helper_00532300
+        call vec3_add_batch_00532300
         add esp, 0x40
         push ebp
         call startup_frame_call_0049ae30

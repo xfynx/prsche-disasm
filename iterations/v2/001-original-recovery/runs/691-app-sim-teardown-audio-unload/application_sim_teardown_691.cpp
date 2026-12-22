@@ -199,7 +199,7 @@ void __cdecl application_main_function_004b68f0() {
             0x96u * sizeof(std::uint32_t));
     }
     application_sim_boundary_00413fd0();
-    application_sim_boundary_004a8a80();
+    sky_sim_boundary_004a8a80();
     application_sim_boundary_004afe50();
     (void)formatter_stdio_printf_005a177b(sim_deinit_log_005d6e68);
     application_sim_boundary_004a4760();

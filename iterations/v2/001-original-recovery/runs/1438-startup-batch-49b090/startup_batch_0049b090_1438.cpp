@@ -203,17 +203,17 @@ L_0049b090_0ee:
         lea edx, [esp + 0x40]
         push edx
         push ebx
-        call math_helper_00532910
+        call vec3_dot_00532910
         fstp dword ptr [esp + 0x3c]
         lea eax, [esp + 0x54]
         push eax
         push ebx
-        call math_helper_00532910
+        call vec3_dot_00532910
         fstp dword ptr [esp + 0x48]
         lea ecx, [esp + 0x68]
         push ecx
         push ebx
-        call math_helper_00532910
+        call vec3_dot_00532910
         mov al, byte ptr [esi + 0x52c]
         add esp, 0x24
         fstp dword ptr [esp + 0x30]
@@ -270,7 +270,7 @@ L_0049b090_368:
         push esi
         mov dword ptr [esi + 0x35c], ebx
         mov byte ptr [esi + 0x7e], bl
-        call startup_frame_call_0049af70
+        call session_helper_tick_child_0049af70
         mov edi, dword ptr [esp + 0x18]
         push edi
         push esi

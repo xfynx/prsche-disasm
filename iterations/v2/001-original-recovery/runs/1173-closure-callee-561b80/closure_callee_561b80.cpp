@@ -10,7 +10,7 @@ __declspec(naked) std::int32_t __cdecl file_exists_00561b80(const char* path) {
         mov ecx, dword ptr [esp + 4]
         push eax
         push ecx
-        call file_device_query_00533f00
+        call child_00533f00
         add esp, 8
         ret
     }

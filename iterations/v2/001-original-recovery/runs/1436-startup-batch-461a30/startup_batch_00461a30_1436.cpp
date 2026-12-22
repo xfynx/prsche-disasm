@@ -56,7 +56,7 @@ L_00461a30_053:
         push eax
         push ecx
         push 1
-        call math_helper_00532a40
+        call transform_vectors_00532a40
         mov ecx, dword ptr [ebx + record_00627e80]
         lea edx, [ebx + record_00627e94]
         lea eax, [esp + 0x20]
@@ -65,7 +65,7 @@ L_00461a30_053:
         push eax
         push ecx
         push 1
-        call math_helper_00532300
+        call vec3_add_batch_00532300
         mov edx, dword ptr [esp + 0x58]
         push edx
         call startup_call_004611c0
@@ -124,7 +124,7 @@ L_00461a30_177:
         push ecx
         push edx
         push 1
-        call math_helper_00532a40
+        call transform_vectors_00532a40
         fld dword ptr [esp + 0x20]
         lea eax, [ebx + record_00627e88]
         add esp, 0x10
@@ -181,7 +181,7 @@ L_00461a30_244:
         push eax
         push ecx
         push 1
-        call math_helper_00532a40
+        call transform_vectors_00532a40
         mov ecx, dword ptr [ebx + record_00627e80]
         lea edx, [ebx + record_00627e94]
         lea eax, [esp + 0x20]
@@ -190,7 +190,7 @@ L_00461a30_244:
         push eax
         push ecx
         push 1
-        call math_helper_00532300
+        call vec3_add_batch_00532300
         push ebp
         call startup_call_004611c0
         mov eax, dword ptr [mode_005e99b0]
@@ -207,7 +207,7 @@ L_00461a30_2b4:
         push eax
         push ecx
         push 1
-        call math_helper_00532a40
+        call transform_vectors_00532a40
         mov edx, dword ptr [ebx + record_00627e80]
         add esp, 0x10
         fld dword ptr [esp + 0x10]
