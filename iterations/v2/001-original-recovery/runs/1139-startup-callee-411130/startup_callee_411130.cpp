@@ -11,7 +11,7 @@ __declspec(naked) void __cdecl child_00411130() {
         push ebp
         push esi
         push edi
-        call startup_table_acquire_0049c3a0
+        call child_0049c3a0
         mov eax, dword ptr [data_00658080]
         mov ecx, dword ptr [data_0065807c]
         add ecx, eax
@@ -70,7 +70,7 @@ L_00411130_0cb:
         dec ebx
         jne L_00411130_0cb
         push esi
-        call startup_slot_initialize_0049c4c0
+        call child_0049c4c0
         add esp, 4
         jmp L_00411130_110
 L_00411130_0f2:
@@ -263,7 +263,7 @@ L_00411130_24c:
         cmp edi, eax
         jl L_00411130_247
 L_00411130_334:
-        call startup_table_release_0049c460
+        call child_0049c460
         pop edi
         pop esi
         pop ebp

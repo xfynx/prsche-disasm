@@ -2,6 +2,6 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-void __cdecl callee_00554e30(void*);
+void __cdecl child_00554e30(void*);
 void __fastcall callee_00535ff0(void*, void*);
 }

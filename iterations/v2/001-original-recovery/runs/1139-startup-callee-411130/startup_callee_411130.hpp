@@ -5,9 +5,9 @@
 #include "porsche/application_services_next.hpp"
 #include "porsche/fe_stream.hpp"
 namespace porsche {
-void __cdecl startup_table_acquire_0049c3a0();
-void __cdecl startup_table_release_0049c460();
-void __cdecl startup_slot_initialize_0049c4c0(void* slot);
+void __cdecl child_0049c3a0();
+void __cdecl child_0049c460();
+void __cdecl child_0049c4c0(void* context);
 void __cdecl child_0040f160(void* object);
 void __cdecl child_00410d60(void* object, std::int32_t index);
 void __cdecl startup_sorted_table_insert_00414c30(void* table, std::uint32_t value0, std::uint32_t value1, std::int32_t key);

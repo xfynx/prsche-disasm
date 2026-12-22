@@ -6,7 +6,7 @@ One 127-byte body at `00523bc0..00523c3e` (42 instructions), an unowned callee o
 
 ## Recovered behavior
 
-`void __fastcall child_00523bc0(void* self, void* unused_edx, void* out, void* needle, void* values)`; thiscall-shaped: receiver in ECX, three stack arguments, callee-cleaned stack (`ret 0xc`). The assigned frontier signature was `void __cdecl child_00523bc0()`; the body fixes the receiver and three stack arguments.
+`void* __fastcall child_00523bc0(void* self, void* unused_edx, void* out, void* needle, void* values)`; thiscall-shaped: receiver in ECX, three stack arguments, callee-cleaned stack (`ret 0xc`). EAX at return is `out`, and the caller Run1198 consumes it, so the result is typed `void*`. The assigned frontier signature was `void __cdecl child_00523bc0()`; the body fixes the receiver and three stack arguments.
 
 - Copies `values[0..3]` into four stack slots.
 - Calls `005240a0(self->first_word, needle)`; the receiver's first word is a text pointer.
@@ -26,7 +26,7 @@ Admission would expose the two unowned direct callees `005240a0` and `005a283c`.
 ## Owner conflicts
 
 - `prototypes.h` (Run179, Ghidra inference) declares `void __thiscall FUN_00523bc0(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 *param_4)`; the receiver and `ret 0xc` agree, but the repo convention spells a thiscall-shaped receiver as `__fastcall(void* self, void* unused_edx, ...)`.
-- Run1198 declares the same address run-locally as `void* __fastcall callee_00523bc0(void* self, void* unused_edx, void* a, void* b, void* c)`; this packet types the result `void` (EAX at return is just `out`). Admission must pick one declaration.
+- Run1198 declares the same address run-locally as `void* __fastcall callee_00523bc0(void* self, void* unused_edx, void* a, void* b, void* c)`; this packet agrees on `void*` (EAX at return is `out`) and differs only in the run-local base name. Admission must pick one declaration.
 - `prototypes.h` also declares `005240a0`/`005a283c` as `__stdcall`; both are called with caller cleanup (`add esp, 8` / `add esp, 0x18`), so they are `__cdecl` here.
 
 ## Native proof

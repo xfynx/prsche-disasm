@@ -5,5 +5,5 @@ namespace porsche {
 char* __cdecl child_005240a0(void*, void*);
 int __cdecl child_005a283c(char*, const char*, void*, void*, void*, void*);
 extern char format_005dd99c[];
-void __fastcall child_00523bc0(void* self, void* unused_edx, void* out, void* needle, void* values);
+void* __fastcall child_00523bc0(void* self, void* unused_edx, void* out, void* needle, void* values);
 }

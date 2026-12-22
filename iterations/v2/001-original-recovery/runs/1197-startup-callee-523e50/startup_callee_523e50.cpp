@@ -54,7 +54,7 @@ L_00523e50_092:
         mov ecx, dword ptr [edi + 0x15e8]
         mov edx, dword ptr [edi + ecx*4 + 0x15ec]
         push edx
-        call callee_00523dc0
+        call child_00523dc0
         mov ecx, dword ptr [edi + 0x15e8]
         add esp, 4
         inc esi
@@ -93,13 +93,13 @@ L_00523e50_0ff:
         mov eax, dword ptr [edi + 0x15e8]
         mov ecx, dword ptr [edi + eax*4 + 0x177c]
         push ecx
-        call callee_00523dc0
+        call child_00523dc0
         mov edx, dword ptr [edi + 0x15e8]
         mov dword ptr [edi + edx*4 + 0x177c], eax
         mov eax, dword ptr [edi + 0x1910]
         push eax
         push esi
-        call callee_00523d70
+        call child_00523d70
         mov esi, eax
         mov eax, dword ptr [edi + 0x15e8]
         add esp, 0xc

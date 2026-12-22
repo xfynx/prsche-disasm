@@ -81,14 +81,14 @@ L_00523c40_0b4:
         mov edx, dword ptr [ebp + 0x1910]
         push edx
         push esi
-        call callee_00523d70
+        call child_00523d70
         mov esi, eax
         mov eax, dword ptr [ebp + 4]
         mov dword ptr [ebp + eax*4 + 0xaf8], esi
         mov ecx, dword ptr [ebp + 4]
         mov edx, dword ptr [ebp + ecx*4 + 8]
         push edx
-        call callee_00523dc0
+        call child_00523dc0
         mov ecx, dword ptr [ebp + 4]
         add esp, 0xc
         mov dword ptr [ebp + ecx*4 + 8], eax
@@ -104,7 +104,7 @@ L_00523c40_0fe:
         mov eax, dword ptr [ebp + 0x1910]
         push eax
         push esi
-        call callee_00523d70
+        call child_00523d70
         add esp, 8
         mov esi, eax
 L_00523c40_110:

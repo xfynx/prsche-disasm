@@ -8,7 +8,7 @@ __declspec(naked) void __fastcall callee_00535ff0(void*, void*) {
     __asm {
         mov eax, dword ptr [ecx + 8]
         push eax
-        call callee_00554e30
+        call child_00554e30
         pop ecx
         ret
     }
