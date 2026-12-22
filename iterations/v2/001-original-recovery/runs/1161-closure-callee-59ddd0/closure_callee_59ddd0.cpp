@@ -31,7 +31,7 @@ __declspec(naked) int __cdecl child_0059ddd0(const char* name) {
 L_0059ddd0_03a:
         lea edx, [esp + 4]
         push edx
-        call callee_00561c60
+        call child_00561c60
         add esp, 4
         pop esi
         add esp, 0x104

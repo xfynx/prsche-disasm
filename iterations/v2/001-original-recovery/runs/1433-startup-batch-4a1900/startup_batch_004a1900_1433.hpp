@@ -19,7 +19,7 @@ extern const float const_005b3284;
 extern const float const_005b4a0c;
 extern const float const_005b4a98;
 extern const float const_005b4a9c;
-std::uint32_t __fastcall startup_frame_helper_00473330(void* self, void* unused_edx, std::uint32_t, std::uint32_t);
+std::int16_t __fastcall session_player_probe_00473330(void*, void*, const float*, void**);
 float __cdecl startup_frame_float_00493b30(std::uint32_t);
 void __cdecl session_tick_call_004a1900(void* frame);
 }

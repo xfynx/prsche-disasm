@@ -773,7 +773,7 @@ L_005a81a6_786:
         push ebx
         mov dword ptr [ebp - 0x28], eax
         mov dword ptr [ebp - 0x24], edx
-        call formatter_digit_value_005a8bcb
+        call child_005a8bcb
         mov ebx, eax
         pop ecx
         mov dword ptr [ebp - 0x14], ebx
@@ -900,7 +900,7 @@ L_005a81a6_8d4:
         je L_005a81a6_90f
         push ebx
         shl edi, 4
-        call formatter_digit_value_005a8bcb
+        call child_005a8bcb
         mov ebx, eax
         pop ecx
         mov dword ptr [ebp - 0x14], ebx

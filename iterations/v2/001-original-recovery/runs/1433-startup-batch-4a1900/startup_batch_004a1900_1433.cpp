@@ -24,7 +24,7 @@ __declspec(naked) void __cdecl session_tick_call_004a1900(void* frame) {
         push 0
         push ecx
         lea ecx, [esi + 8]
-        call startup_frame_helper_00473330
+        call session_player_probe_00473330
         test ax, ax
         jne L_004a1900_04d
         mov ebp, 1

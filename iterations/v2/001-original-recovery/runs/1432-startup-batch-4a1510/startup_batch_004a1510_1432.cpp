@@ -58,7 +58,7 @@ __declspec(naked) void __cdecl startup_frame_call_004a1510(void* frame) {
         mov dword ptr [edx + 4], edi
         mov eax, dword ptr [eax + 8]
         mov dword ptr [edx + 8], eax
-        call startup_frame_helper_00483590
+        call tiny_store3_00483590
         pop edi
         jmp L_004a1510_153
 L_004a1510_0ae:
@@ -112,7 +112,7 @@ L_004a1510_153:
         push ebp
         call session_helper_tick_child_0049af70
         push ebp
-        call startup_frame_helper_00499520
+        call session_player_refresh_00499520
         push offset data_006559c8
         push ebp
         call startup_frame_float_004998c0
@@ -138,7 +138,7 @@ L_004a1510_153:
         fstp dword ptr [esp]
         push eax
         push 1
-        call math_helper_00532360
+        call vec3_scale_batch_00532360
         fld dword ptr [ebp + 0x3a8]
         fmul dword ptr [const_005b25e8]
         add esp, 0x10
@@ -148,7 +148,7 @@ L_004a1510_153:
         fstp dword ptr [esp]
         push ebx
         push 1
-        call math_helper_00532360
+        call vec3_scale_batch_00532360
         fld dword ptr [ebp + 0x3ac]
         add esp, 0x10
         lea ecx, [esp + 0x3c]
@@ -159,7 +159,7 @@ L_004a1510_153:
         fstp dword ptr [esp]
         push eax
         push 1
-        call math_helper_00532360
+        call vec3_scale_batch_00532360
         lea edx, [esp + 0x40]
         lea eax, [esp + 0x4c]
         push edx
@@ -182,7 +182,7 @@ L_004a1510_153:
         lea eax, [esp + 0x44]
         push eax
         push 1
-        call math_helper_00532330
+        call vec3_sub_batch_00532330
         add esp, 0x40
         lea ecx, [ebp + 0x8bc]
         lea edx, [esp + 0x18]
@@ -199,7 +199,7 @@ L_004a1510_153:
         push edx
         push eax
         push 1
-        call math_helper_00532330
+        call vec3_sub_batch_00532330
         lea ecx, [ebp + 0x980]
         lea edx, [esp + 0x38]
         push ecx
@@ -207,7 +207,7 @@ L_004a1510_153:
         push edx
         push eax
         push 1
-        call math_helper_00532330
+        call vec3_sub_batch_00532330
         lea ecx, [ebp + 0xa44]
         lea edx, [esp + 0x48]
         push ecx
