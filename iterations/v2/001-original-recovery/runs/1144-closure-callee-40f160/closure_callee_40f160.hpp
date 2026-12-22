@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "porsche/formatter_entry.hpp"
 #include "porsche/fe_stream.hpp"
+#include "porsche/application_services_next.hpp"
 namespace porsche {
 extern std::uint32_t data_005e8ab8;
 extern std::uint32_t data_005e8abc;
@@ -19,9 +20,6 @@ extern std::uint32_t data_005e8bac[];
 extern std::uint32_t data_005e8bd0;
 extern std::uint32_t data_005e8bd4[];
 extern std::uint32_t data_005e8bf8;
-extern std::uint32_t data_005e8bfc;
-extern std::uint32_t data_005e8c00[];
-extern std::uint32_t data_005e8c24[];
 extern std::uint32_t data_005e8e24;
 extern std::uint32_t data_005e8e28;
 extern std::uint32_t data_005e8e2c[];

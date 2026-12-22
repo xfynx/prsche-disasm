@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdint>
 #include "porsche/application_state.hpp"
+#include "porsche/application_services_next.hpp"
 #include "porsche/fe_stream.hpp"
 namespace porsche {
 void __cdecl startup_table_acquire_0049c3a0();
@@ -18,12 +19,10 @@ extern std::uint32_t startup_slot_table_00628fc0[];
 extern std::uint32_t application_player_object_table_005e8b34[];
 extern std::uint32_t data_0606ad0;
 extern std::uint32_t data_0606acc;
-extern std::uint32_t frame_reset_secondary_table_005e8c24[];
 extern std::uint32_t data_005e8bd0;
 extern std::int32_t application_active_player_count_005e8b58;
 extern std::uint32_t session_ext_primary_count_005e8ae8;
 extern std::uint32_t data_005e8e28;
-extern std::uint32_t application_audio_source_storage_005e8bfc;
 extern std::uint32_t data_005e8bf8;
 extern std::uint32_t data_005e8e24;
 extern std::uint32_t session_ext_active_count_005e8abc;

@@ -115,11 +115,11 @@ L_00462f30_154:
         je L_00462f30_237
         cmp dword ptr [application_state_006573e8], 9
         je L_00462f30_1c5
-        mov eax, dword ptr [count_005e8bfc]
+        mov eax, dword ptr [application_audio_source_storage_005e8bfc]
         xor edi, edi
         cmp eax, ebp
         jle L_00462f30_228
-        mov esi, offset array_005e8c00
+        mov esi, offset application_audio_source_storage_005e8bfc + 4
 L_00462f30_18b:
         call frame_value_0046d890
         mov edx, dword ptr [esi]
@@ -128,7 +128,7 @@ L_00462f30_18b:
         mov ecx, dword ptr [eax + 0x10e4]
         push ecx
         call resource_notify_00413960
-        mov eax, dword ptr [count_005e8bfc]
+        mov eax, dword ptr [application_audio_source_storage_005e8bfc]
         add esp, 4
         inc edi
         add esi, 4
@@ -187,7 +187,7 @@ L_00462f30_293:
         lea edx, [esi + esi*4]
         lea eax, [esi + edx*2]
         shl eax, 7
-        mov ecx, dword ptr [eax + table_00658294]
+        mov ecx, dword ptr [eax + application_state_006573e8 + 0xeac]
         push ecx
 L_00462f30_2fb:
         push esi

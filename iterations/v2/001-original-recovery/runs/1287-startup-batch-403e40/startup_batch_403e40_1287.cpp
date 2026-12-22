@@ -245,8 +245,8 @@ L_00403e40_1ff:
         add esp, 0xc
         cmp eax, ebx
         jne L_00403e40_281
-        mov eax, dword ptr [data_005e8c04]
-        mov ecx, dword ptr [route_object_registry_table_005e8c00]
+        mov eax, dword ptr [application_audio_source_storage_005e8bfc + 8]
+        mov ecx, dword ptr [application_audio_source_storage_005e8bfc + 4]
         push eax
         push ecx
         call startup_403e40_call_0040e6e0
@@ -720,7 +720,7 @@ L_00403e40_72b:
         mov eax, dword ptr [application_audio_source_storage_005e8bfc]
         cmp eax, edi
         jle L_00403e40_7bd
-        mov edi, offset route_object_registry_table_005e8c00
+        mov edi, offset application_audio_source_storage_005e8bfc + 4
         mov dword ptr [ebp - 4], eax
 L_00403e40_753:
         mov ecx, dword ptr [edi]

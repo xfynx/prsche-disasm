@@ -49,7 +49,7 @@ __declspec(naked) void __fastcall startup_403e40_call_00405110(void* self, void*
         test eax, eax
         fstp dword ptr [ebp - 8]
         jle L_00405110_0fa
-        mov esi, offset startup_view_table_005e8c00
+        mov esi, offset application_audio_source_storage_005e8bfc + 4
 L_00405110_0ad:
         mov eax, dword ptr [esi]
         mov eax, dword ptr [eax + 0x520]

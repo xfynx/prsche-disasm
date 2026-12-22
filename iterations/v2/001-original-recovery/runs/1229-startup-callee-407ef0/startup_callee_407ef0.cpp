@@ -16,7 +16,7 @@ __declspec(naked) void __cdecl child_00407ef0() {
         test eax, eax
         jle L_00407ef0_039
         mov ecx, offset startup_object_list_005e8b34
-        mov eax, offset startup_values_006581d8
+        mov eax, offset application_state_006573e8 + 0xdf0
 L_00407ef0_01c:
         mov esi, dword ptr [ecx]
         mov edi, dword ptr [eax]

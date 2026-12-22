@@ -309,7 +309,7 @@ L_0049e440_3f8:
         lea ecx, [eax + eax*4]
         lea eax, [eax + ecx*2]
         shl eax, 7
-        cmp dword ptr [eax + table_00658098], 1
+        cmp dword ptr [eax + application_state_006573e8 + 0xcb0], 1
         je L_0049e440_44f
         cmp dword ptr [esi + 0xda8], edx
         je L_0049e440_458

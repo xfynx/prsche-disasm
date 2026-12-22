@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdint>
 #include "porsche/application_state.hpp"
+#include "porsche/application_services_next.hpp"
 namespace porsche {
 extern unsigned char fixture_arena[0x10000];
 extern const float rectangle_zero_005b23f8;
@@ -28,9 +29,6 @@ extern void* session_ext_type_table_005e6774[64];
 extern void* session_ext_tuning_ptr_005e752c;
 extern std::int32_t session_ext_scale_005e7540;
 extern std::int32_t session_ext_primary_count_005e8ae8;
-extern std::uint32_t application_audio_source_storage_005e8bfc;
-extern void* route_object_registry_table_005e8c00[9];
-extern std::uint32_t data_005e8c04;
 extern void* session_ext_primary_list_005e8e2c[64];
 extern std::uint32_t startup_sequence_word_00606ac4;
 extern void* track_road_data_00628bc0;

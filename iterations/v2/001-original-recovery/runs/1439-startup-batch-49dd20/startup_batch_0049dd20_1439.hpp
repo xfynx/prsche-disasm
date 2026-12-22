@@ -12,6 +12,5 @@ extern std::uint32_t session_reset_word_005e67b0;
 extern float session_cell_00628fac;
 extern float session_cell_00628fb0;
 extern float session_cell_00628fb4;
-extern unsigned char session_object_table_00658098[];
 void __cdecl session_tick_call_0049dd20(void* frame);
 }

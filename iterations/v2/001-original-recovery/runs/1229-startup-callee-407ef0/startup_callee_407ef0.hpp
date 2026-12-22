@@ -4,7 +4,6 @@
 #include "porsche/application_state.hpp"
 namespace porsche {
 extern std::uint32_t startup_object_list_005e8b34[10];
-extern std::uint32_t startup_values_006581d8[0x3180/4];
 extern std::uint32_t data_0065b2a8;
 extern char startup_text_005cc318[8];
 extern char startup_text_005cc308[8];

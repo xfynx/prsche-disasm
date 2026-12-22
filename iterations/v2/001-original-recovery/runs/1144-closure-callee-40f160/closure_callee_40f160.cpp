@@ -59,7 +59,7 @@ L_0040f160_078:
         test eax, eax
         je L_0040f160_0df
         mov eax, dword ptr [data_005e8b5c]
-        mov dword ptr [eax*4 + data_005e8c24], ebp
+        mov dword ptr [eax*4 + application_audio_source_storage_005e8bfc + 0x28], ebp
         inc eax
         mov dword ptr [data_005e8b5c], eax
         mov eax, dword ptr [ebp + 0x52c]
@@ -70,12 +70,12 @@ L_0040f160_0df:
         mov esi, 0x100
         test cl, bl
         je L_0040f160_169
-        mov eax, dword ptr [data_005e8bfc]
+        mov eax, dword ptr [application_audio_source_storage_005e8bfc]
         mov dword ptr [ebp + 0x524], eax
-        mov eax, dword ptr [data_005e8bfc]
-        mov dword ptr [eax*4 + data_005e8c00], ebp
+        mov eax, dword ptr [application_audio_source_storage_005e8bfc]
+        mov dword ptr [eax*4 + application_audio_source_storage_005e8bfc + 4], ebp
         inc eax
-        mov dword ptr [data_005e8bfc], eax
+        mov dword ptr [application_audio_source_storage_005e8bfc], eax
         mov edi, dword ptr [ebp + 0x52c]
         or edi, 4
         mov dword ptr [ebp + 0x52c], edi

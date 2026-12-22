@@ -44,7 +44,6 @@ extern const float float_005b4a60;
 extern const float float_005b4a64;
 extern const float table_005d0c70[];
 extern const float table_005d0c90[];
-extern std::uint32_t table_00658098[];
 extern std::uint32_t word_005d1028;
 extern std::uint32_t word_005d102c;
 extern std::uint32_t word_00628f98;

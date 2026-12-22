@@ -181,7 +181,7 @@ L_00411130_14c:
 L_00411130_234:
         cmp dword ptr [data_0065807c], edi
         jle L_00411130_334
-        mov ebx, offset frame_reset_secondary_table_005e8c24
+        mov ebx, offset application_audio_source_storage_005e8bfc + 0x28
         jmp L_00411130_24c
 L_00411130_247:
         mov eax, dword ptr [data_00658080]

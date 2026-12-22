@@ -99,7 +99,7 @@ L_00411470_10b:
         xor edi, edi
         test eax, eax
         jle L_00411470_201
-        mov esi, offset frame_reset_secondary_table_005e8c24
+        mov esi, offset application_audio_source_storage_005e8bfc + 0x28
 L_00411470_11f:
         mov eax, dword ptr [esi]
         mov edx, dword ptr [data_0606ad0]

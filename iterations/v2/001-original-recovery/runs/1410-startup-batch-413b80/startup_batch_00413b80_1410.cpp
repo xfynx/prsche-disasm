@@ -21,7 +21,7 @@ __declspec(naked) void __cdecl startup_route_call_00413b80(std::uint32_t flag) {
         jle L_00413b80_0cc
         push ebp
         push esi
-        mov ebp, offset startup_view_table_005e8c00
+        mov ebp, offset application_audio_source_storage_005e8bfc + 4
 L_00413b80_030:
         xor esi, esi
         test ebx, ebx
@@ -54,7 +54,7 @@ L_00413b80_036:
         mov ecx, dword ptr [esp + 0x10]
         cmp ecx, eax
         jne L_00413b80_0ab
-        mov eax, dword ptr [eax*4 + startup_view_table_005e8c00]
+        mov eax, dword ptr [eax*4 + application_audio_source_storage_005e8bfc + 4]
         mov dword ptr [scene_view_table_00627e80], eax
         mov dword ptr [scene_view_table_hi_00627e84], eax
         mov eax, dword ptr [eax + 0x10e4]

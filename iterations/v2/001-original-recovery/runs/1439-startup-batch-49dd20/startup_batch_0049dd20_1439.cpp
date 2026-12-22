@@ -52,8 +52,8 @@ L_0049dd20_088:
         lea edi, [eax + eax*4]
         lea eax, [eax + edi*2]
         shl eax, 7
-        lea edi, [eax + session_object_table_00658098]
-        mov eax, dword ptr [eax + session_object_table_00658098]
+        lea edi, [eax + application_state_006573e8 + 0xcb0]
+        mov eax, dword ptr [eax + application_state_006573e8 + 0xcb0]
         cmp eax, 1
         jne L_0049dd20_1a8
         cmp esi, 0x1c4
@@ -329,7 +329,7 @@ L_0049dd20_452:
         lea edx, [eax + edx*2]
         mov eax, 1
         shl edx, 7
-        mov esi, dword ptr [edx + session_object_table_00658098]
+        mov esi, dword ptr [edx + application_state_006573e8 + 0xcb0]
         cmp esi, eax
         pop esi
         pop ebp
