@@ -1,0 +1,144 @@
+// One 282-byte body at 00596520 versus the original PE bytes. The voice and
+// stream objects, their vtables, the source and destination buffers are
+// arena-backed; the three vtable methods are deterministic endpoint stubs.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00596520_1511.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved_arena[sizeof arena];
+static U scenario,cases,log_count,saved_count;
+enum{LOG_CAP=32};
+static U logs[LOG_CAP],saved_logs[LOG_CAP];
+static unsigned short test_cw;
+static U args[9],saved_args[9];
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void word(U v){if(log_count<LOG_CAP)logs[log_count++]=v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+
+static int mix_result;
+static void __stdcall decode_stub(void* stream, U field24, U doubled, void* p3, void* p1, void* p4, void* p2, U zero){
+ word(0x1001u);word(addr(stream));word(field24);word(doubled);word(zero);
+ *static_cast<U*>(p1)=0x20u+scenario*2u;
+ *static_cast<U*>(p2)=0x10u+scenario;
+ *static_cast<void**>(p3)=arena+0x3000;
+ *static_cast<void**>(p4)=arena+0x3200;
+}
+static int __cdecl mix_stub(void* self, U samples, U a, U b, U c){
+ word(0x1002u);word(addr(self));word(samples);word(a);word(b);word(c);
+ return mix_result;
+}
+static void __stdcall flush_stub(void* stream, U a, U b, U c, U d){
+ word(0x1003u);word(addr(stream));word(a);word(b);word(c);word(d);
+}
+
+struct PatchData{U off,va;const void* to;};
+struct PatchCall{U off,va;void* to;};
+
+struct R{unsigned short cw,sw;U top,before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.before,esp
+  mov gr.ebx0,ebx
+  mov gr.esi0,esi
+  mov gr.edi0,edi
+  mov gr.ebp0,ebp
+  cld
+  push dword ptr [args+32]
+  push dword ptr [args+28]
+  push dword ptr [args+24]
+  push dword ptr [args+20]
+  push dword ptr [args+16]
+  push dword ptr [args+12]
+  push dword ptr [args+8]
+  push dword ptr [args+4]
+  push dword ptr [args]
+  mov eax,f
+  call eax
+  add esp, 36
+  mov gr.result,eax
+  fnstcw gr.cw
+  fnstsw gr.sw
+  xor eax,eax
+  fnstsw ax
+  and eax,0x3800
+  shr eax,11
+  mov gr.top,eax
+  mov gr.after,esp
+  mov gr.ebx1,ebx
+  mov gr.esi1,esi
+  mov gr.edi1,edi
+  mov gr.ebp1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1
+  fnclex}
+ require(gr.before==gr.after,"stack cleanup");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ U* voice=reinterpret_cast<U*>(arena+0x100);
+ U* stream=reinterpret_cast<U*>(arena+0x200);
+ U* voice_vt=reinterpret_cast<U*>(arena+0x400);
+ U* stream_vt=reinterpret_cast<U*>(arena+0x440);
+ voice[0]=addr(voice_vt);
+ voice_vt[1]=addr(reinterpret_cast<void*>(&mix_stub));
+ *reinterpret_cast<short*>(arena+0x10a)=static_cast<short>(scenario*7-3);
+ voice[0x20/4]=0x200u+scenario;
+ voice[0x24/4]=scenario*0x1000u;
+ voice[0x28/4]=(scenario%3==0)?0xffffffffu:scenario*4u;
+ voice[0x2c/4]=addr(stream);
+ stream[0]=addr(stream_vt);
+ stream_vt[0x2c/4]=addr(reinterpret_cast<void*>(&decode_stub));
+ stream_vt[0x4c/4]=addr(reinterpret_cast<void*>(&flush_stub));
+ for(U i=0;i<0x40;++i)arena[0x3000+i]=static_cast<B>(0x40+i+scenario);
+ for(U i=0;i<0x40;++i)arena[0x3200+i]=static_cast<B>(0x80+i+scenario);
+ args[0]=addr(voice);
+ args[1]=(scenario&1)?8u:0u;
+ args[2]=(scenario&2)?6u:0u;
+ args[3]=(scenario%4==0)?0u:addr(arena+0x2000);
+ args[4]=(scenario%5==0)?0u:addr(arena+0x2100);
+ args[5]=8u;
+ args[6]=4u+(scenario%3)*4u;
+ args[7]=scenario*3u;
+ args[8]=0x1234u+scenario;
+ mix_result=(scenario%3==0)?0:(1+(scenario%3));
+}
+
+static void run(void** original){
+ ++cases;init();invoke(original[0]);R a=gr;
+ std::memcpy(saved_arena,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ std::memcpy(saved_args,args,sizeof args);
+ init();invoke(reinterpret_cast<void*>(&porsche::audio_voice_handler_00596520));R b=gr;
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"whole arena and unknown bytes");
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(!std::memcmp(saved_args,args,sizeof args),"argument slots written by callee");
+ require(a.result==b.result,"used return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_596520[]={@BODY_00596520@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_596520,sizeof original_596520);
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original_596520),"cache flush");
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
