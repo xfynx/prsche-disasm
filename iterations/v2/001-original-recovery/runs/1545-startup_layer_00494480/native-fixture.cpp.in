@@ -1,0 +1,121 @@
+// Single self-contained body at 00494480 versus the original PE bytes.
+// The two float constants and the two sector endpoints are proof-only
+// transport; no production data ownership is claimed. The body leaves its
+// x87 temporaries popped and returns a dword in EAX.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00494480_1545.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[0x10000];
+static U scenario,cases;
+static unsigned short test_cw;
+static void* target;
+static const float* sample_ptr;
+static const float* axis_ptr;
+struct L{U tag,a;};
+static L *curlog;static U *curn;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void rec(U tag,U a){if(*curn<64){curlog[*curn].tag=tag;curlog[*curn].a=a;++*curn;}}
+namespace porsche {
+const float rectangle_zero_005b23f8=0.0f;
+const float session_tick_scalar_005b2404=4.0f;
+const float* __fastcall sector_sample_vector_004745f0(void* self,void* unused_edx,int index){
+ (void)unused_edx;rec(1,reinterpret_cast<U>(self));rec(2,static_cast<U>(index));return sample_ptr;
+}
+const float* __fastcall sector_axis_a_00474420(void* self,void* unused_edx){
+ (void)unused_edx;rec(3,reinterpret_cast<U>(self));return axis_ptr;
+}
+}
+struct R{unsigned short cw,sw;U before,after,result;L log[64];U n;B live0[10],live1[10];};
+static R invoke(void* f,void* object,void* frame,void* unused){
+ R r{};target=f;curlog=r.log;curn=&r.n;
+ __asm{fninit
+       fldcw test_cw
+       fld1
+       fldpi
+       mov r.before,esp
+       push unused
+       push frame
+       push object
+       mov eax,0x5a5a5a5a
+       call target
+       add esp,0xc
+       mov r.result,eax
+       mov r.after,esp
+       fnstcw r.cw
+       fnstsw r.sw
+       fstp tbyte ptr r.live0
+       fstp tbyte ptr r.live1
+       fnclex}
+ return r;
+}
+static void init(){
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+ B* object=arena+0x3200;
+ B* frame=arena+0x3000;
+ B* coords=arena+0x3400;
+ float* sv=reinterpret_cast<float*>(arena+0x4000);
+ float* ax=reinterpret_cast<float*>(arena+0x4100);
+ float X,Y,Sx,Sy,Sy4,Ax,Ay,Ay4,F;
+ if(scenario<10){
+  X=(scenario%5)*1.5f-2.0f;
+  Y=(scenario%7)*0.75f-1.0f;
+  Sx=0.5f*(scenario%3);
+  Sy=0.25f*(scenario%4);
+  Sy4=0.5f*(scenario%5)-1.0f;
+  Ax=(scenario%2)?1.0f:-1.0f;
+  Ay=0.5f+(scenario%3)*0.5f;
+  Ay4=1.0f+(scenario%4)*0.5f;
+  F=(scenario%5)*1.0f-1.0f;
+ } else {
+  // Boundary-directed family: v = -X - Y (or base/Ay4) lands on the sign and
+  // magnitude-4 decisions, so branch and divisor mutants become observable.
+  const U k=(scenario-10)%10;
+  static const float targets[10]={-5.0f,-0.2f,3.8f,0.2f,4.2f,-5.0f,-0.2f,3.8f,4.2f,0.2f};
+  X=0.0f;Y=0.0f;Sx=0.0f;Sy=0.0f;Sy4=0.0f;Ax=1.0f;Ay=1.0f;Ay4=1.0f;F=0.0f;
+  if(k==5||k==9){X=-3.0f;Ay4=2.0f;}
+  else{const float target=targets[k];Y=1.0f;X=-(target+Y);}
+ }
+ *reinterpret_cast<float*>(coords)=X;
+ *reinterpret_cast<float*>(coords+8)=Y;
+ frame[0x24]=(scenario<10&&scenario%2==0)?0x00:0x0f;
+ *reinterpret_cast<float*>(object+0x334)=F;
+ sv[0]=Sx;sv[1]=Sy4;sv[2]=Sy;
+ ax[0]=Ax;ax[1]=Ay4;ax[2]=Ay;
+ sample_ptr=sv;axis_ptr=ax;
+}
+static void run(void** original){
+ void* object=arena+0x3200;void* frame=arena+0x3000;void* unused=arena+0x3400;
+ ++cases;init();R x=invoke(original[0],object,frame,unused);std::memcpy(saved,arena,sizeof arena);
+ init();R y=invoke(reinterpret_cast<void*>(&porsche::callee_00494480),object,frame,unused);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena");
+ require(x.n==y.n&&!std::memcmp(x.log,y.log,x.n*sizeof(L)),"call log");
+ require(x.result==y.result,"return register");
+ require(x.before==x.after&&y.before==y.after,"stack balance");
+ require(x.cw==y.cw&&(x.sw&0x383f)==(y.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(x.live0,y.live0,10)&&!std::memcmp(x.live1,y.live1,10),"x87 live80");
+}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+static void patch_data(B* p,U off,U expected,U target_va){require(rd(p+off)==expected,"raw data identity");U v=target_va;std::memcpy(p+off,&v,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_494480[]={@BODY_00494480@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_494480,sizeof original_494480);
+ patch_call(pages,0x494480,0x01b,0x4745f0,reinterpret_cast<U>(&porsche::sector_sample_vector_004745f0));
+ patch_call(pages,0x494480,0x024,0x474420,reinterpret_cast<U>(&porsche::sector_axis_a_00474420));
+ patch_data(pages,0x053,0x5b23f8,reinterpret_cast<U>(&porsche::rectangle_zero_005b23f8));
+ patch_data(pages,0x062,0x5b2404,reinterpret_cast<U>(&porsche::session_tick_scalar_005b2404));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+       fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}

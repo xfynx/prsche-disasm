@@ -1,0 +1,78 @@
+// Single self-contained body at 0049bc80 versus the original PE bytes.
+// The two clamp constants are proof-only transport; no production data
+// ownership is claimed. The body clamps three dwords and leaves x87 empty.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0049bc80_1546.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[0x10000];
+static U scenario,cases;
+static unsigned short test_cw;
+static void* target;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+namespace porsche {
+const float const_005b260c=0.75f;
+const float startup_blend_max_005b3f68=-0.75f;
+}
+struct R{unsigned short cw,sw;U before,after,result;B live0[10],live1[10];};
+static R invoke(void* f,void* object){
+ R r{};target=f;
+ __asm{fninit
+       fldcw test_cw
+       fld1
+       fldpi
+       mov r.before,esp
+       push object
+       mov eax,0x5a5a5a5a
+       call target
+       add esp,4
+       mov r.result,eax
+       mov r.after,esp
+       fnstcw r.cw
+       fnstsw r.sw
+       fstp tbyte ptr r.live0
+       fstp tbyte ptr r.live1
+       fnclex}
+ return r;
+}
+static void init(){
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+ static const float values[8]={1.0f,0.75f,0.5f,0.0f,-0.5f,-0.75f,-1.0f,0.8f};
+ float* object=reinterpret_cast<float*>(arena+0x2000);
+ for(U j=0;j<3;++j)object[(0xd64+j*4)/4]=values[(scenario+j)%8];
+}
+static void run(void** original){
+ void* object=arena+0x2000;
+ ++cases;init();R x=invoke(original[0],object);std::memcpy(saved,arena,sizeof arena);
+ init();R y=invoke(reinterpret_cast<void*>(&porsche::callee_0049bc80),object);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena");
+ require(x.result==y.result,"return register");
+ require(x.before==x.after&&y.before==y.after,"stack balance");
+ require(x.cw==y.cw&&(x.sw&0x383f)==(y.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(x.live0,y.live0,10)&&!std::memcmp(x.live1,y.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target_va){require(rd(p+off)==expected,"raw data identity");U v=target_va;std::memcpy(p+off,&v,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_49bc80[]={@BODY_0049BC80@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_49bc80,sizeof original_49bc80);
+ patch_data(pages,0x011,0x5b260c,reinterpret_cast<U>(&porsche::const_005b260c));
+ patch_data(pages,0x02c,0x5b3f68,reinterpret_cast<U>(&porsche::startup_blend_max_005b3f68));
+ patch_data(pages,0x049,0x5b260c,reinterpret_cast<U>(&porsche::const_005b260c));
+ patch_data(pages,0x064,0x5b3f68,reinterpret_cast<U>(&porsche::startup_blend_max_005b3f68));
+ patch_data(pages,0x081,0x5b260c,reinterpret_cast<U>(&porsche::const_005b260c));
+ patch_data(pages,0x09b,0x5b3f68,reinterpret_cast<U>(&porsche::startup_blend_max_005b3f68));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+       fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}

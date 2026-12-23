@@ -1,0 +1,87 @@
+// Single self-contained body at 0044af80 versus the original PE bytes.
+// The heap-manager cell and the four call boundaries are proof-only transport;
+// no production data ownership is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0044af80_1544.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[0x10000];
+static U scenario,cases;
+static void* target;
+struct L{U tag,a;};
+static L *curlog;static U *curn;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+static void rec(U tag,U a){if(*curn<64){curlog[*curn].tag=tag;curlog[*curn].a=a;++*curn;}}
+namespace porsche {
+void* heap_manager_005e4fe8=nullptr;
+std::uint32_t __cdecl application_release_0059f050(void* address){rec(1,reinterpret_cast<U>(address));return 1;}
+void __cdecl heap_enter_005322b0(void* lock){rec(2,reinterpret_cast<U>(lock));}
+void __cdecl heap_leave_005322c0(void* lock){rec(3,reinterpret_cast<U>(lock));}
+void __cdecl child_0044d660(){rec(4,0);}
+}
+struct R{U before,after;L log[64];U n;};
+static R invoke(void* f,void* self){
+ R r{};target=f;curlog=r.log;curn=&r.n;
+ __asm{mov r.before,esp
+       mov ecx,self
+       mov edx,0xdeadbeef
+       call target
+       mov r.after,esp}
+ return r;
+}
+static void init(){
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+ U* self=reinterpret_cast<U*>(arena+0x2000);
+ const U count=scenario%6;
+ U* arr=reinterpret_cast<U*>(arena+0x2400);
+ for(U i=0;i<8;++i)arr[i]=0;
+ self[0]=reinterpret_cast<U>(arr);
+ self[6]=count;
+ self[3]=reinterpret_cast<U>(arena+0x2800);
+ for(U i=0;i<count;++i){
+  if((scenario+i)%3==0){arr[i]=0;continue;}
+  U* e=reinterpret_cast<U*>(arena+0x2600+i*0x40);
+  e[4]=reinterpret_cast<U>(arena+0x2a00+i*0x10);
+  e[1]=0;
+  arr[i]=reinterpret_cast<U>(e);
+ }
+ // One valid element past the count makes a wrong loop bound observable.
+ U* e6=reinterpret_cast<U*>(arena+0x2600+6*0x40);
+ e6[4]=reinterpret_cast<U>(arena+0x2a60);
+ e6[1]=0;
+ arr[6]=reinterpret_cast<U>(e6);
+ U* mgr=reinterpret_cast<U*>(arena+0x3000);
+ mgr[10]=reinterpret_cast<U>(arena+0x3100);
+ mgr[16]=(scenario&1)?reinterpret_cast<U>(arena+0x3200):0;
+ porsche::heap_manager_005e4fe8=arena+0x3000;
+}
+static void run(void** original){
+ void* self=arena+0x2000;
+ ++cases;init();R x=invoke(original[0],self);std::memcpy(saved,arena,sizeof arena);
+ init();R y=invoke(reinterpret_cast<void*>(&porsche::pool_array_release_0044af80),self);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena");
+ require(x.n==y.n&&!std::memcmp(x.log,y.log,x.n*sizeof(L)),"call log");
+ require(x.after==y.after,"stack balance");
+}
+static void patch_call(B* p,U base,U off,U expected,U target){require(p[off]==0xe8&&base+off+5+rd(p+off+1)==expected,"raw call identity");U rel=target-(reinterpret_cast<U>(p)+off+5);std::memcpy(p+off+1,&rel,4);}
+static void patch_data(B* p,U off,U expected,U target_va){require(rd(p+off)==expected,"raw data identity");U v=target_va;std::memcpy(p+off,&v,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_44af80[]={@BODY_0044AF80@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_44af80,sizeof original_44af80);
+ patch_call(pages,0x44af80,0x01c,0x59f050,reinterpret_cast<U>(&porsche::application_release_0059f050));
+ patch_data(pages,0x023,0x5e4fe8,reinterpret_cast<U>(&porsche::heap_manager_005e4fe8));
+ patch_call(pages,0x44af80,0x02e,0x5322b0,reinterpret_cast<U>(&porsche::heap_enter_005322b0));
+ patch_call(pages,0x44af80,0x03f,0x5322c0,reinterpret_cast<U>(&porsche::heap_leave_005322c0));
+ patch_call(pages,0x44af80,0x054,0x59f050,reinterpret_cast<U>(&porsche::application_release_0059f050));
+ patch_call(pages,0x44af80,0x06c,0x44d660,reinterpret_cast<U>(&porsche::child_0044d660));
+ void* original[1]={pages};
+ for(scenario=0;scenario<20;++scenario)run(original);
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
