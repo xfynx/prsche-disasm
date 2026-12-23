@@ -6,11 +6,10 @@
 #error Original x87 table construction requires MSVC x86
 #endif
 namespace porsche {
-std::uint32_t audio_mixer_rate_006b16a0=0;
+// 006b16a0/006b1704/006b00c0/006b17d8 are owned by Run486
+// (audio_mixer_configuration_486.cpp there, the original packet and first
+// definition); this TU only references them.
 std::uint32_t audio_mixer_constructors_006b16bc[15]{};
-std::uint32_t audio_mixer_object_sizes_006b1704[15]{};
-std::uint32_t audio_mixer_decode_s16_006b17d8=0;
-float audio_mixer_pcm8_lookup_006b00c0[256]{};
 #pragma section(".nibl$a",read,write)
 __declspec(allocate(".nibl$a")) float audio_mixer_nibble_lookup_006b04c0[208]{};
 const float audio_mixer_pcm8_scale_005b26b0=256.0f;
