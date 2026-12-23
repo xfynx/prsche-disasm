@@ -64,7 +64,7 @@ std::uint32_t __fastcall callee_004120f0(void*,void*);
 std::uint32_t __fastcall startup_sequence_call_004121b0(void*,void*);
 std::uint32_t __fastcall callee_00412cd0(void*,void*);
 std::uint32_t __fastcall callee_00412e00(void*,void*);
-std::uint32_t __fastcall callee_00412e60(void*,void*);
+void __cdecl application_sim_boundary_00412e60();
 std::uint32_t __fastcall callee_00412e70(void*,void*);
 std::uint32_t __fastcall callee_00413800(void*,void*);
 std::uint32_t __fastcall callee_004138d0(void*,void*);
@@ -140,7 +140,7 @@ std::uint32_t __fastcall callee_00535620(void*,void*);
 std::uint32_t __fastcall render_display_texture_create_00535950(void*,void*);
 std::uint32_t __fastcall game_setup_movie_service_end_00536050(void*,void*);
 std::uint32_t __fastcall application_main_function_005366e0(void*,void*);
-std::uint32_t __fastcall render_event_default_callback_005367b0(void*,void*);
+std::uint32_t __cdecl render_event_default_callback_005367b0(std::uint32_t);
 std::uint32_t __fastcall application_core_effect_005a0fbf(void*,void*);
 void __cdecl application_main_function_004152e0();
 }

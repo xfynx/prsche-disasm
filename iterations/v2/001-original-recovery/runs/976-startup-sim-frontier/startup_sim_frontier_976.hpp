@@ -89,8 +89,8 @@ void __fastcall render_driver_finish_state_00538b20(
     void* driver_state, void* unused_edx);
 
 void __cdecl startup_sim_init_004a17f0();
-void __cdecl startup_sim_init_00403040();
-void __cdecl startup_sim_init_004068a0();
+void __cdecl child_00403040();
+void __cdecl child_004068a0();
 void __cdecl startup_sim_init_00443760();
 void __cdecl startup_sim_init_00411130();
 void __cdecl startup_sim_init_004068f0();

@@ -200,8 +200,8 @@ void __cdecl startup_sequence_call_00414db0() {
     startup_sorted_table_00606acc = startup_sorted_table_create_00414bd0(
         startup_sorted_table_sc64_005cc7e8, total * 5);
 
-    startup_sim_init_00403040();
-    startup_sim_init_004068a0();
+    child_00403040();
+    child_004068a0();
     startup_sim_init_00443760();
     splash_progress_004a4a70(8);
     startup_sim_init_00411130();

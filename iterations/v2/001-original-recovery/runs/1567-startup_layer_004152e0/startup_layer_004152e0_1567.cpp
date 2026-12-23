@@ -214,7 +214,7 @@ L_004152e0_234:
         cmp eax, ebx
         mov byte ptr [application_core_address_00619800], bl
         jne L_004152e0_3b4
-        call callee_00412e60
+        call application_sim_boundary_00412e60
         call callee_00412e00
         mov eax, dword ptr [esi]
         mov edi, esi
