@@ -1,0 +1,187 @@
+// One 273-byte body at 004ad790 versus the original PE bytes.
+// Original: reads the root pointer cell 00656ab4. Null roots, a zero [root+8]
+// period, and non-positive [root] return early. Otherwise it clears the reset
+// fields, optionally calls 00566ae0([root+0x70],500,0), increments [root+0xc],
+// follows the [root+0x10] state branches (early -1 stamp or final period
+// branch), and on a positive period > 1 calls 00538040 and the imported
+// GetTickCount IAT cell 005b2080, takes the absolute value of their sum and
+// stores sum % period in [root+0xc]. All are fixture stubs; the root arena and
+// cells are compared whole.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_004ad790_1667.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+static B arena[0x800], saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U log_words[256], log_count;
+static U prng_calls, tick_calls, root_ptr_saved, iat_saved;
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static void word(U v) { if (log_count < 256) log_words[log_count] = v; ++log_count; }
+static void require(bool ok, const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+
+static U __stdcall stub_gettick_005b2080() {
+    word(0x005b2080u); word(tick_calls);
+    U v = 0x00310000u * (scenario % 5u) + tick_calls * 0x17u + 0x55u;
+    ++tick_calls;
+    return v;
+}
+
+namespace porsche {
+std::uint32_t audio_resource_query_root_00656ab4;
+std::uint32_t data_005b2080[0x400];
+
+std::int32_t __cdecl audio_stream_service_ramp_00566ae0(std::int32_t slot,
+                                                        std::int32_t ms,
+                                                        std::int32_t target) {
+    word(0x00566ae0u); word(static_cast<U>(slot)); word(static_cast<U>(ms)); word(static_cast<U>(target));
+    return slot ^ ms ^ target ^ 0x5a5a5a5au;
+}
+std::uint32_t __cdecl render_seed_prng_next_00538040() {
+    word(0x00538040u); word(prng_calls);
+    U v = 0x00020304u * (scenario + 1u) + prng_calls * 0x1234u + ((scenario & 1u) ? 0x9f000000u : 0u);
+    ++prng_calls;
+    return v;
+}
+}
+
+static void init() {
+    U s = 0x9e3779b9u * scenario + 0x12345678u;
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    U* root = reinterpret_cast<U*>(arena + 0x100);
+    const U case_id = scenario % 10u;
+    bool has_root = (case_id != 0u);
+    porsche::audio_resource_query_root_00656ab4 = has_root ? A(root) : 0u;
+    if (has_root) {
+        root[0x00 / 4] = 10u;
+        root[0x08 / 4] = 5u;
+        root[0x0c / 4] = 5u;
+        root[0x10 / 4] = 0u;
+        root[0x14 / 4] = 0u;
+        root[0x70 / 4] = 0x11110000u + scenario;
+        switch (case_id) {
+            case 1u: root[0x08 / 4] = 0u; break;
+            case 2u: root[0x08 / 4] = 5u; root[0x00 / 4] = 0u; break;
+            case 3u: root[0x08 / 4] = 1u; root[0x0c / 4] = 5u; root[0x10 / 4] = 1u; root[0x14 / 4] = 0u; break;
+            case 4u: root[0x08 / 4] = 1u; root[0x0c / 4] = 7u; root[0x10 / 4] = 0u; root[0x14 / 4] = 1u; break;
+            case 5u: root[0x08 / 4] = 1u; root[0x0c / 4] = static_cast<U>(-5); root[0x10 / 4] = 0u; root[0x14 / 4] = 0u; break;
+            case 6u: root[0x08 / 4] = 7u; root[0x0c / 4] = 5u; root[0x10 / 4] = 0u; root[0x14 / 4] = 1u; break;
+            case 7u: root[0x08 / 4] = static_cast<U>(-3); root[0x0c / 4] = 1u; root[0x10 / 4] = 0u; root[0x14 / 4] = 1u; break;
+            case 8u: root[0x08 / 4] = 1u; root[0x0c / 4] = 0u; root[0x10 / 4] = 0u; root[0x14 / 4] = 1u; break;
+            case 9u: root[0x08 / 4] = 11u; root[0x0c / 4] = 3u; root[0x10 / 4] = 0u; root[0x14 / 4] = 0u; break;
+            default: break;
+        }
+    }
+    prng_calls = 0;
+    tick_calls = 0;
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, result, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1, logn;
+    U logs[256];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, 0x11111111
+        mov edx, 0x22222222
+        call dword ptr [target]
+        mov gr.result, eax
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 && gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1, "nonvolatile registers");
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init(); invoke(original); R a = gr; std::memcpy(saved_arena, arena, sizeof arena);
+    root_ptr_saved = porsche::audio_resource_query_root_00656ab4;
+    iat_saved = porsche::data_005b2080[0];
+    init(); invoke(cpp); R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(root_ptr_saved == porsche::audio_resource_query_root_00656ab4, "root cell");
+    require(iat_saved == porsche::data_005b2080[0], "iat cell");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs), "ordered call log");
+    require(a.result == b.result, "return register");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+static U rd(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+
+int main() {
+    static B original[] = { @BODY_004AD790@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    porsche::data_005b2080[0] = A(reinterpret_cast<void*>(&stub_gettick_005b2080));
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        require(rd(pages + p.off) == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8 && 0x004ad790u + p.off + 5 + rd(pages + p.off + 1) == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario) run(pages, reinterpret_cast<void*>(&porsche::callee_004ad790));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_004ad790_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}

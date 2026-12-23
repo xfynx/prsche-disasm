@@ -1,0 +1,43 @@
+// Generated relocation table from scope-evidence.json. Do not edit.
+// Call offsets are opcode offsets (scope relocation offset - 1); data offsets
+// are immediate offsets. Every data and call relocation is listed.
+static const PatchData kDataPatches[] = {
+    {0x006, 0x00606ac0, reinterpret_cast<const void*>(&porsche::startup_sequence_word_00606ac0)},
+    {0x015, 0x00656858, reinterpret_cast<const void*>(&porsche::frame_reset_byte_00656858)},
+    {0x01a, 0x00606ac4, reinterpret_cast<const void*>(&porsche::data_00606ac4)},
+    {0x021, 0x005cc7c4, reinterpret_cast<const void*>(&porsche::startup_index_table_005cc7c4.zero)},
+    {0x029, 0x00657424, reinterpret_cast<const void*>(&porsche::data_00657424)},
+    {0x032, 0x006573e8, reinterpret_cast<const void*>(&porsche::data_006573e8)},
+    {0x04c, 0x00656858, reinterpret_cast<const void*>(&porsche::frame_reset_byte_00656858)},
+    {0x056, 0x00656858, reinterpret_cast<const void*>(&porsche::frame_reset_byte_00656858)},
+    {0x05b, 0x00606ac4, reinterpret_cast<const void*>(&porsche::data_00606ac4)},
+    {0x068, 0x00606ac0, reinterpret_cast<const void*>(&porsche::startup_sequence_word_00606ac0)},
+    {0x076, 0x005d1744, reinterpret_cast<const void*>(&porsche::data_005d1744)},
+    {0x07b, 0x005d1744, reinterpret_cast<const void*>(&porsche::data_005d1744)},
+    {0x081, 0x00657ca4, reinterpret_cast<const void*>(&porsche::data_00657ca4)},
+    {0x097, 0x00657ca4, reinterpret_cast<const void*>(&porsche::data_00657ca4)},
+    {0x0a0, 0x005d1744, reinterpret_cast<const void*>(&porsche::data_005d1744)},
+    {0x0a7, 0x00606ac4, reinterpret_cast<const void*>(&porsche::data_00606ac4)},
+    {0x0bf, 0x00606ad0, reinterpret_cast<const void*>(&porsche::startup_frame_tick_table_00606ad0)},
+    {0x0d3, 0x00606acc, reinterpret_cast<const void*>(&porsche::startup_sorted_table_00606acc)},
+    {0x0de, 0x00606ac4, reinterpret_cast<const void*>(&porsche::data_00606ac4)},
+    {0x113, 0x00606ac4, reinterpret_cast<const void*>(&porsche::data_00606ac4)},
+};
+static const PatchCall kCallPatches[] = {
+    {0x000, 0x004b0fa0, reinterpret_cast<void*>(porsche::startup_sequence_call_004b0fa0)},
+    {0x046, 0x004a6240, reinterpret_cast<void*>(porsche::sink_004a6240)},
+    {0x0af, 0x00416140, reinterpret_cast<void*>(porsche::sink_00416140)},
+    {0x0b4, 0x00498220, reinterpret_cast<void*>(porsche::sink_00498220)},
+    {0x0b9, 0x00406720, reinterpret_cast<void*>(porsche::sink_00406720)},
+    {0x0c4, 0x00414d30, reinterpret_cast<void*>(porsche::sink_00414d30)},
+    {0x0cc, 0x00417800, reinterpret_cast<void*>(porsche::sink_00417800)},
+    {0x0d8, 0x00414d30, reinterpret_cast<void*>(porsche::sink_00414d30)},
+    {0x0e9, 0x00417010, reinterpret_cast<void*>(porsche::sink_00417010)},
+    {0x0ee, 0x00415fc0, reinterpret_cast<void*>(porsche::sink_00415fc0)},
+    {0x0f3, 0x004a8120, reinterpret_cast<void*>(porsche::sink_004a8120)},
+    {0x0f8, 0x00479e90, reinterpret_cast<void*>(porsche::sink_00479e90)},
+    {0x0fd, 0x00443640, reinterpret_cast<void*>(porsche::sink_00443640)},
+    {0x102, 0x0043f660, reinterpret_cast<void*>(porsche::sink_0043f660)},
+    {0x107, 0x00470bb0, reinterpret_cast<void*>(porsche::sink_00470bb0)},
+    {0x10c, 0x0048edf0, reinterpret_cast<void*>(porsche::sink_0048edf0)},
+};

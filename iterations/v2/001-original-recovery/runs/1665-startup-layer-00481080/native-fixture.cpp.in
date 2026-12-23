@@ -1,0 +1,192 @@
+// One 265-byte body at 00481080 versus the original PE bytes.
+// Original: ECX is the receiver, EDX is unused, and one stack argument (the
+// name pointer) is popped by ret 4. It divides the child_0059ddd0 result by 36
+// and compares it with the (end-begin)/0x38 record count of receiver->[0x1c];
+// a mismatch returns immediately. On equality it opens the resource, walks up
+// to four 0x38-byte records, copies count resource dwords into object->[8] for
+// each record pointer, and frees the resource. All transport, callees, records
+// and objects live in fixture-owned arena storage and are compared whole.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00481080_1665.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+static B arena[0x4000], saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U log_words[512], log_count;
+static U stub_child_ret, self_ptr, arg_ptr;
+static const U kRecord = 0x38u;
+static const U kMaxRecords = 4u;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U off(const void* p) {
+    const B* b = static_cast<const B*>(p);
+    return (b >= arena && b < arena + sizeof arena) ? static_cast<U>(b - arena) : 0xffffffffu;
+}
+static void word(U v) { if (log_count < 512) log_words[log_count] = v; ++log_count; }
+static void require(bool ok, const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+
+namespace porsche {
+int __cdecl child_0059ddd0(const char* name) {
+    word(0x0059ddd0u); word(off(name));
+    for (U i = 0; i < 4; ++i) word(name ? static_cast<U>(static_cast<unsigned char>(name[i])) : 0u);
+    return static_cast<int>(stub_child_ret);
+}
+void* __cdecl game_setup_resource_file_open_0059d8e0(const char* path, std::uint32_t flags) {
+    word(0x0059d8e0u); word(off(path)); word(flags);
+    for (U i = 0; i < 4; ++i) word(path ? static_cast<U>(static_cast<unsigned char>(path[i])) : 0u);
+    return arena + 0x1000;
+}
+std::uint32_t __cdecl free_00531f90(void* p) {
+    word(0x00531f90u); word(off(p));
+    return 0xD0000000u + scenario;
+}
+}
+
+static U* const ru32(U addr) { return reinterpret_cast<U*>(arena + addr); }
+
+static void init() {
+    U s = 0x9e3779b9u * scenario + 0x12345678u;
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    // Receiver at 0x100: +0x1c points to the record vector control block.
+    U* receiver = ru32(0x100);
+    receiver[0x1c / 4] = A(arena + 0x180);
+    U* vec = ru32(0x180);
+    U rc = scenario % (kMaxRecords + 1u);
+    vec[0] = A(arena + 0x200);
+    vec[1] = A(arena + 0x200) + rc * kRecord;
+    vec[2] = 0xB0000000u + scenario;
+    // Argument string pointer at 0x700.
+    self_ptr = A(arena + 0x100);
+    arg_ptr = A(arena + 0x700);
+    const char* names[4] = {"alpha.bin", "resource/one", "data.arc", "x"};
+    std::memset(arena + 0x700, 0, 64);
+    std::strncpy(reinterpret_cast<char*>(arena + 0x700), names[scenario % 4], 31);
+    // Records at 0x200: 0x38 bytes each; count at +0x20, pointer slots at 0.
+    U obj_next = 0;
+    for (U i = 0; i < rc; ++i) {
+        B* rec = arena + 0x200 + i * kRecord;
+        U* rw = reinterpret_cast<U*>(rec);
+        U cnt = (scenario + i) % 5u;
+        if (cnt > 4u) cnt = 4u;
+        for (U j = 0; j < cnt; ++j) {
+            rw[j] = A(arena + 0x400 + (obj_next++ % 16u) * 0x20);
+        }
+        rw[0x20 / 4] = cnt;
+        rw[0x24 / 4] = 0xC0000000u + scenario + i;
+    }
+    for (U i = 0; i < 16; ++i) {
+        U* ob = ru32(0x400 + i * 0x20);
+        for (U j = 0; j < 8; ++j) ob[j] = 0xE1000000u + (i << 8) + j + scenario;
+    }
+    // Resource buffer at 0x1000 is already non-periodic from the fill.
+    // Equal branch on most scenarios; mismatch on every fourth scenario.
+    stub_child_ret = 36u * rc + ((scenario % 4u == 3u) ? (1u + scenario % 7u) : 0u);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, result, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1, logn;
+    U logs[512];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, self_ptr
+        mov edx, 0x22222222
+        push arg_ptr
+        call dword ptr [target]
+        mov gr.result, eax
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 && gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1, "nonvolatile registers");
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init(); invoke(original); R a = gr; std::memcpy(saved_arena, arena, sizeof arena);
+    init(); invoke(cpp); R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs), "ordered call log");
+    require(a.result == b.result, "return register");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+static U rd(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+
+int main() {
+    static B original[] = { @BODY_00481080@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        require(rd(pages + p.off) == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8 && 0x00481080u + p.off + 5 + rd(pages + p.off + 1) == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario) run(pages, reinterpret_cast<void*>(&porsche::callee_00481080));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00481080_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
