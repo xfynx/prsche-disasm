@@ -53,7 +53,7 @@ __declspec(naked) unsigned int __fastcall startup_item_predicate_004706c0(void* 
         push edx
         push eax
         push 1
-        call callee_00532330
+        call vec3_sub_batch_00532330
         lea ecx, [esp + 0x2c]
         lea edx, [esp + 0x14]
         push ecx
@@ -69,7 +69,7 @@ __declspec(naked) unsigned int __fastcall startup_item_predicate_004706c0(void* 
         push edx
         push eax
         push 1
-        call callee_00532330
+        call vec3_sub_batch_00532330
         lea ecx, [esp + 0x40]
         lea edx, [esp + 0x34]
         push ecx
@@ -144,7 +144,7 @@ L_004706c0_0f2:
         push ecx
         push edx
         push 1
-        call callee_00532330
+        call vec3_sub_batch_00532330
         lea eax, [esp + 0x2c]
         lea ecx, [esp + 0x14]
         push eax
@@ -160,7 +160,7 @@ L_004706c0_0f2:
         push ecx
         push edx
         push 1
-        call callee_00532330
+        call vec3_sub_batch_00532330
         lea eax, [esp + 0x40]
         lea ecx, [esp + 0x34]
         push eax
@@ -196,7 +196,7 @@ L_004706c0_260:
         add edx, 0x330
         push edx
         push 1
-        call callee_00532330
+        call vec3_sub_batch_00532330
         fld dword ptr [rectangle_zero_005b23f8]
         fld dword ptr [esp + 0x14]
         fcomp dword ptr [rectangle_zero_005b23f8]

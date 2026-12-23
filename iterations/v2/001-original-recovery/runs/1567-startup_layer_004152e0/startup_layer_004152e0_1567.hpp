@@ -129,12 +129,12 @@ std::uint32_t __fastcall application_setup_context_destroy_004d1ba0(ApplicationS
 std::uint32_t __fastcall application_context_core_candidate_004d3420(ApplicationSetupContext*,void*,const char*,void*,std::uint32_t);
 void* __cdecl allocate_00531ca0(const char*, std::int32_t, std::uint32_t);
 std::uint32_t __cdecl free_00531f90(void*);
-std::uint32_t __fastcall render_display_release_texture_00533f80(void*,void*);
+void __cdecl render_display_release_texture_00533f80(void*);
 std::uint32_t __fastcall callee_00534310(void*,void*);
-std::uint32_t __fastcall render_display_texture_bind_00534480(void*,void*);
+std::uint32_t __cdecl render_descriptor_bind_00534480(void*);
 std::uint32_t __fastcall callee_00534530(void*,void*);
-std::uint32_t __fastcall splash_progress_driver_frame_end_00534550(void*,void*);
-std::uint32_t __fastcall callee_005345a0(void*,void*);
+std::uint32_t __cdecl window_shutdown_prepare_00534550();
+void* __cdecl child_005345a0(void*,void*);
 std::uint32_t __fastcall callee_00534d40(void*,void*);
 std::uint32_t __fastcall callee_00535380(void*,void*);
 std::uint32_t __fastcall callee_00535620(void*,void*);

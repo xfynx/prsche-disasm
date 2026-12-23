@@ -8,7 +8,7 @@ extern std::uint32_t mode_005e99b0;
 extern std::uint32_t mode_005e99a8;
 extern std::uint32_t record_00627efc[256];
 extern const float constant_005b3e84;
-void __cdecl callee_00532600(void*, const void*);
+void __cdecl callee_00532600(void*, float);
 void __cdecl callee_00532470(void*, void*, void*);
 void __cdecl callee_004611c0(unsigned int);
 }

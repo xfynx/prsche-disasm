@@ -29,7 +29,7 @@ void __cdecl entry_fe_service_00465790(std::uint32_t, std::uint32_t);
 void __cdecl view_route_finish_00463c30();
 void __cdecl transform_vectors_00532a40(std::int32_t, const float*, const void*, float*);
 void __cdecl vec3_add_batch_00532300(int, const float*, const float*, float*);
-void __cdecl math_helper_00532470(std::uint32_t, std::uint32_t, std::uint32_t);
+void __cdecl callee_00532470(void*, void*, void*);
 void __fastcall math_helper_00539bd0(void* self, void* unused_edx, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
 void __fastcall math_helper_00539d40(void* self, void* unused_edx, std::uint32_t, std::uint32_t);
 void __cdecl startup_frame_call_004a4810(std::uint32_t);

@@ -79,7 +79,7 @@ L_00462f30_03a:
         lea ecx, [esp + 0x58]
         push eax
         push ecx
-        call math_helper_00532470
+        call callee_00532470
         add esp, 0x2c
         lea ecx, [esp + 0xd8]
         push ebp
@@ -97,7 +97,7 @@ L_00462f30_03a:
         lea ecx, [esp + 0x38]
         push esi
         push ecx
-        call math_helper_00532470
+        call callee_00532470
         push esi
         call startup_frame_call_004a4810
         add esp, 0x10

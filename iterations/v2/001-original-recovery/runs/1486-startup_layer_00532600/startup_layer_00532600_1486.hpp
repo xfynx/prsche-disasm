@@ -3,5 +3,5 @@
 #include <cstdint>
 namespace porsche {
 void __cdecl callee_00532800(void* a, void* b, void* c);
-void __cdecl callee_00532600(void* out, const void* in);
+void __cdecl callee_00532600(void* out, float angle);
 }

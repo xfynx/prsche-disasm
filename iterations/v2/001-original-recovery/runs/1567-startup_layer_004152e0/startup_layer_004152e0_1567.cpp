@@ -453,7 +453,7 @@ L_004152e0_5c2:
         push ecx
         call callee_00535620
         add esp, 0x24
-        call splash_progress_driver_frame_end_00534550
+        call window_shutdown_prepare_00534550
         push ebx
         push ebx
         push 0xf
@@ -466,15 +466,15 @@ L_004152e0_5c2:
         mov edi, eax
         push ebx
         push edi
-        call callee_005345a0
+        call child_005345a0
         mov ebp, eax
         push ebp
-        call render_display_texture_bind_00534480
+        call render_descriptor_bind_00534480
         lea eax, [esp + 0x50]
         push eax
         push 1
         call callee_00534310
-        call splash_progress_driver_frame_end_00534550
+        call window_shutdown_prepare_00534550
         push ebp
         call render_display_release_texture_00533f80
         push esi

@@ -37,7 +37,7 @@ __declspec(naked) void __cdecl startup_route_call_004617c0(std::uint32_t) {
         fmul dword ptr [startup_angle_scale_005b25b8]
         fstp dword ptr [esp]
         push ecx
-        call startup_slot_apply_00532600
+        call callee_00532600
         lea edx, [esp + 0xc]
         lea eax, [esp + 0x18]
         push edx
