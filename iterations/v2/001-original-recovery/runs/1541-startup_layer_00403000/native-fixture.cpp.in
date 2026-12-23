@@ -1,0 +1,93 @@
+// Single self-contained body at 00403000 versus the original PE bytes.
+// The three session-random globals and the arena-backed argument record are
+// proof-only transport; no production data ownership is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00403000_1541.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[0x10000];
+static U scenario,cases;
+static unsigned short test_cw;
+static void* target;
+static void* arg_record;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+namespace porsche {
+std::uint32_t session_random_multiplier_005d102c=1u;
+std::uint32_t session_random_state_005d1028=0xf874af01u;
+std::uint32_t session_random_product_00655a0c=0u;
+}
+struct R{unsigned short cw,sw;U before,after,b0,b1,s0,s1,d0,d1,p0,p1,result;B live0[10],live1[10];};
+static R invoke(void* f,void* arg){
+ R r{};target=f;arg_record=arg;
+ __asm{fninit
+       fldcw test_cw
+       fld1
+       fldpi
+       mov r.before,esp
+       mov r.b0,ebx
+       mov r.s0,esi
+       mov r.d0,edi
+       mov r.p0,ebp
+       push arg_record
+       mov eax,0x5a5a5a5a
+       call target
+       add esp,4
+       mov r.result,eax
+       mov r.after,esp
+       mov r.b1,ebx
+       mov r.s1,esi
+       mov r.d1,edi
+       mov r.p1,ebp
+       fnstcw r.cw
+       fnstsw r.sw
+       fstp tbyte ptr r.live0
+       fstp tbyte ptr r.live1
+       fnclex}
+ return r;
+}
+static void init(){
+ U state=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){state=state*1664525u+1013904223u;arena[i]=B(state>>24);}
+ U* arg=reinterpret_cast<U*>(arena+0x800);
+ U* table=reinterpret_cast<U*>(arena+0x2000);
+ arg[0xe38/4]=reinterpret_cast<U>(table);
+ arg[0xec8/4]=0xdeadbeefu;
+ arg[0xecc/4]=0xfeedfaceu;
+ for(U i=0;i<8;++i) table[(0xc/4)+i]=0x10000000u+i*0x01010101u+scenario;
+ porsche::session_random_multiplier_005d102c=0x075bcd15u+scenario*3u;
+ porsche::session_random_state_005d1028=0xf874af01u^ (scenario*0x9e3779b9u);
+ porsche::session_random_product_00655a0c=0xaaaaaaaau+scenario;
+}
+static void run(void** original){
+ ++cases;init();R a=invoke(original[0],arena+0x800);
+ U m1=porsche::session_random_multiplier_005d102c,s1=porsche::session_random_state_005d1028,p1=porsche::session_random_product_00655a0c;
+ std::memcpy(saved,arena,sizeof arena);
+ init();R b=invoke(reinterpret_cast<void*>(&porsche::callee_00403000),arena+0x800);
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena");
+ require(m1==porsche::session_random_multiplier_005d102c&&s1==porsche::session_random_state_005d1028&&p1==porsche::session_random_product_00655a0c,"globals");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f),"x87 control flags top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static void patch_data(B* p,U off,U expected,U target_va){require(rd(p+off)==expected,"raw data identity");U v=target_va;std::memcpy(p+off,&v,4);}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_403000[]={@BODY_00403000@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_403000,sizeof original_403000);
+ patch_data(pages,0x001,0x5d102c,reinterpret_cast<U>(&porsche::session_random_multiplier_005d102c));
+ patch_data(pages,0x008,0x5d1028,reinterpret_cast<U>(&porsche::session_random_state_005d1028));
+ patch_data(pages,0x00f,0x655a0c,reinterpret_cast<U>(&porsche::session_random_product_00655a0c));
+ patch_data(pages,0x01b,0x5d1028,reinterpret_cast<U>(&porsche::session_random_state_005d1028));
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+       fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
