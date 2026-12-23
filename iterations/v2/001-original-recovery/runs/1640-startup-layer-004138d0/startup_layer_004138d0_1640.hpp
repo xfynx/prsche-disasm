@@ -4,5 +4,5 @@
 namespace porsche {
 extern std::uint32_t frame_reset_word_00606ac8;
 extern std::uint32_t data_005e954c[0x20];
-unsigned int __fastcall callee_004138d0(void*, void*);
+unsigned int __cdecl callee_004138d0(unsigned int, void*);
 }

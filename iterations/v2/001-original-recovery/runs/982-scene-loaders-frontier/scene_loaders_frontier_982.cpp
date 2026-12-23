@@ -315,7 +315,7 @@ void __fastcall scene_stage_tree_load_00455570(void* slot, void* unused_edx) {
         if (comp) {
             if (y == load_ptr(head, 0x08u)) {
                 U tmp_iter_out = 0u;
-                (void)scene_stage_tree_insert_at_00455d80(
+                (void)child_00455d80(
                     tree_ptr, nullptr, &tmp_iter_out, nullptr, y, &entry);
                 continue;
             }
@@ -328,7 +328,7 @@ void __fastcall scene_stage_tree_load_00455570(void* slot, void* unused_edx) {
         if (where_key < entry.key) {
             const B flag_true = 1u;
             U tmp_iter2 = 0u;
-            (void)scene_stage_tree_insert_at_00455d80(
+            (void)child_00455d80(
                 tree_ptr, nullptr, &tmp_iter2, nullptr, y, &entry);
             tiny_copy_word_byte_00424060(tmp_pair, nullptr, &tmp_iter2, &flag_true);
             tiny_copy_f_00423e90(pair_out, nullptr, tmp_pair);

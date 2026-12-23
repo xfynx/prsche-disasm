@@ -45,7 +45,7 @@ void __fastcall scene_stage_tree_erase_00455930(
     void* tree, void* unused_edx, void* node);
 void* __fastcall child_00455980(
     void* tree, void* unused_edx, void* out_pair, const void* entry);
-void* __fastcall scene_stage_tree_insert_at_00455d80(
+void* __fastcall child_00455d80(
     void* tree, void* unused_edx, void* out_iter, void* x, void* y,
     const void* entry);
 void __fastcall child_00423620(void* iter, void* unused_edx);

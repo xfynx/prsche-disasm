@@ -137,14 +137,14 @@ void __cdecl application_sim_boundary_004690f0() {
 
     sim_pool_record_release_00448bc0();
     sim_slot_table_release_004521f0();
-    scene_teardown_sub_00458bb0();
-    scene_teardown_sub_0045dd10();
+    sim_audio_block_release_00458bb0();
+    sim_stream_block_release_0045dd10();
     sim_pool_entry_release_00452660();
     sim_frame_block_release_0044fb10();
     sim_input_block_release_004515b0();
     sim_stage_block_release_004553f0();
     sim_resource_block_release_0043eda0();
-    scene_teardown_sub_00455ff0();
+    sim_scene_block_release_00455ff0();
 
     void* const transfer_state = scene_transfer_state_0061976c;
     if (transfer_state != nullptr) {

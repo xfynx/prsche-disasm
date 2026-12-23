@@ -246,7 +246,7 @@ L_004152e0_30f:
         push eax
         push ecx
         mov ecx, dword ptr [application_core_address_00628130]
-        call application_core_effect_00467fc0
+        call render_display_reconfigure_00467fc0
         call render_mode_update_state_0044ed10
         mov eax, dword ptr [render_mode_setting_00657d5c]
         mov ecx, dword ptr [data_00628140]
@@ -385,7 +385,7 @@ L_004152e0_539:
         cmp eax, ebx
         mov dword ptr [data_00606a98], eax
         je L_004152e0_55e
-        call callee_00463c30
+        call view_route_finish_00463c30
         call frame_pump_boundary_004ab150
         mov byte ptr [data_005cc81c], 1
         jmp L_004152e0_569
@@ -515,7 +515,7 @@ L_004152e0_6c2:
         add esp, 8
         test eax, eax
         je L_004152e0_6e9
-        call callee_0045dd80
+        call scene_flare_table_get_0045dd80
         mov ecx, eax
         cmp byte ptr [ecx + 0x60], bl
         je L_004152e0_6e4
@@ -732,7 +732,7 @@ L_004152e0_94f:
         je L_004152e0_968
 L_004152e0_951:
         mov dword ptr [data_00606ad4], esi
-        call callee_00463c30
+        call view_route_finish_00463c30
         jmp L_004152e0_96d
 L_004152e0_95e:
         cmp eax, 3
@@ -749,7 +749,7 @@ L_004152e0_96d:
         jle L_004152e0_8f4
         jmp L_004152e0_98e
 L_004152e0_989:
-        call callee_00463c30
+        call view_route_finish_00463c30
 L_004152e0_98e:
         cmp dword ptr [data_00606aac], ebx
         jne L_004152e0_99f

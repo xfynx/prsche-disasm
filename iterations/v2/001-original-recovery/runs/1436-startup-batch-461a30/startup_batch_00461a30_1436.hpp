@@ -28,7 +28,7 @@ extern std::int16_t record_00627f3c[512];
 extern std::uint32_t table_005cf610[64];
 void __cdecl transform_vectors_00532a40(std::int32_t, const float*, const void*, float*);
 void __cdecl vec3_add_batch_00532300(int, const float*, const float*, float*);
-void __cdecl startup_call_004611c0(std::uint32_t);
+void __cdecl callee_004611c0(std::uint32_t);
 void __cdecl math_helper_005563d0(std::uint32_t,std::uint32_t,std::uint32_t);
 void __cdecl math_helper_005564a0(std::uint32_t,std::uint32_t,std::uint32_t);
 void __cdecl math_helper_00556560(std::uint32_t,std::uint32_t,std::uint32_t);

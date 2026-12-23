@@ -68,7 +68,7 @@ L_00461a30_053:
         call vec3_add_batch_00532300
         mov edx, dword ptr [esp + 0x58]
         push edx
-        call startup_call_004611c0
+        call callee_004611c0
         fld dword ptr [ebx + record_00627ecc]
         fcomp dword ptr [constant_005b23f8]
         add esp, 0x24
@@ -192,7 +192,7 @@ L_00461a30_244:
         push 1
         call vec3_add_batch_00532300
         push ebp
-        call startup_call_004611c0
+        call callee_004611c0
         mov eax, dword ptr [mode_005e99b0]
         add esp, 0x24
         test eax, eax
