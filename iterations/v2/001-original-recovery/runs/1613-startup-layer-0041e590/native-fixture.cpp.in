@@ -1,0 +1,107 @@
+// One 46-byte body at 0041e590 versus the original PE bytes.
+// Original: mov eax,[0x60c818]; mov edx,[0x60c95c]; mov ecx,[eax];
+// mov eax,[ecx+edx*4]; mov edx,[eax+0x14]; shl edx,8; mov [eax+0x14],edx;
+// mov eax,[0x60c818]; mov edx,[0x60c95c]; mov ecx,[eax]; mov eax,[ecx+edx*4];
+// shr dword ptr [eax+0x14],8; ret. The body takes no arguments: it reads two
+// global cells, walks two pointer levels and clears the top byte of the dword
+// at +0x14 of the selected element.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0041e590_1613.hpp"
+using U=std::uint32_t;using B=std::uint8_t;
+static U scenario,cases,test_cw,target;
+static B arena[0x2000];
+// The two original data cells. The vector cell owns a 12-byte header whose
+// first dword is the element table; the index cell selects a table entry.
+porsche::SimVector12_813* porsche::sim_lists_vec_0060c818;
+int porsche::DAT_0060c95c;
+static void require(bool ok,const char* why){if(!ok){std::printf("divergence %s case=%u scenario=%u\n",why,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw,top;U before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};target=reinterpret_cast<U>(f);
+ __asm{fninit
+      fldcw test_cw
+      fld1
+      fldpi
+      mov gr.before,esp
+      mov gr.ebx0,ebx
+      mov gr.esi0,esi
+      mov gr.edi0,edi
+      mov gr.ebp0,ebp
+      cld
+      mov ecx,0x33333333
+      mov edx,0x22222222
+      mov eax,0x5a5a5a5a
+      call dword ptr [target]
+      mov gr.result,eax
+      fnstcw gr.cw
+      fnstsw gr.sw
+      xor eax,eax
+      fnstsw ax
+      and eax,0x3800
+      shr eax,11
+      mov gr.top,ax
+      mov gr.after,esp
+      mov gr.ebx1,ebx
+      mov gr.esi1,esi
+      mov gr.edi1,edi
+      mov gr.ebp1,ebp
+      fstp tbyte ptr gr.live0
+      fstp tbyte ptr gr.live1}
+ __asm fnclex
+ require(gr.before==gr.after,"stack balance");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x9e3779b9u*scenario+0x12345678u;
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=static_cast<B>(s>>16);}
+ U* base=reinterpret_cast<U*>(arena);
+ U* table=reinterpret_cast<U*>(arena+0x100);
+ // Vector header at arena: begin is the element table. Rotating the table
+ // entries per scenario makes a wrong index read a different element.
+ porsche::sim_lists_vec_0060c818=reinterpret_cast<porsche::SimVector12_813*>(arena);
+ base[0]=reinterpret_cast<U>(table);
+ base[1]=reinterpret_cast<U>(table+4);
+ base[2]=reinterpret_cast<U>(table+4);
+ for(U i=0;i<4;++i)table[i]=reinterpret_cast<U>(arena+0x200+((i+scenario)%4)*0x40);
+ porsche::DAT_0060c95c=static_cast<int>(scenario%4);
+ // Distinct, scenario-varying dwords at +0x10 and +0x14 of every element so a
+ // wrong offset or a dropped shift is visible. The top byte of +0x14 cycles
+ // through 0 and non-zero values.
+ for(U i=0;i<4;++i){
+  U* e=reinterpret_cast<U*>(arena+0x200+i*0x40);
+  e[4]=0x11000000u^(scenario*0x01010101u);
+  e[5]=(scenario*0x01000000u)^0x12345678u;
+ }
+}
+static void run(void* original,void* cpp){
+ ++cases;
+ init();invoke(original);R a=gr;B saved[sizeof arena];std::memcpy(saved,arena,sizeof saved);
+ init();invoke(cpp);R b=gr;
+ require(!std::memcmp(saved,arena,sizeof saved),"whole arena");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+struct PatchData{U off,va;const void* to;};
+struct PatchCall{U off,va;void* to;};
+#include "relocation_table.inc"
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+int main(){
+ static B original[]={@BODY_0041e590@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,0x1000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+ require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original,sizeof original);
+ for(const PatchData& p:kDataPatches){if(!p.to)continue;require(rd(pages+p.off)==p.va,"original absolute operand");U v=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to));std::memcpy(pages+p.off,&v,4);}
+ for(const PatchCall& p:kCallPatches){if(!p.to)continue;require(pages[p.off]==0xe8&&0x0041e590u+p.off+5+rd(pages+p.off+1)==p.va,"raw call identity");U rel=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to))-(reinterpret_cast<U>(pages)+p.off+5);std::memcpy(pages+p.off+1,&rel,4);}
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original)!=0,"cache flush");
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(pages,reinterpret_cast<void*>(&porsche::callee_0041e590));}
+ VirtualFree(pages,0,MEM_RELEASE);
+ std::printf("startup_layer_0041e590_original_x86_vs_cpp=PASS cases=%u\n",cases);
+ return 0;
+}
