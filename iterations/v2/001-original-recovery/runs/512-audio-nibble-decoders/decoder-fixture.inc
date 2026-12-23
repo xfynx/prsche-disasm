@@ -35,7 +35,7 @@ static U reset(){
  std::memset(memory,0xcd,sizeof(memory));std::memcpy(audio_nibble_read_window_005e3b28,raw_high512,80);std::memset(high_output_slack512,0x45,192);
  // Includes loader-zero tail through raw transport, never oversized typed indexing.
  for(U i=0;i<256;++i)write32(ptr(audio_mixer_nibble_lookup_006b04c0)+i*4,bit(i));
- if(original_lookup){audio_mixer_initialize_nibble_table_0059b8d0();std::memset(audio_nibble_read_tail_006b0800,0,192);}
+ if(original_lookup){audio_mixer_initialize_nibble_table_0059b8d0_proof();std::memset(audio_nibble_read_tail_006b0800,0,192);}
  if(pattern)for(U i=0;i<20;++i)write32(ptr(audio_nibble_read_window_005e3b28)+i*4,bit(i+3));
  U state=ptr(memory)+64,input=ptr(memory)+256,output=ptr(memory)+1024;
  if(alias==1)output=input; // compressed byte/output order, including lookahead

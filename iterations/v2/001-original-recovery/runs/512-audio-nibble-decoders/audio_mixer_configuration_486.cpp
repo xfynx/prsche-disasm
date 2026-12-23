@@ -28,9 +28,11 @@ void __cdecl audio_mixer_insert_node_00596cd0(U* head,U node){
     store(node,current);
     if(previous==0)*head=node;else store(previous,node);
 }
-// 00598460/0059a3d0/0059b8a0/0059b960 are owned by Run486 (original packet and
-// first definition, byte-identical body here). This TU keeps proof-only copies
-// under _proof names so its native harness stays self-contained.
+// 00598460/0059a3d0/0059b8a0/0059b960 and 0059b8d0/0059b910/0059b9a0/0059c1b0
+// are owned by Run486 (original packet and first definition, byte-identical body
+// here). This TU keeps proof-only copies under _proof names so its native
+// harness stays self-contained.
+void __cdecl audio_mixer_initialize_pcm8_table_0059c1b0_proof();
 void __cdecl audio_mixer_select_kernels_00598460_proof(){
     const auto flags=application_audio_device_state_006b48c0[0xe3];
     if(flags&4u){
@@ -50,7 +52,7 @@ void __cdecl audio_mixer_register_adpcm_0059b8a0_proof(){
     audio_mixer_constructors_006b16bc[11]=address(&audio_mixer_construct_adpcm_stream_0059c360);
     audio_mixer_object_sizes_006b1704[9]=0xd58;audio_mixer_object_sizes_006b1704[11]=0xd64;
 }
-void __cdecl audio_mixer_initialize_nibble_table_0059b8d0(){
+void __cdecl audio_mixer_initialize_nibble_table_0059b8d0_proof(){
     U offset=0;
     for(U shift=0;shift<13;++shift)for(U nibble=0;nibble<16;++nibble){
         const I value=(static_cast<I>(nibble<<28)>>16)>>shift;
@@ -62,8 +64,8 @@ void __cdecl audio_mixer_initialize_nibble_table_0059b8d0(){
         }
     }
 }
-void __cdecl audio_mixer_register_nibble_0059b910(){
-    audio_mixer_initialize_nibble_table_0059b8d0();
+void __cdecl audio_mixer_register_nibble_0059b910_proof(){
+    audio_mixer_initialize_nibble_table_0059b8d0_proof();
     audio_mixer_constructors_006b16bc[6]=address(&audio_mixer_construct_nibble_00597dc0);
     audio_mixer_constructors_006b16bc[7]=address(&audio_mixer_construct_nibble_loop_0059c9f0);
     audio_mixer_constructors_006b16bc[8]=address(&audio_mixer_construct_nibble_stream_0059c610);
@@ -77,14 +79,14 @@ void __cdecl audio_mixer_register_pcm16_0059b960_proof(){
     audio_mixer_constructors_006b16bc[5]=address(&audio_mixer_construct_pcm_stream_0059cb50);
     audio_mixer_object_sizes_006b1704[5]=0x24;
 }
-void __cdecl audio_mixer_register_pcm8_0059b9a0(){
-    audio_mixer_initialize_pcm8_table_0059c1b0();
+void __cdecl audio_mixer_register_pcm8_0059b9a0_proof(){
+    audio_mixer_initialize_pcm8_table_0059c1b0_proof();
     audio_mixer_constructors_006b16bc[0]=address(&audio_mixer_construct_pcm_00597c10);
     audio_mixer_constructors_006b16bc[1]=address(&audio_mixer_construct_pcm_loop_0059cc30);
     audio_mixer_constructors_006b16bc[2]=address(&audio_mixer_construct_pcm_stream_0059cb50);
     audio_mixer_object_sizes_006b1704[0]=0x1c;audio_mixer_object_sizes_006b1704[1]=0x20;audio_mixer_object_sizes_006b1704[2]=0x24;
 }
-void __cdecl audio_mixer_initialize_pcm8_table_0059c1b0(){
+void __cdecl audio_mixer_initialize_pcm8_table_0059c1b0_proof(){
     for(I value=-128;value<=127;++value){
         float* output=audio_mixer_pcm8_lookup_006b00c0+(static_cast<U>(value)&255u);
         __asm {
@@ -115,7 +117,7 @@ void __cdecl audio_ds_mixer_initialize_00598230(const AudioMixerConfig462* confi
     state.table=allocation;
     const U bytes=(audio_release_format_006b16a4&255u)*0x50u;
     for(U offset=0;offset<bytes;offset+=4)store(allocation+offset,0);
-    audio_mixer_register_pcm8_0059b9a0();audio_mixer_register_pcm16_0059b960_proof();audio_mixer_register_nibble_0059b910();audio_mixer_register_adpcm_0059b8a0_proof();
+    audio_mixer_register_pcm8_0059b9a0_proof();audio_mixer_register_pcm16_0059b960_proof();audio_mixer_register_nibble_0059b910_proof();audio_mixer_register_adpcm_0059b8a0_proof();
     audio_mixer_constructors_006b16bc[14]=address(&audio_mixer_construct_resampler_0059b830);
     audio_mixer_object_sizes_006b1704[14]=0x370;
     audio_mixer_select_kernels_00598460_proof();
