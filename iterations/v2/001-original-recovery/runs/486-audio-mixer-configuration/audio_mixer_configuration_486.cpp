@@ -11,7 +11,8 @@ std::uint32_t audio_mixer_constructors_006b16bc[15]{};
 std::uint32_t audio_mixer_object_sizes_006b1704[15]{};
 std::uint32_t audio_mixer_decode_s16_006b17d8=0;
 float audio_mixer_pcm8_lookup_006b00c0[256]{};
-float audio_mixer_nibble_lookup_006b04c0[208]{};
+// 006b04c0 is owned by Run512 (audio_mixer_configuration_486.cpp there): its
+// .nibl$a placement matches the original section, so this TU only references it.
 const float audio_mixer_pcm8_scale_005b26b0=256.0f;
 namespace {
 using U=std::uint32_t;using I=std::int32_t;

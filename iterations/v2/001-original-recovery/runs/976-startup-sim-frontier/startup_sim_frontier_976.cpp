@@ -19,7 +19,8 @@ const char startup_world_load_error_fmt_005cfe84[35] =
 const char startup_world_done_log_005cfe6c[22] = "...done Init BWorld.\n";
 
 std::uint32_t startup_sim_word_00606a94 = 0u;
-std::uint32_t startup_autobahn_mode_00606ae0 = 0u;
+// startup_autobahn_mode_00606ae0 is owned by Run1013 (session_mode_1013.cpp,
+// the split production owner); this TU only references it.
 void* startup_sorted_table_00606acc = nullptr;
 const char startup_autobahn_name_005cc7f8[9] = "autobahn";
 const char startup_sorted_table_sc32_005cc7f0[5] = "Sc32";
