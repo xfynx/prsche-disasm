@@ -1,0 +1,56 @@
+cmake_minimum_required(VERSION 3.20)
+project(porsche_integration_1534 LANGUAGES CXX)
+
+include("${CMAKE_CURRENT_LIST_DIR}/../1533-startup-provider-closure/CMakeLists.txt")
+
+target_include_directories(porsche_game_entry_bridges PRIVATE
+  "${CMAKE_CURRENT_LIST_DIR}/../960-sky-sim-boundary-2"
+  "${CMAKE_CURRENT_LIST_DIR}/../1284-startup-batch-463c30"
+  "${CMAKE_CURRENT_LIST_DIR}/../1285-startup-batch-410730"
+  "${CMAKE_CURRENT_LIST_DIR}/../1286-startup-batch-49f160"
+  "${CMAKE_CURRENT_LIST_DIR}/../1287-startup-batch-403e40"
+  "${CMAKE_CURRENT_LIST_DIR}/../1283-startup-batch-589fe0"
+  "${CMAKE_CURRENT_LIST_DIR}/../1279-startup-batch-5a1060"
+  "${CMAKE_CURRENT_LIST_DIR}/../1280-startup-batch-5a2a10"
+  "${CMAKE_CURRENT_LIST_DIR}/../1435-startup-batch-403990"
+  "${CMAKE_CURRENT_LIST_DIR}/../1437-startup-batch-406020"
+  "${CMAKE_CURRENT_LIST_DIR}/../1038-pool-entry-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1039-pool-record-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1040-frame-block-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1041-slot-table-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1043-audio-block-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1044-stream-block-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1045-input-block-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1046-stage-block-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1047-resource-block-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1048-scene-block-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1049-render-block-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1050-registry-block-release"
+  "${CMAKE_CURRENT_LIST_DIR}/../1366-world-destroy"
+)
+
+target_sources(porsche_game_entry_bridges PRIVATE
+  "${CMAKE_CURRENT_LIST_DIR}/../960-sky-sim-boundary-2/sky_sim_boundary_2_960.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1284-startup-batch-463c30/startup_batch_463c30_1284.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1285-startup-batch-410730/startup_batch_410730_1285.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1286-startup-batch-49f160/startup_batch_49f160_1286.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1287-startup-batch-403e40/startup_batch_403e40_1287.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1283-startup-batch-589fe0/startup_batch_589fe0_1283.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1279-startup-batch-5a1060/startup_batch_5a1060_1279.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1280-startup-batch-5a2a10/startup_batch_5a2a10_1280.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1435-startup-batch-403990/startup_batch_00403990_1435.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1437-startup-batch-406020/startup_batch_00406020_1437.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1038-pool-entry-release/pool_entry_release_1038.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1039-pool-record-release/pool_record_release_1039.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1040-frame-block-release/frame_block_release_1040.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1041-slot-table-release/slot_table_release_1041.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1043-audio-block-release/audio_block_release_1043.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1044-stream-block-release/stream_block_release_1044.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1045-input-block-release/input_block_release_1045.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1046-stage-block-release/stage_block_release_1046.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1047-resource-block-release/resource_block_release_1047.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1048-scene-block-release/scene_block_release_1048.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1049-render-block-release/render_block_release_1049.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1050-registry-block-release/registry_block_release_1050.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1366-world-destroy/world_destroy_1366.cpp"
+)
