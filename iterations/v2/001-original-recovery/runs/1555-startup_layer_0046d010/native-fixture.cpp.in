@@ -1,0 +1,194 @@
+// Single self-contained body at 0046d010 versus the original PE bytes.
+// The five global container pointers, their headers, element arrays, element
+// objects and the shared vtable are arena-backed proof-only transport; every
+// callee logs its arguments and writes nothing. No production data ownership
+// is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0046d010_1555.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[0x10000];
+static U scenario,cases,log_count,saved_count;
+enum{LOG_CAP=4096};
+static U logs[LOG_CAP],saved_logs[LOG_CAP];
+static unsigned short test_cw;
+static void* target;
+static U off(const void* p){const B* b=static_cast<const B*>(p);return (b>=arena&&b<arena+sizeof arena)?U(b-arena):0xffffffffu;}
+static void word(U v){if(log_count<LOG_CAP)logs[log_count++]=v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+namespace porsche {
+void* scene_elem_vector_00628168=nullptr;
+void* scene_elem_vector_0062816c=nullptr;
+void* data_00628170=nullptr;
+void* data_00628174=nullptr;
+void* scene_elem_count_vector_00628178=nullptr;
+std::uint32_t __cdecl application_release_0059f050(void* address){
+ word(0x59f050);word(off(address));return 0;
+}
+unsigned int __cdecl callee_0046dae0(void* begin,void* end,void* last){
+ word(0x46dae0);word(off(begin));word(off(end));word(off(last));
+ return static_cast<U>(reinterpret_cast<std::uintptr_t>(begin));
+}
+void __fastcall callee_0046da80(void* self,void*){
+ word(0x46da80);word(off(self));
+}
+void __fastcall callee_0046da10(void* self,void*){
+ word(0x46da10);word(off(self));
+}
+void __stdcall callee_004f4580(void* begin,void* end){
+ word(0x4f4580);word(off(begin));word(off(end));
+}
+}
+static void __fastcall vcall_0046d010(U* self,void*,U arg){
+ word(0x7ca11);word(off(self));word(arg);
+}
+struct R{unsigned short cw,sw,top;U before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;B live0[10],live1[10],live2[10],live3[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};target=f;
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.before,esp
+  mov gr.ebx0,ebx
+  mov gr.esi0,esi
+  mov gr.edi0,edi
+  mov gr.ebp0,ebp
+  cld
+  mov eax,0x5a5a5a5a
+  call dword ptr [target]
+  mov gr.result,eax
+  fnstcw gr.cw
+  fnstsw gr.sw
+  xor eax,eax
+  fnstsw ax
+  mov edx,eax
+  and eax,0x3800
+  shr eax,11
+  mov gr.top,ax
+  mov gr.after,esp
+  mov gr.ebx1,ebx
+  mov gr.esi1,esi
+  mov gr.edi1,edi
+  mov gr.ebp1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1}
+ __asm fnclex
+ require(gr.before==gr.after,"stack balance");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static U A(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+// One container header at hdr: begin/end/capacity over an element array at
+// elems, with optional null elements, plus one arena element object per entry
+// whose first word points at the shared vtable.
+static void container(U hdr,U elems,U objbase,U n,bool null_elements){
+ U* h=reinterpret_cast<U*>(arena+hdr);
+ U* e=reinterpret_cast<U*>(arena+elems);
+ for(U i=0;i<8;++i)e[i]=0;
+ for(U i=0;i<n;++i){
+  U* o=reinterpret_cast<U*>(arena+objbase+i*0x10);
+  o[0]=A(arena+0x8000);
+  e[i]=(null_elements&&((scenario+i)%3==0))?0u:A(o);
+ }
+ h[0]=A(e);h[1]=A(e+n);h[2]=A(e+n+2);
+}
+static void init(){
+ log_count=0;std::memset(logs,0,sizeof logs);
+ U s=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>24);}
+ *reinterpret_cast<U*>(arena+0x8000)=A(reinterpret_cast<void*>(&vcall_0046d010));
+ U n0=scenario%5u,n1=(scenario*3u)%5u,n2=(scenario/2u)%5u,n3=(scenario/4u)%5u;
+ container(0x100,0x200,0x1000,n0,true);
+ container(0x110,0x240,0x1100,n1,true);
+ container(0x120,0x280,0x1200,n2,true);
+ container(0x130,0x2c0,0x1300,n3,false);
+ U* he=reinterpret_cast<U*>(arena+0x140);
+ he[0]=A(arena+0x300);
+ he[1]=A(arena+0x300+4*(scenario%6)+((scenario%2)?2:0));
+ porsche::scene_elem_vector_00628168=(scenario%7==0)?nullptr:static_cast<void*>(arena+0x100);
+ porsche::scene_elem_vector_0062816c=(scenario%11==0)?nullptr:static_cast<void*>(arena+0x110);
+ porsche::data_00628170=(scenario%13==0)?nullptr:static_cast<void*>(arena+0x120);
+ bool dnull=(scenario%7==0);
+ porsche::scene_elem_count_vector_00628178=dnull?nullptr:static_cast<void*>(arena+0x130);
+ porsche::data_00628174=(dnull&&scenario%2==0)?nullptr:static_cast<void*>(arena+0x140);
+}
+static void run(void** o){
+ ++cases;
+ init();invoke(o[0]);R a=gr;
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ void* kept[5]={porsche::scene_elem_vector_00628168,porsche::scene_elem_vector_0062816c,porsche::data_00628170,porsche::data_00628174,porsche::scene_elem_count_vector_00628178};
+ init();invoke(reinterpret_cast<void*>(&porsche::child_0046d010));R b=gr;
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena");
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(kept[0]==porsche::scene_elem_vector_00628168,"global 00628168");
+ require(kept[1]==porsche::scene_elem_vector_0062816c,"global 0062816c");
+ require(kept[2]==porsche::data_00628170,"global 00628170");
+ require(kept[3]==porsche::data_00628174,"global 00628174");
+ require(kept[4]==porsche::scene_elem_count_vector_00628178,"global 00628178");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+static U rdv(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void patch_data(B* p,U offv,U expected,U target_va){require(rdv(p+offv)==expected,"raw data identity");U v=target_va;std::memcpy(p+offv,&v,4);}
+static void patch_call(B* p,U offv,U expected_va,U body_va,U target){
+ require(p[offv]==0xe8,"call opcode");
+ require(rdv(p+offv+1)==expected_va-(body_va+offv+5),"call target identity");
+ U rel=target-static_cast<U>(reinterpret_cast<std::uintptr_t>(p+offv+5));
+ std::memcpy(p+offv+1,&rel,4);
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_46d010[]={@BODY_0046D010@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_46d010,sizeof original_46d010);
+ struct D{U off,va;const void* to;};
+ const D data[]={
+  {0x002,0x628168,&porsche::scene_elem_vector_00628168},
+  {0x026,0x628168,&porsche::scene_elem_vector_00628168},
+  {0x05b,0x628168,&porsche::scene_elem_vector_00628168},
+  {0x07b,0x628168,&porsche::scene_elem_vector_00628168},
+  {0x080,0x62816c,&porsche::scene_elem_vector_0062816c},
+  {0x0af,0x62816c,&porsche::scene_elem_vector_0062816c},
+  {0x0cf,0x62816c,&porsche::scene_elem_vector_0062816c},
+  {0x0d4,0x628170,&porsche::data_00628170},
+  {0x103,0x628170,&porsche::data_00628170},
+  {0x123,0x628170,&porsche::data_00628170},
+  {0x128,0x628178,&porsche::scene_elem_count_vector_00628178},
+  {0x157,0x628178,&porsche::scene_elem_count_vector_00628178},
+  {0x177,0x628174,&porsche::data_00628174},
+  {0x17d,0x628178,&porsche::scene_elem_count_vector_00628178},
+  {0x18f,0x628174,&porsche::data_00628174},
+  {0x1a9,0x628174,&porsche::data_00628174}};
+ for(const D& d:data)patch_data(pages,d.off,d.va,A(d.to));
+ struct K{U off,target_va;void* to;};
+ const K calls[]={
+  {0x03f,0x0046dae0,reinterpret_cast<void*>(&porsche::callee_0046dae0)},
+  {0x06b,0x0046da80,reinterpret_cast<void*>(&porsche::callee_0046da80)},
+  {0x071,0x0059f050,reinterpret_cast<void*>(&porsche::application_release_0059f050)},
+  {0x093,0x0046dae0,reinterpret_cast<void*>(&porsche::callee_0046dae0)},
+  {0x0bf,0x0046da80,reinterpret_cast<void*>(&porsche::callee_0046da80)},
+  {0x0c5,0x0059f050,reinterpret_cast<void*>(&porsche::application_release_0059f050)},
+  {0x0e7,0x0046dae0,reinterpret_cast<void*>(&porsche::callee_0046dae0)},
+  {0x113,0x0046da80,reinterpret_cast<void*>(&porsche::callee_0046da80)},
+  {0x119,0x0059f050,reinterpret_cast<void*>(&porsche::application_release_0059f050)},
+  {0x13b,0x0046dae0,reinterpret_cast<void*>(&porsche::callee_0046dae0)},
+  {0x167,0x0046da80,reinterpret_cast<void*>(&porsche::callee_0046da80)},
+  {0x16d,0x0059f050,reinterpret_cast<void*>(&porsche::application_release_0059f050)},
+  {0x188,0x004f4580,reinterpret_cast<void*>(&porsche::callee_004f4580)},
+  {0x199,0x0046da10,reinterpret_cast<void*>(&porsche::callee_0046da10)},
+  {0x19f,0x0059f050,reinterpret_cast<void*>(&porsche::application_release_0059f050)}};
+ for(const K& k:calls)patch_call(pages,k.off,k.target_va,0x0046d010,A(k.to));
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original_46d010),"cache flush");
+ void* o[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(o);}
+ __asm{fnclex
+       fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
