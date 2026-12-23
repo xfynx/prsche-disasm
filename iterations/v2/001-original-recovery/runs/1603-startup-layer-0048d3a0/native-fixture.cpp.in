@@ -1,0 +1,118 @@
+// One 33-byte body at 0048d3a0 versus the original PE bytes.
+// Original: mov eax,[00628c70]; push 0; push 0; push 0x80000000;
+// mov ecx,[eax+0xc]; push 0x80000000; push 0xc5; call 0048c870; ret.
+// The absolute operand is patched to a fixture-owned network pointer and the
+// call to a logging seven-argument stub; the harness compares the arena, the
+// pointer cell, the ordered stub log and EAX.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0048d3a0_1603.hpp"
+using U=std::uint32_t;using B=std::uint8_t;
+static U scenario,cases,test_cw,target,self_ptr,log_count,log_rcv[8],log_edx[8],log_msg[8],log_a[8],log_b[8],log_c[8],log_d[8];
+static B arena[0x2000];
+namespace porsche {
+void* startup_network_00628c70;
+// Logging stand-in for the canonical 0048c870 boundary: two register
+// arguments and five callee-pop stack arguments.
+void __fastcall application_network_message_0048c870(void* receiver, void* unused_edx,
+    std::uint32_t message, std::uint32_t first, std::uint32_t second,
+    std::uint32_t third, std::uint32_t fourth){
+    if(log_count<8){log_rcv[log_count]=reinterpret_cast<U>(receiver);log_edx[log_count]=reinterpret_cast<U>(unused_edx);log_msg[log_count]=message;log_a[log_count]=first;log_b[log_count]=second;log_c[log_count]=third;log_d[log_count]=fourth;}
+    ++log_count;
+}
+}
+static void require(bool ok,const char* why){if(!ok){std::printf("divergence %s case=%u scenario=%u\n",why,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw,top;U before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1,calls,rcv0,edx0,msg0,a0,b0,c0,d0;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};target=reinterpret_cast<U>(f);log_count=0;std::memset(log_rcv,0,sizeof log_rcv);std::memset(log_edx,0,sizeof log_edx);std::memset(log_msg,0,sizeof log_msg);std::memset(log_a,0,sizeof log_a);std::memset(log_b,0,sizeof log_b);std::memset(log_c,0,sizeof log_c);std::memset(log_d,0,sizeof log_d);
+ __asm{fninit
+      fldcw test_cw
+      fld1
+      fldpi
+      mov gr.before,esp
+      mov gr.ebx0,ebx
+      mov gr.esi0,esi
+      mov gr.edi0,edi
+      mov gr.ebp0,ebp
+      cld
+      mov ecx,self_ptr
+      mov edx,0x22222222
+      mov eax,0x5a5a5a5a
+      call dword ptr [target]
+      mov gr.result,eax
+      mov eax,log_count
+      mov gr.calls,eax
+      mov eax,log_rcv[0]
+      mov gr.rcv0,eax
+      mov eax,log_edx[0]
+      mov gr.edx0,eax
+      mov eax,log_msg[0]
+      mov gr.msg0,eax
+      mov eax,log_a[0]
+      mov gr.a0,eax
+      mov eax,log_b[0]
+      mov gr.b0,eax
+      mov eax,log_c[0]
+      mov gr.c0,eax
+      mov eax,log_d[0]
+      mov gr.d0,eax
+      fnstcw gr.cw
+      fnstsw gr.sw
+      xor eax,eax
+      fnstsw ax
+      and eax,0x3800
+      shr eax,11
+      mov gr.top,ax
+      mov gr.after,esp
+      mov gr.ebx1,ebx
+      mov gr.esi1,esi
+      mov gr.edi1,edi
+      mov gr.ebp1,ebp
+      fstp tbyte ptr gr.live0
+      fstp tbyte ptr gr.live1}
+ __asm fnclex
+ require(gr.before==gr.after,"stack balance");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x9e3779b9u*scenario+0x12345678u;
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=static_cast<B>(s>>16);}
+ U* object=reinterpret_cast<U*>(arena+0x100);
+ object[3]=reinterpret_cast<U>(arena+0x400+scenario*0x10); // +0xc receiver
+ object[4]=reinterpret_cast<U>(arena+0x800);               // +0x10 alternate
+ porsche::startup_network_00628c70=object;
+ self_ptr=reinterpret_cast<U>(arena+0x1000);
+}
+static void run(void* original,void* cpp){
+ ++cases;
+ init();invoke(original);R a=gr;B saved[sizeof arena];std::memcpy(saved,arena,sizeof saved);void* kept=porsche::startup_network_00628c70;
+ init();invoke(cpp);R b=gr;
+ require(!std::memcmp(saved,arena,sizeof saved),"whole arena");
+ require(kept==porsche::startup_network_00628c70,"global state");
+ require(a.result==b.result,"return register");
+ require(a.calls==b.calls&&a.rcv0==b.rcv0&&a.edx0==b.edx0&&a.msg0==b.msg0&&a.a0==b.a0&&a.b0==b.b0&&a.c0==b.c0&&a.d0==b.d0,"call log");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+struct PatchData{U off,va;const void* to;};
+struct PatchCall{U off,va;void* to;};
+#include "relocation_table.inc"
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+int main(){
+ static B original[]={@BODY_0048D3A0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,0x1000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+ require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original,sizeof original);
+ for(const PatchData& p:kDataPatches){if(!p.to)continue;require(rd(pages+p.off)==p.va,"original absolute operand");U v=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to));std::memcpy(pages+p.off,&v,4);}
+ for(const PatchCall& p:kCallPatches){if(!p.to)continue;require(pages[p.off]==0xe8&&0x0048d3a0u+p.off+5+rd(pages+p.off+1)==p.va,"raw call identity");U rel=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to))-(reinterpret_cast<U>(pages)+p.off+5);std::memcpy(pages+p.off+1,&rel,4);}
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original)!=0,"cache flush");
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(pages,reinterpret_cast<void*>(&porsche::callee_0048d3a0));}
+ VirtualFree(pages,0,MEM_RELEASE);
+ std::printf("startup_layer_0048d3a0_original_x86_vs_cpp=PASS cases=%u\n",cases);
+ return 0;
+}
