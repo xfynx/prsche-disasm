@@ -190,7 +190,7 @@ void __cdecl startup_sequence_call_00414db0() {
         startup_autobahn_mode_00606ae0 = 1u;
     }
 
-    startup_sim_init_004a17f0();
+    child_004a17f0();
 
     const std::int32_t total = static_cast<std::int32_t>(
         application_state_006573e8.word(0x0065807cu) +

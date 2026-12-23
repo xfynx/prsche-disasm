@@ -40,7 +40,7 @@ void __fastcall sector_track_step_00474060(void*,void*,const float*,std::uint8_t
 const float* __fastcall sector_axis_a_00474420(void*,void*);
 void __cdecl callee_00494480(void*,void*,void*);
 const float* __fastcall sector_sample_vector_004745f0(void*,void*,std::int32_t);
-float __cdecl callee_00499730();
+float __cdecl callee_00499730(void*, int);
 void __cdecl session_tick_call_00493bc0(std::uint32_t);
 void __cdecl vec3_sub_batch_00532330(int,const float*,const float*,float*);
 float __cdecl vec3_dot_00532910(const float*,const float*);
@@ -48,7 +48,7 @@ float __cdecl session_angle_transform_005a2a10();
 void __cdecl vec3_normalize_005328d0(const float*,float*);
 void __cdecl vec3_cross_00532880(const float*,const float*,float*);
 void __cdecl vec3_scale_batch_00532360(int,const float*,float,float*);
-void __cdecl callee_0049bc80();
+void __cdecl callee_0049bc80(void*);
 void __cdecl vec3_normalize_00532a00(void*,void*);
 double __cdecl math_fsin_tau_005327e0(float);
 double __cdecl math_fcos_tau_005327f0(float);

@@ -20,6 +20,6 @@ void __cdecl startup_call_00417260(void*,void*);
 void __cdecl startup_call_00417310(void*,void*);
 void __cdecl session_helper_tick_child_0049af70(void*);
 void __cdecl startup_frame_call_0049ae30(void*);
-float __cdecl startup_frame_call_00499a70(void*,void*);
+float __cdecl callee_00499a70(void*,void*);
 void __cdecl startup_frame_call_0049b090(unsigned int a,unsigned int b,unsigned int c,unsigned int d);
 }

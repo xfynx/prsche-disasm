@@ -113,7 +113,7 @@ bool __fastcall network_sync_barrier_0048cdf0(void*,void*);
 std::uint32_t __fastcall callee_0048d3a0(void*,void*);
 std::uint32_t __fastcall callee_0048d7f0(void*,void*);
 std::uint32_t __fastcall callee_004a8dc0(void*,void*);
-std::uint32_t __fastcall frame_pump_boundary_004ab150(void*,void*);
+std::uint32_t __cdecl frame_pump_boundary_004ab150();
 std::uint32_t __fastcall frame_pump_boundary_004ab200(void*,void*);
 std::uint32_t __fastcall callee_004ab270(void*,void*);
 std::uint32_t __fastcall callee_004ab360(void*,void*);

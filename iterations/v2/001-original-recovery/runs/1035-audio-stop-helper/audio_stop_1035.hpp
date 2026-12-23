@@ -5,5 +5,5 @@
 #include "porsche/fe_stream.hpp"
 namespace porsche {
 extern std::uint32_t sim_audio_slots_006564a0[0x1e];
-void __cdecl sim_audio_stop_004a6b80();
+void __cdecl child_004a6b80();
 }

@@ -4,7 +4,7 @@
 #error Original instruction ABI requires MSVC x86
 #endif
 namespace porsche {
-__declspec(naked) void __cdecl sim_audio_stop_004a6b80() {
+__declspec(naked) void __cdecl child_004a6b80() {
     __asm {
         push esi
         mov esi, offset sim_audio_slots_006564a0+8

@@ -321,7 +321,7 @@ L_0049b090_3fb:
         je L_0049b090_45b
         push offset table_00628f70
         push esi
-        call startup_frame_call_00499a70
+        call callee_00499a70
         fstp dword ptr [esi + 0x41c]
         fld dword ptr [esi + 0x424]
         fsubr dword ptr [esi + 0x334]
@@ -329,7 +329,7 @@ L_0049b090_3fb:
         push esi
         mov dword ptr [esi + 0x424], ebx
         fstp dword ptr [esi + 0x334]
-        call startup_frame_call_00499a70
+        call callee_00499a70
         fstp dword ptr [esi + 0x41c]
         add esp, 0x10
         lea eax, [esi + 0x820]
