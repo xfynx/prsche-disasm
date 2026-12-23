@@ -28,7 +28,10 @@ void __cdecl audio_mixer_insert_node_00596cd0(U* head,U node){
     store(node,current);
     if(previous==0)*head=node;else store(previous,node);
 }
-void __cdecl audio_mixer_select_kernels_00598460(){
+// 00598460/0059a3d0/0059b8a0/0059b960 are owned by Run486 (original packet and
+// first definition, byte-identical body here). This TU keeps proof-only copies
+// under _proof names so its native harness stays self-contained.
+void __cdecl audio_mixer_select_kernels_00598460_proof(){
     const auto flags=application_audio_device_state_006b48c0[0xe3];
     if(flags&4u){
         audio_mixer_accumulate_006b17d4=address(&audio_mixer_accumulate_3dnow_0059bc40);
@@ -41,8 +44,8 @@ void __cdecl audio_mixer_select_kernels_00598460(){
     if((audio_release_format_006b16a4&0x00ff0000u)!=0)
         audio_mixer_block_stride_006b16ac=static_cast<std::uint16_t>(lanes()<<9);
 }
-void __cdecl audio_mixer_initialize_output_0059a3d0(U object){store(object+4,address(&audio_mixer_output_pcm16_0059a350));}
-void __cdecl audio_mixer_register_adpcm_0059b8a0(){
+void __cdecl audio_mixer_initialize_output_0059a3d0_proof(U object){store(object+4,address(&audio_mixer_output_pcm16_0059a350));}
+void __cdecl audio_mixer_register_adpcm_0059b8a0_proof(){
     audio_mixer_constructors_006b16bc[9]=address(&audio_mixer_construct_adpcm_00597f20);
     audio_mixer_constructors_006b16bc[11]=address(&audio_mixer_construct_adpcm_stream_0059c360);
     audio_mixer_object_sizes_006b1704[9]=0xd58;audio_mixer_object_sizes_006b1704[11]=0xd64;
@@ -66,7 +69,7 @@ void __cdecl audio_mixer_register_nibble_0059b910(){
     audio_mixer_constructors_006b16bc[8]=address(&audio_mixer_construct_nibble_stream_0059c610);
     audio_mixer_object_sizes_006b1704[6]=0xa0;audio_mixer_object_sizes_006b1704[7]=0x128;audio_mixer_object_sizes_006b1704[8]=0xa8;
 }
-void __cdecl audio_mixer_register_pcm16_0059b960(){
+void __cdecl audio_mixer_register_pcm16_0059b960_proof(){
     audio_mixer_constructors_006b16bc[3]=address(&audio_mixer_construct_pcm_00597c10);
     audio_mixer_object_sizes_006b1704[3]=0x1c;
     audio_mixer_constructors_006b16bc[4]=address(&audio_mixer_construct_pcm_loop_0059cc30);
@@ -112,14 +115,14 @@ void __cdecl audio_ds_mixer_initialize_00598230(const AudioMixerConfig462* confi
     state.table=allocation;
     const U bytes=(audio_release_format_006b16a4&255u)*0x50u;
     for(U offset=0;offset<bytes;offset+=4)store(allocation+offset,0);
-    audio_mixer_register_pcm8_0059b9a0();audio_mixer_register_pcm16_0059b960();audio_mixer_register_nibble_0059b910();audio_mixer_register_adpcm_0059b8a0();
+    audio_mixer_register_pcm8_0059b9a0();audio_mixer_register_pcm16_0059b960_proof();audio_mixer_register_nibble_0059b910();audio_mixer_register_adpcm_0059b8a0_proof();
     audio_mixer_constructors_006b16bc[14]=address(&audio_mixer_construct_resampler_0059b830);
     audio_mixer_object_sizes_006b1704[14]=0x370;
-    audio_mixer_select_kernels_00598460();
+    audio_mixer_select_kernels_00598460_proof();
     for(U lane=0;lane<lanes();++lane){
         state.channel_word[lane]=0;
         const U object=reinterpret_cast<U>(state.opaque_006b17a0)+lane*12;
-        audio_mixer_initialize_output_0059a3d0(object);
+        audio_mixer_initialize_output_0059a3d0_proof(object);
         const std::uint16_t zero=0;std::memcpy(reinterpret_cast<void*>(object+8),&zero,2);
         audio_mixer_insert_node_00596cd0(&state.channel_word[lane],object);
         for(U offset=0;offset<0x400;offset+=4)store(state.channel_aligned[lane]+offset,0);
