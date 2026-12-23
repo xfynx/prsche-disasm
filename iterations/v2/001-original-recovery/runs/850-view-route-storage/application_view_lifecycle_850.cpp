@@ -29,12 +29,11 @@ namespace porsche {
 std::uint8_t view_slot_table_00627e80[0x218u] = {};
 // 005e8bfc is the count. The nine Win32 pointer words start at 005e8c00.
 std::uint32_t application_audio_source_storage_005e8bfc[10] = {};
-std::uint32_t view_route_flag_005cf584 = 1u;
-std::uint8_t view_route_string_005cf5d8 = 2u;
-char view_castle_string_005cf760[7u] = {'c', 'a', 's', 't', 'l', 'e', '\0'};
+// 005cf584, 005cf5d8, 005cf760 and 00619800 are owned by Run693 as
+// view_route_flag_005cf584, view_route_string_005cf5d8,
+// view_castle_string_005cf760 and scene_flag_00619800. This TU only uses them.
 void* scene_buffer_0062814c = nullptr;
 void* scene_transfer_state_0061976c = nullptr;
-std::uint8_t scene_flag_00619800 = 0u;
 
 namespace {
 using U = std::uint32_t;
