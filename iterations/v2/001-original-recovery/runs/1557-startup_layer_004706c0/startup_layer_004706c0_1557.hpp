@@ -5,7 +5,7 @@ namespace porsche {
 extern float session_probe_threshold_005b38ec;
 extern float rectangle_zero_005b23f8;
 void __cdecl callee_00532330(void* a, void* b, void* c, unsigned int d);
-void __cdecl callee_00532300(void* a, void* b, void* c, unsigned int d);
+void __cdecl vec3_add_batch_00532300(int count, const float* a, const float* b, float* out);
 int __cdecl callee_00489cc0(void* a, void* b, unsigned int c);
 float __cdecl vec3_length_00532b20(float const* v);
 unsigned int __fastcall startup_item_predicate_004706c0(void* self, void* unused, void* arg);

@@ -21,7 +21,7 @@ void __cdecl child_004ad5c0(void);
 void __cdecl child_004afd30(void);
 void __cdecl child_004af760(void);
 void __cdecl child_005659f0(void);
-void __cdecl child_00531f90(void);
+std::uint32_t __cdecl free_00531f90(void*);
 void __cdecl child_00565d60(void);
 void __cdecl child_004a6b80(void);
 void __cdecl child_00565cd0(void);

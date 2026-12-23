@@ -55,7 +55,7 @@ __declspec(naked) void __cdecl sky_sim_boundary_004a8a80() {
         mov dword ptr [esi - 0xc], edi
         je L_083
         push eax
-        call child_00531f90
+        call free_00531f90
         add esp, 4
         mov dword ptr [esi], 0
         L_083:

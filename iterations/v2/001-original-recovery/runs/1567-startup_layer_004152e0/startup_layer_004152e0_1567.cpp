@@ -289,7 +289,7 @@ L_004152e0_3b4:
         add esp, 4
 L_004152e0_3fa:
         push esi
-        call application_core_effect_00531f90
+        call free_00531f90
         add esp, 4
         lea ecx, [esp + 0x84]
         call application_setup_context_destroy_004d1ba0
@@ -480,7 +480,7 @@ L_004152e0_5c2:
         push esi
         call render_display_release_texture_00533f80
         push edi
-        call application_core_effect_00531f90
+        call free_00531f90
         mov eax, dword ptr [data_00606adc]
         add esp, 0x30
         inc eax

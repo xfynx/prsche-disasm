@@ -74,7 +74,7 @@ L_0048e1a0_0a7:
         jmp L_0048e1a0_213
 L_0048e1a0_0bf:
         mov ecx, esi
-        call application_network_reset_0048e9c0
+        call network_lifecycle_reset_0048e9c0
         mov edi, dword ptr [esi + 0x10]
         mov edx, dword ptr [edi]
         push edx
@@ -200,7 +200,7 @@ L_0048e1a0_213:
         ret 0xc
 L_0048e1a0_250:
         mov ecx, esi
-        call application_network_reset_0048e9c0
+        call network_lifecycle_reset_0048e9c0
         mov ebp, dword ptr [esi + 0x10]
         mov edx, dword ptr [ebp]
         push edx
@@ -318,7 +318,7 @@ L_0048e1a0_390:
         mov ecx, esi
         cmp ebp, ebx
         jne L_0048e1a0_43c
-        call application_network_reset_0048e9c0
+        call network_lifecycle_reset_0048e9c0
         push ebx
         mov dword ptr [esp + 0x20], ebx
         call callee_0055eb70
@@ -377,7 +377,7 @@ L_0048e1a0_42d:
         pop ecx
         ret 0xc
 L_0048e1a0_43c:
-        call application_network_reset_0048e9c0
+        call network_lifecycle_reset_0048e9c0
         push 0x14
         mov dword ptr [esi + 0x28], 2
         call startup_network_allocate_0059ef90
