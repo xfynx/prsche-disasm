@@ -16,6 +16,7 @@
 
 ## Batch and validate
 
+- Prefer bulk passes over one-packet batches when the frontier is wide: generate the missing data owners in one TU (one definition per original VA, exact PE bytes where file-backed, `/alternatename` for every other spelling of the same VA) and sweep every available provider into the chain at once. Measure each pass paired against the previous build, record the closed/new names, and canonicalize any duplicates it exposes rather than accepting storage splits. The Run1570 pass cut the frontier from 474 to 248 names in one build.
 - Prioritize the actual unresolved linker and startup path. Defer archive-only providers until a reachable parent needs them. Group related functions and ABI bindings by subsystem. Freeze a passed batch and put later work in the next batch.
 - Follow the [recovery skill](.agents/skills/porsche-recovery/SKILL.md). Reuse native harnesses, accepted proof, hash caches and manifest-driven REA. Compare bounded original behavior and ABI and use material mutations. Repeat checks only for changed inputs, failures or a specific open concern. Defer unrelated fault, alias, concurrency and FP matrices.
 - Perform one shared build and audit per frozen batch. Publish one concise handoff; keep generated receipts as artifacts. Add general tooling only when it immediately replaces repeated work. Use neutral fixture executable names. Run581 recorded WinError740 for a name containing `dispatch` or `patch`; preserve failed attempts and distinguish launch errors from antivirus detections.
