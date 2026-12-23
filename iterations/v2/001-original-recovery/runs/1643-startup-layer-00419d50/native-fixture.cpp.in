@@ -1,0 +1,105 @@
+// One 108-byte body at 00419d50 versus the original PE bytes.
+// Original: p=new(0x4c); if(p){ q=p->ctor(); [0060c7e8]=q; } else [0060c7e8]=0;
+// push edi; a=new[0xaf00]; [0060ab18]=a; b=new[0x2bc0]; [0060ab10]=b;
+// c=new[0x5780]; [0060ab1c]=c; ecx=0x14; eax=0; edi=0060ab20;
+// add esp,0xc; [0060c7f8]=eax; rep stosd; pop edi; ret.
+// The pool at 0060ab10 is one fixed-layout fixture struct; the 0060c7xx cells
+// are exact bindings (no canonical header declares them). The allocator and
+// context callees are logging stubs.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00419d50_1643.hpp"
+using U=std::uint32_t;using B=std::uint8_t;
+static U scenario,cases,test_cw,target,log_count,log_kind[8],log_a[8],log_b[8];
+namespace porsche {
+StartupPool_1643 startup_pool_0060ab10;
+std::uint32_t startup_0060c7e8;
+std::uint32_t startup_0060c7f8;
+static void log(U kind,U a,U b){if(log_count<8){log_kind[log_count]=kind;log_a[log_count]=a;log_b[log_count]=b;}++log_count;}
+// Canonical porsche/startup_services.hpp owner; returns zero every third scenario.
+void* __cdecl startup_network_allocate_0059ef90(std::uint32_t bytes){log(1,bytes,0);return (scenario%3==0)?nullptr:reinterpret_cast<void*>(0xabc00000u+scenario*0x10u);}
+// No canonical owner for 0059f070; ECX is the only input.
+void __fastcall callee_0059f070(void* self,void*){log(2,reinterpret_cast<U>(self),0);}
+// Canonical porsche/application_alloc.hpp owner.
+void* __cdecl application_allocate_array_0059eff0(std::uint32_t bytes){log(3,bytes,0);return reinterpret_cast<void*>(0xcafe0000u+bytes);}
+}
+static void require(bool ok,const char* why){if(!ok){std::printf("divergence %s case=%u scenario=%u\n",why,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw,top;U before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};target=reinterpret_cast<U>(f);log_count=0;std::memset(log_kind,0,sizeof log_kind);std::memset(log_a,0,sizeof log_a);std::memset(log_b,0,sizeof log_b);
+ __asm{fninit
+      fldcw test_cw
+      fld1
+      fldpi
+      mov gr.before,esp
+      mov gr.ebx0,ebx
+      mov gr.esi0,esi
+      mov gr.edi0,edi
+      mov gr.ebp0,ebp
+      cld
+      mov ecx,0x11111111
+      mov edx,0x22222222
+      mov eax,0x5a5a5a5a
+      call dword ptr [target]
+      mov gr.result,eax
+      fnstcw gr.cw
+      fnstsw gr.sw
+      xor eax,eax
+      fnstsw ax
+      and eax,0x3800
+      shr eax,11
+      mov gr.top,ax
+      mov gr.after,esp
+      mov gr.ebx1,ebx
+      mov gr.esi1,esi
+      mov gr.edi1,edi
+      mov gr.ebp1,ebp
+      fstp tbyte ptr gr.live0
+      fstp tbyte ptr gr.live1}
+ __asm fnclex
+ require(gr.before==gr.after,"stack balance");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x9e3779b9u*scenario+0x12345678u;
+ B* r=reinterpret_cast<B*>(&porsche::startup_pool_0060ab10);
+ for(U i=0;i<sizeof porsche::startup_pool_0060ab10;++i){s=s*1664525u+1013904223u;r[i]=static_cast<B>(s>>16);}
+ porsche::startup_0060c7e8=s;
+ porsche::startup_0060c7f8=s^0xa5a5a5a5u;
+}
+static void run(void* original,void* cpp){
+ ++cases;
+ init();invoke(original);R a=gr;
+ porsche::StartupPool_1643 saved=*&porsche::startup_pool_0060ab10;
+ U saved8=porsche::startup_0060c7e8,savedf=porsche::startup_0060c7f8;
+ U ka[8],kb[8],kc[8];std::memcpy(ka,log_kind,sizeof ka);std::memcpy(kb,log_a,sizeof kb);std::memcpy(kc,log_b,sizeof kc);U ac=log_count;
+ init();invoke(cpp);R b=gr;
+ require(!std::memcmp(&saved,&porsche::startup_pool_0060ab10,sizeof saved),"whole pool");
+ require(saved8==porsche::startup_0060c7e8&&savedf==porsche::startup_0060c7f8,"exact cells");
+ require(ac==log_count&&!std::memcmp(ka,log_kind,sizeof ka)&&!std::memcmp(kb,log_a,sizeof kb)&&!std::memcmp(kc,log_b,sizeof kc),"call log");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+struct PatchData{U off,va;const void* to;};
+struct PatchCall{U off,va;void* to;};
+#include "relocation_table.inc"
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+int main(){
+ static B original[]={@BODY_00419D50@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,0x1000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+ require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original,sizeof original);
+ for(const PatchData& p:kDataPatches){if(!p.to)continue;require(rd(pages+p.off)==p.va,"original absolute operand");U v=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to));std::memcpy(pages+p.off,&v,4);}
+ for(const PatchCall& p:kCallPatches){if(!p.to)continue;require(pages[p.off]==0xe8&&0x00419d50u+p.off+5+rd(pages+p.off+1)==p.va,"raw call identity");U rel=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to))-(reinterpret_cast<U>(pages)+p.off+5);std::memcpy(pages+p.off+1,&rel,4);}
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original)!=0,"cache flush");
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(pages,reinterpret_cast<void*>(&porsche::callee_00419d50));}
+ VirtualFree(pages,0,MEM_RELEASE);
+ std::printf("startup_layer_00419d50_original_x86_vs_cpp=PASS cases=%u\n",cases);
+ return 0;
+}
