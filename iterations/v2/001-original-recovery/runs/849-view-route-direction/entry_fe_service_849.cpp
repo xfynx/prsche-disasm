@@ -15,14 +15,9 @@
 
 namespace porsche {
 
-// 005cf610..005cf75f is owned by Run835 (entry_fe_service_835.cpp,
-// the original packet and first definition); this TU only references it.
-
-
-std::uint32_t sector_query_count_006289ec = 0u;
-std::uint32_t sector_cache_hits_006289f0 = 0u;
-float quadtree_cell_sizes_00628be8[16] = {};
-float quadtree_origin_offset_00628c30 = 0.0f;
+// 005cf610..005cf75f and the 006289ec/006289f0/00628be8/00628c30 cells are
+// owned by Run835 (entry_fe_service_835.cpp, the original packet and first
+// definition); this TU only references them.
 
 namespace {
 
