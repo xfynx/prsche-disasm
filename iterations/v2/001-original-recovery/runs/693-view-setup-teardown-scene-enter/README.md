@@ -6,13 +6,14 @@ Bounded native x86-vs-C++ recovery proof for the application view-slot setup (00
 - `porsche::startup_sequence_call_00468fb0` (`00468fb0..0046909b`, 236B, `__cdecl`, sha256 `3b7479d88e11277e59210d4b69afc8258fe2982bee5a325343696962509ec7fd`): allocates/constructs 0x38-byte scene buffer via 0059ef90/00537700, stores at `0x0062814c`, copies 14 dwords from the pointer stored at display-device field +0x70 offset +0x04, clears `0x00619800`, runs ordered scene stage reset chain, tail-jumps into 004521c0.
 
 Owned data:
-- `0x00627e80` 536B two 0x10c view slots; `0x005e8c00` 36B route-object registry (9 cells); `0x005cf620` 12B camera; `0x005cf584` 4B flag; `0x005cf5d8` 1B string byte; `0x005cf760` 7B "castle"; `0x0062814c`, `0x0061976c`, `0x00619800` scene cells.
+- `0x00627e80` 536B two 0x10c view slots; `0x005e8c00` 36B route-object registry (9 cells); `0x005cf584` 4B flag; `0x005cf5d8` 1B string byte; `0x005cf760` 7B "castle"; `0x0062814c`, `0x0061976c`, `0x00619800` scene cells.
+- `0x005cf620..005cf62b` is row one of the 336B preset table at `0x005cf610`, owned by Run849 (`view_mode_camera_presets_005cf610`, `entry_fe_service_849.hpp`). Run693 references that row instead of defining a separate camera vector.
 - Reused canonical owners: `0x00657404`/`0x0065741c`/`0x00657444` arena, `0x00628130` display, `0x0065b39c` core, `0059ef90`/`0059f050` allocators, `00537700`, `0044ed10`, `00516950`, `00536080`, `00555390`, `004a4a70`, `005ae3c0`, `00463c30`.
 
 ## Verification
 
-- Attempt `010` (`local/experiments/v2-view-setup-teardown-scene-enter-693/010/receipt.json`): PASS at `/Od` and `/O2` (`/W4`, 0 warnings, 130 cases; 13 material `wrong-*` mutations detected).
-  - Command: `py -3 scripts/research/verify-v2-native-batch.py --config iterations/v2/001-original-recovery/runs/693-view-setup-teardown-scene-enter/native-config.json --attempt 010`
+- Attempt `013` (`local/experiments/v2-view-setup-teardown-scene-enter-693/013/receipt.json`): PASS at `/Od` and `/O2` (130 cases; 13 material `wrong-*` mutations detected). Attempt `010` is the previous committed proof; attempt `012` is preserved as a failed attempt (nine-digit hex literal `0x3eccccccd` truncated by MSVC).
+  - Command: `py -3 scripts/research/verify-v2-native-batch.py --config iterations/v2/001-original-recovery/runs/693-view-setup-teardown-scene-enter/native-config.json --attempt 013`
   - Receipt marker: `application_view_lifecycle_original_x86_vs_cpp=PASS cases=130`
 
 ## Boundaries

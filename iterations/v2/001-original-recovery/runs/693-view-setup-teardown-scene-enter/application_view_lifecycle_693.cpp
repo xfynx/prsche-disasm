@@ -25,8 +25,6 @@
 namespace porsche {
 
 std::uint8_t view_slot_table_00627e80[0x218u] = {};
-std::uint32_t view_setup_camera_005cf620[3u] = {0x00000000u, 0x3ecccccdu,
-                                                0x3f666666u};
 std::uint32_t view_route_flag_005cf584 = 1u;
 std::uint8_t view_route_string_005cf5d8 = 2u;
 char view_castle_string_005cf760[7u] = {'c', 'a', 's', 't', 'l', 'e', '\0'};
@@ -150,10 +148,10 @@ void __cdecl application_main_function_004640b0() {
     const B* const route_object =
         reinterpret_cast<const B*>(static_cast<std::uintptr_t>(
             application_audio_source_storage_005e8bfc[1u + selected]));
-    for (U field = 0u; field < 3u; ++field) {
-        view_setup_camera_005cf620[field] =
-            load_dword(route_object, 0x10e8u + field * 4u);
-    }
+    auto& camera = view_mode_camera_presets_005cf610[1];
+    camera.vec_x_bits = load_dword(route_object, 0x10e8u);
+    camera.vec_y_bits = load_dword(route_object, 0x10ecu);
+    camera.vec_z_bits = load_dword(route_object, 0x10f0u);
     for (U field = 0u; field < 3u; ++field) {
         store_dword(view_slot_table_00627e80, 0x4cu + field * 4u,
                     load_dword(route_object, 0x10f4u + field * 4u));

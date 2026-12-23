@@ -8,6 +8,7 @@
 
 #include <cstdint>
 
+#include "entry_fe_service_849.hpp"
 #include "porsche/application_services_next.hpp"
 
 namespace porsche {
@@ -18,10 +19,11 @@ extern std::uint32_t view_route_flag_005cf584;
 extern std::uint8_t view_route_string_005cf5d8;
 extern char view_castle_string_005cf760[7u];
 
-// Owned original .data cell 0x005cf620..0x005cf62b. The original file bytes
-// are {0x00000000, 0x3ecccccd, 0x3f666666} (0.0f, 0.4f, 0.9f as raw dwords);
-// 004640b0 overwrites all three from the selected route object.
-extern std::uint32_t view_setup_camera_005cf620[3u];
+// 0x005cf620..0x005cf62b is the first three dwords of row one of the canonical
+// 005cf610 preset table owned by Run849 (entry_fe_service_849.hpp); the
+// original bytes are {0x00000000, 0x3ecccccd, 0x3f666666} (0.0f, 0.4f,
+// 0.9f as raw dwords) and 004640b0 overwrites them from the selected route
+// object. This run references the table row instead of owning an alias.
 
 // Owned original .bss cells. Both view slots use the original 0x10c stride:
 // slot one at 0x00627e80, slot two at 0x00627f8c. 0x00627ecc..0x00627ed7 is
