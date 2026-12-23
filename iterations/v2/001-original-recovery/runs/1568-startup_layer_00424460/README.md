@@ -35,3 +35,7 @@ Mutants kept: `[ecx+0x558]` -> `[ecx+0x559]`, `add edx,0x17c` -> `0x17d`, and `l
 ## Admission
 
 Admission would expose 41 unowned callees (all `callee_<va>` entries above). All 55 data cells remain unowned and two of them have competing header spellings. No startup or gameplay acceptance.
+
+## ABI reconciliation 2026-12-24
+
+`004282a0` reads its two arguments from the stack (`mov eax,[esp+4]`, `mov ecx,[esp+8]`), writes through the first one and exits with a plain `ret` - `void __cdecl(unsigned int*, const unsigned int*)`. The requester spelling `callee_004282a0(void*,void*)` was renamed to the Run973 provider `tiny_copy_if_nonnull_004282a0` in the header, both call sites, the fixture stub (now logging the two stack arguments) and both call-table entries. Attempt 006 re-proves the packet (`local/experiments/v2-layer-00424460-1568/006/receipt.json`, PASS, 3/3 mutations). Attempts 001-005 are preserved.

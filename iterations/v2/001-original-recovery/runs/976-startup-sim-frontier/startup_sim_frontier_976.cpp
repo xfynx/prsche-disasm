@@ -135,7 +135,7 @@ void __cdecl application_sim_boundary_004690f0() {
     startup_sequence_service_00536080(
         load_ptr(render_display_00628130, 0x74u), nullptr);
 
-    scene_teardown_sub_00448bc0();
+    sim_pool_record_release_00448bc0();
     scene_teardown_sub_004521f0();
     scene_teardown_sub_00458bb0();
     scene_teardown_sub_0045dd10();
@@ -143,12 +143,12 @@ void __cdecl application_sim_boundary_004690f0() {
     scene_teardown_sub_0044fb10();
     scene_teardown_sub_004515b0();
     scene_teardown_sub_004553f0();
-    scene_teardown_sub_0043eda0();
+    sim_resource_block_release_0043eda0();
     scene_teardown_sub_00455ff0();
 
     void* const transfer_state = scene_transfer_state_0061976c;
     if (transfer_state != nullptr) {
-        scene_transfer_state_reset_0044ba00(transfer_state, nullptr);
+        sim_render_block_release_0044ba00(transfer_state, nullptr);
         (void)application_release_0059f050(transfer_state);
     }
     scene_transfer_state_0061976c = nullptr;
@@ -202,7 +202,7 @@ void __cdecl startup_sequence_call_00414db0() {
 
     child_00403040();
     child_004068a0();
-    startup_sim_init_00443760();
+    child_00443760();
     splash_progress_004a4a70(8);
     child_00411130();
     session_extension_service_00406520();

@@ -1040,7 +1040,7 @@ L_00424460_bd0:
         mov ebp, eax
         push edx
         push ebp
-        call callee_004282a0
+        call tiny_copy_if_nonnull_004282a0
         mov ecx, dword ptr [esp + 0x2c]
         mov eax, dword ptr [esi + 4]
         add ebp, 8
@@ -1139,7 +1139,7 @@ L_00424460_ce8:
         mov ebp, eax
         push edx
         push ebp
-        call callee_004282a0
+        call tiny_copy_if_nonnull_004282a0
         mov ecx, dword ptr [esp + 0x34]
         mov eax, dword ptr [esi + 4]
         add ebp, 8

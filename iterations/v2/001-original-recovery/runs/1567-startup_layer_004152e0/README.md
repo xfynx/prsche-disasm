@@ -35,3 +35,12 @@ Mutants kept: the two mode branches `jne L_004152e0_110` -> `je` and `jne L_0041
 ## Admission
 
 Admission would expose 55 unowned callees (all `callee_<va>` entries listed above, plus `0048ac50`-style leaves with no header). All 55 data cells remain unowned and five of them have competing header spellings. No startup or gameplay acceptance.
+
+## ABI reconciliation 2026-12-24
+
+The original body of `004152e0` calls these boundaries; their declarations now match the proved providers and the original instructions:
+
+- `00426a60`: no argument register or stack slot is read (`mov ecx,[0x60c9c4]` only), AL is the result and the exit is a plain `ret` - `unsigned char __cdecl(void)`. The requester spelling `callee_00426a60(void*,void*)` was renamed to the Run1383 provider `startup_route_call_00426a60` in the header, call site, fixture stub and call table.
+- `00427c50` and `00427c60`: 5-byte `jmp` thunks to `00435050`/`00435040`, both `mov byte ptr [0x5cd1e4],N; ret` (`void __cdecl(void)`). Both sides had declared `unsigned int __fastcall(void*,void*)`; the requester declaration and fixture stubs were corrected to `void __cdecl(void)` (the Run1584/Run1585 providers were corrected in the same pass).
+
+Attempt 013 re-proves the packet (`local/experiments/v2-layer-004152e0-1567/013/receipt.json`, PASS, 3/3 mutations). Attempts 001-012 are preserved.

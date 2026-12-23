@@ -23,3 +23,7 @@ No controls were dropped.
 ## Admission
 
 Admission would expose one unowned callee, `00435040`. No startup or gameplay acceptance.
+
+## ABI reconciliation 2026-12-24
+
+The body is `jmp 00435040`, and `00435040` is `mov byte ptr [0x5cd1e4], 0; ret` - `void __cdecl(void)`. The thunk therefore takes no arguments and returns nothing; `unsigned int __fastcall(void*, void*)` was wrong on both the provider and the Run1567 requester. Header, body, fixture endpoint stub and the two mutation controls were updated, and Run1567 declares the same ABI. [Attempt 002](../../../../../local/experiments/v2-layer-00427c60-1585/002/receipt.json) is authoritative (PASS, 2/2 mutations: `double-call`, `drop-call`). The attempt-001 receipt referenced by the earlier text is no longer present in the workspace; attempts are immutable and 002 does not reuse its number.

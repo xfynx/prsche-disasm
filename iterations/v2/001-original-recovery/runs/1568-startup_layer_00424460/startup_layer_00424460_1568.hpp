@@ -73,7 +73,7 @@ std::uint32_t __fastcall callee_00422de0(void*,void*);
 std::uint32_t __fastcall callee_00422df0(void*,void*,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t);
 void __cdecl application_context_clear_004237d0(void*, std::uint32_t, std::uint32_t);
 std::uint32_t __fastcall callee_00423890(void*,void*);
-std::uint32_t __fastcall callee_004282a0(void*,void*);
+void __cdecl tiny_copy_if_nonnull_004282a0(unsigned int*, const unsigned int*);
 std::uint32_t __fastcall callee_004282c0(void*,void*);
 std::uint32_t __fastcall callee_004282f0(void*,void*,std::uint32_t);
 std::uint32_t __fastcall callee_004284d0(void*,void*);

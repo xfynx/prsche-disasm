@@ -395,7 +395,7 @@ L_004152e0_55e:
 L_004152e0_569:
         cmp dword ptr [data_00606a8c], ebx
         jne L_004152e0_85f
-        call callee_00426a60
+        call startup_route_call_00426a60
         test al, al
         je L_004152e0_5c2
         cmp dword ptr [global_005e99f4], esi

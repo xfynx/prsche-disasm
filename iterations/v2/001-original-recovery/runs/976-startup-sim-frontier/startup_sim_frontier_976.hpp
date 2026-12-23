@@ -74,7 +74,7 @@ void* __fastcall startup_world_ctor_004874a0(void* world, void* unused_edx);
 std::uint8_t __fastcall startup_world_load_004876e0(
     void* world, void* unused_edx, const char* path);
 
-void __cdecl scene_teardown_sub_00448bc0();
+void __cdecl sim_pool_record_release_00448bc0();
 void __cdecl scene_teardown_sub_004521f0();
 void __cdecl scene_teardown_sub_00458bb0();
 void __cdecl scene_teardown_sub_0045dd10();
@@ -82,16 +82,16 @@ void __cdecl scene_teardown_sub_00452660();
 void __cdecl scene_teardown_sub_0044fb10();
 void __cdecl scene_teardown_sub_004515b0();
 void __cdecl scene_teardown_sub_004553f0();
-void __cdecl scene_teardown_sub_0043eda0();
+void __cdecl sim_resource_block_release_0043eda0();
 void __cdecl scene_teardown_sub_00455ff0();
-void __fastcall scene_transfer_state_reset_0044ba00(void* state, void* unused_edx);
+void __fastcall sim_render_block_release_0044ba00(void* state, void* unused_edx);
 void __fastcall render_driver_finish_state_00538b20(
     void* driver_state, void* unused_edx);
 
 void __cdecl startup_sim_init_004a17f0();
 void __cdecl child_00403040();
 void __cdecl child_004068a0();
-void __cdecl startup_sim_init_00443760();
+void __cdecl child_00443760();
 void __cdecl child_00411130();
 void __cdecl child_004068f0();
 
