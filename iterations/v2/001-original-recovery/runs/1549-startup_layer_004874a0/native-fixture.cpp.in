@@ -1,0 +1,152 @@
+// Single self-contained body at 004874a0 versus the original PE bytes.
+// The heap context (with its lock word and free-list head), the receiver and
+// every allocation are arena-backed; the six callees are endpoint stubs that
+// log their arguments. No production data ownership is claimed.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_004874a0_1549.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[0x10000];
+static U scenario,cases,log_count,saved_count,alloc_count;
+enum{LOG_CAP=64};
+static U logs[LOG_CAP],saved_logs[LOG_CAP];
+static unsigned short test_cw;
+static void* target;
+static U args[1];
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static U addr(const void* p){return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));}
+static void word(U v){if(log_count<LOG_CAP)logs[log_count++]=v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+namespace porsche {
+ApplicationHeapContexts application_heap_contexts{};
+void* __cdecl startup_network_allocate_0059ef90(std::uint32_t bytes){
+ word(0x0059ef90u);word(bytes);
+ // Deterministic arena bump allocation with per-scenario failure points.
+ if((scenario%5==1&&bytes==0x8c)||(scenario%5==2&&bytes==0xc)||(scenario%7==3&&bytes==0x14))return nullptr;
+ void* p=arena+0x2400+(alloc_count++)*0x100;
+ std::memset(p,0xcd,0x100);
+ return p;
+}
+void __fastcall scene_mapped_file_init_0059f880(void* self,void*){
+ word(0x0059f880u);word(addr(self));
+ U* fields=static_cast<U*>(self);
+ fields[0]=0x11110000u+scenario;fields[1]=0x22220000u+scenario;fields[2]=0x33330000u+scenario;
+}
+void __fastcall callee_0047b640(void* self,void*,void* arg){
+ word(0x0047b640u);word(addr(self));word(addr(arg));
+ U* fields=static_cast<U*>(self);
+ fields[0]=0x44440000u+scenario;fields[1]=0x55550000u+scenario;
+}
+void __cdecl heap_enter_005322b0(void* lock){
+ word(0x005322b0u);word(addr(lock));
+}
+void __cdecl heap_leave_005322c0(void* lock){
+ word(0x005322c0u);word(addr(lock));
+}
+void __cdecl application_context_new_head_0059eeb0(std::uint32_t kind,std::uint32_t slot){
+ word(0x0059eeb0u);word(kind);word(slot);
+}
+}
+struct R{unsigned short cw,sw;U top,before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};target=f;
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.before,esp
+  mov gr.ebx0,ebx
+  mov gr.esi0,esi
+  mov gr.edi0,edi
+  mov gr.ebp0,ebp
+  cld
+  mov eax,0x5a5a5a5a
+  mov ecx,dword ptr [args]
+  mov edx,0x22222222
+  call target
+  mov gr.result,eax
+  fnstcw gr.cw
+  fnstsw gr.sw
+  xor eax,eax
+  fnstsw ax
+  and eax,0x3800
+  shr eax,11
+  mov gr.top,eax
+  mov gr.after,esp
+  mov gr.ebx1,ebx
+  mov gr.esi1,esi
+  mov gr.edi1,edi
+  mov gr.ebp1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1
+  fnclex}
+ require(gr.before==gr.after,"stack cleanup");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static void init(){
+ log_count=0;alloc_count=0;std::memset(logs,0,sizeof logs);
+ U s=0x27d4eb2fu^(scenario*0x9e3779b9u);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ U* object=reinterpret_cast<U*>(arena+0x1000);
+ U* heap=reinterpret_cast<U*>(arena+0x2000);
+ U* node=reinterpret_cast<U*>(arena+0x2200);
+ heap[0x28/4]=addr(arena+0x2100);
+ heap[0x3c/4]=addr(node);
+ node[0]=0xdead0000u+scenario;
+ node[1]=addr(arena+0x2300);
+ porsche::application_heap_contexts.current=heap;
+ args[0]=addr(object);
+}
+static void run(void** original){
+ ++cases;init();invoke(original[0]);R a=gr;
+ std::memcpy(saved,arena,sizeof arena);std::memcpy(saved_logs,logs,sizeof logs);saved_count=log_count;
+ void* kept=porsche::application_heap_contexts.current;
+ init();invoke(reinterpret_cast<void*>(&porsche::startup_world_ctor_004874a0));R b=gr;
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena");
+ require(saved_count==log_count&&!std::memcmp(saved_logs,logs,sizeof logs),"ordered calls and arguments");
+ require(kept==porsche::application_heap_contexts.current,"heap context pointer");
+ require(a.result==b.result,"final eax");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e)->LONG{
+  U base=static_cast<U>(reinterpret_cast<std::uintptr_t>(GetModuleHandle(nullptr)));
+  std::printf("fault %08lx at %08lx rva=%08lx case=%u scenario=%u logs=%u last=%08lx\n",e->ExceptionRecord->ExceptionCode,
+   static_cast<U>(reinterpret_cast<std::uintptr_t>(e->ExceptionRecord->ExceptionAddress)),
+   static_cast<U>(e->ContextRecord->Eip)-base,cases,scenario,log_count,log_count?logs[log_count-1]:0);std::fflush(stdout);return 0;});
+ static B original_4874a0[]={@BODY_004874A0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_4874a0,sizeof original_4874a0);
+ struct PatchData{U off,va;const void* to;};
+ const PatchData data[]={
+  {0x077,0x5e4fe8,reinterpret_cast<const void*>(reinterpret_cast<U>(&porsche::application_heap_contexts)+0x11d0)}};
+ for(const PatchData& p:data){require(rd(pages+p.off)==p.va,"original absolute operand");U v=addr(p.to);std::memcpy(pages+p.off,&v,4);}
+ struct PatchCall{U off,va;void* to;};
+ const PatchCall calls[]={
+  {0x02a,0x0059ef90,(void*)&porsche::startup_network_allocate_0059ef90},
+  {0x038,0x0059f880,(void*)&porsche::scene_mapped_file_init_0059f880},
+  {0x049,0x0059ef90,(void*)&porsche::startup_network_allocate_0059ef90},
+  {0x066,0x0059ef90,(void*)&porsche::startup_network_allocate_0059ef90},
+  {0x058,0x0047b640,(void*)&porsche::callee_0047b640},
+  {0x083,0x005322b0,(void*)&porsche::heap_enter_005322b0},
+  {0x095,0x0059eeb0,(void*)&porsche::application_context_new_head_0059eeb0},
+  {0x0aa,0x005322c0,(void*)&porsche::heap_leave_005322c0}};
+ for(const PatchCall& p:calls){
+  require(pages[p.off]==0xe8&&0x004874a0u+p.off+5+rd(pages+p.off+1)==p.va,"raw call identity");
+  U rel=addr(p.to)-(addr(pages)+p.off+5);std::memcpy(pages+p.off+1,&rel,4);
+ }
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original_4874a0),"cache flush");
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}

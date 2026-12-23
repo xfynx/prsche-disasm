@@ -1,0 +1,128 @@
+// Single self-contained body at 004075a0 versus the original PE bytes.
+// The road-data table, the comparator word, the two LCG cells, the product and
+// the two readonly scalars are proof-only transport; no production data
+// ownership is claimed. The body returns nothing but leaves x87 values live.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_004075a0_1550.hpp"
+using U=std::uint32_t;using B=unsigned char;
+static B arena[0x10000],saved[0x10000];
+static U scenario,cases;
+static unsigned short test_cw;
+static void* target;
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+static void require(bool b,const char* s){if(!b){std::printf("divergence %s case=%u scenario=%u\n",s,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+namespace porsche {
+void* track_road_data_00628bc0=nullptr;
+std::uint32_t value_005e753c=0;
+std::uint32_t session_random_multiplier_005d102c=0;
+std::uint32_t session_random_state_005d1028=0;
+std::uint32_t session_random_product_00655a0c=0;
+const float audio_coded_quarter_005b2468=0.25f;
+const float render_surface_half_005b23f0=0.5f;
+}
+struct R{unsigned short cw,sw;U top,before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;B live0[10],live1[10];};
+static R gr;
+static U args[1];
+static void invoke(void* f){
+ gr=R{};target=f;
+ __asm{fninit
+  fldcw test_cw
+  fld1
+  fldpi
+  mov gr.before,esp
+  mov gr.ebx0,ebx
+  mov gr.esi0,esi
+  mov gr.edi0,edi
+  mov gr.ebp0,ebp
+  cld
+  mov eax,dword ptr [args]
+  push eax
+  mov eax,0x5a5a5a5a
+  call target
+  add esp,4
+  mov gr.result,eax
+  fnstcw gr.cw
+  fnstsw gr.sw
+  xor eax,eax
+  fnstsw ax
+  and eax,0x3800
+  shr eax,11
+  mov gr.top,eax
+  mov gr.after,esp
+  mov gr.ebx1,ebx
+  mov gr.esi1,esi
+  mov gr.edi1,edi
+  mov gr.ebp1,ebp
+  fstp tbyte ptr gr.live0
+  fstp tbyte ptr gr.live1
+  fnclex}
+ require(gr.before==gr.after,"stack cleanup");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x9e3779b9u^(scenario*0x85ebca6bu);
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=B(s>>16);}
+ // Entry table: [table+0xc] is the base of 0x50-byte entries.
+ U* table=reinterpret_cast<U*>(arena+0x1000);
+ float* entries=reinterpret_cast<float*>(arena+0x1800);
+ table[3]=static_cast<U>(reinterpret_cast<std::uintptr_t>(entries));
+ for(U e=0;e<10;++e)for(U j=0;j<0x50/4;++j)entries[e*0x50/4+j]=0.25f*static_cast<float>(e+1)-0.125f*static_cast<float>(j)+static_cast<float>(scenario);
+ U* object=reinterpret_cast<U*>(arena+0x2000);
+ *reinterpret_cast<short*>(arena+0x2000+8)=static_cast<short>(scenario%9);
+ porsche::value_005e753c=100u+scenario*7u;
+ object[0xeb0/4]=(scenario%3==0)?porsche::value_005e753c:porsche::value_005e753c+1u;
+ std::memcpy(arena+0x2000+0xeb4,&entries[scenario%4],4);
+ std::memcpy(arena+0x2000+0xec8,&entries[4+scenario%4],4);
+ std::memcpy(arena+0x2000+0x1074,&entries[8+scenario%4],4);
+ porsche::track_road_data_00628bc0=table;
+ porsche::session_random_multiplier_005d102c=1u+scenario%5u;
+ porsche::session_random_state_005d1028=0xf874af01u+scenario*0x12345u;
+ porsche::session_random_product_00655a0c=0;
+ args[0]=static_cast<U>(reinterpret_cast<std::uintptr_t>(object));
+}
+static void run(void** original){
+ ++cases;init();invoke(original[0]);R a=gr;
+ std::memcpy(saved,arena,sizeof arena);
+ U kept_multiplier=porsche::session_random_multiplier_005d102c, kept_state=porsche::session_random_state_005d1028, kept_product=porsche::session_random_product_00655a0c;
+ init();invoke(reinterpret_cast<void*>(&porsche::callee_004075a0));R b=gr;
+ require(!std::memcmp(saved,arena,sizeof arena),"whole arena");
+ require(kept_multiplier==porsche::session_random_multiplier_005d102c
+  &&kept_state==porsche::session_random_state_005d1028
+  &&kept_product==porsche::session_random_product_00655a0c,"random globals");
+ require(a.result==b.result,"final eax");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+ static B original_4075a0[]={@BODY_004075A0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,4096,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original_4075a0,sizeof original_4075a0);
+ struct PatchData{U off,va;const void* to;};
+ const PatchData data[]={
+  {0x006,0x628bc0,&porsche::track_road_data_00628bc0},
+  {0x018,0x5e753c,&porsche::value_005e753c},
+  {0x032,0x5d102c,&porsche::session_random_multiplier_005d102c},
+  {0x039,0x5d1028,&porsche::session_random_state_005d1028},
+  {0x03e,0x655a0c,&porsche::session_random_product_00655a0c},
+  {0x05b,0x5d1028,&porsche::session_random_state_005d1028},
+  {0x06d,0x5b2468,&porsche::audio_coded_quarter_005b2468},
+  {0x08a,0x5d102c,&porsche::session_random_multiplier_005d102c},
+  {0x091,0x5d1028,&porsche::session_random_state_005d1028},
+  {0x096,0x655a0c,&porsche::session_random_product_00655a0c},
+  {0x0b3,0x5d1028,&porsche::session_random_state_005d1028},
+  {0x0c1,0x5b23f0,&porsche::render_surface_half_005b23f0}};
+ for(const PatchData& p:data){require(rd(pages+p.off)==p.va,"original absolute operand");U v=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to));std::memcpy(pages+p.off,&v,4);}
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original_4075a0),"cache flush");
+ void* original[1]={pages};
+ unsigned short saved_cw;__asm fnstcw saved_cw
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(original);}
+ __asm{fnclex
+  fldcw saved_cw}
+ VirtualFree(pages,0,MEM_RELEASE);std::printf("PASS cases=%u\n",cases);return 0;
+}
