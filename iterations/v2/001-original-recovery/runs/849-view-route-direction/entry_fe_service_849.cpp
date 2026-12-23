@@ -202,15 +202,18 @@ inline void* quadtree_root_from_frame_service() noexcept {
 
 } // namespace
 
+// 0042bcb0/0046db70/00473240/0056e8d1 are owned by Run835 (original packet and
+// first definition, byte-identical body here). This TU keeps proof-only copies
+// under _proof_849 names so its native harness stays self-contained.
 // 0042bcb0..0042bcc0 (17B)
-void __cdecl assign_dword_if_nonnull_0042bcb0(U* dst, const U* src) {
+void __cdecl assign_dword_if_nonnull_0042bcb0_proof_849(U* dst, const U* src) {
     if (dst != nullptr) {
         *dst = *src;
     }
 }
 
 // 0046db70..0046db94 (37B)
-U* __cdecl copy_dword_range_0046db70(const U* first, const U* last, U* dst) {
+U* __cdecl copy_dword_range_0046db70_proof_849(const U* first, const U* last, U* dst) {
     while (first != last) {
         if (dst != nullptr) {
             *dst = *first;
@@ -222,13 +225,13 @@ U* __cdecl copy_dword_range_0046db70(const U* first, const U* last, U* dst) {
 }
 
 // 0056e8d1..0056e8f4 (36B)
-float __cdecl vec3_dot_inner_0056e8d1(const float* a, const float* b) {
+float __cdecl vec3_dot_inner_0056e8d1_proof_849(const float* a, const float* b) {
     return (a[1] * b[1] + a[0] * b[0]) + a[2] * b[2];
 }
 
 // 00532910..00532922 (19B)
 float __cdecl vec3_dot_00532910(const float* a, const float* b) {
-    return vec3_dot_inner_0056e8d1(a, b);
+    return vec3_dot_inner_0056e8d1_proof_849(a, b);
 }
 
 // 0048a060..0048a095 (54B)
@@ -360,7 +363,7 @@ void __fastcall quadtree_collect_leaves_00484630(
     const U* const old_begin = static_cast<const U*>(ptr_from32(vec->begin));
     const U* const old_end = static_cast<const U*>(ptr_from32(vec->end));
     for (const U* read_it = old_begin; read_it != old_end; ++read_it) {
-        assign_dword_if_nonnull_0042bcb0(write_it, read_it);
+        assign_dword_if_nonnull_0042bcb0_proof_849(write_it, read_it);
         ++write_it;
     }
     const U cur_val = addr32(cur);
@@ -450,7 +453,7 @@ std::int16_t __fastcall track_segment_advance_004817d0(
 }
 
 // 00473240..0047332e (239B)
-void* __fastcall sector_find_surface_00473240(void* self, void*, const float* pos) {
+void* __fastcall sector_find_surface_00473240_proof_849(void* self, void*, const float* pos) {
     ++sector_query_count_006289ec;
     void* leaf = ptr_from32(load_u32(self, 0x2cu));
     if (leaf == nullptr ||
@@ -543,10 +546,10 @@ void* __fastcall sector_collect_surfaces_00473420(
                     : nullptr;
                 const U* const old_begin = static_cast<const U*>(ptr_from32(result->begin));
                 const U* const old_end = static_cast<const U*>(ptr_from32(result->end));
-                U* const mid = copy_dword_range_0046db70(old_begin, old_end, new_buf);
+                U* const mid = copy_dword_range_0046db70_proof_849(old_begin, old_end, new_buf);
                 const U surf_val = addr32(surf);
-                assign_dword_if_nonnull_0042bcb0(mid, &surf_val);
-                U* const after = copy_dword_range_0046db70(old_end, old_end, mid + 1);
+                assign_dword_if_nonnull_0042bcb0_proof_849(mid, &surf_val);
+                U* const after = copy_dword_range_0046db70_proof_849(old_end, old_end, mid + 1);
                 const I old_cap = static_cast<I>(result->capacity_end - result->begin) >> 2;
                 if (old_cap != 0) {
                     application_context_clear_004237d0(
@@ -571,7 +574,7 @@ void __fastcall sector_track_step_00474060(
         store_u8(self, 9u, (load_u32(self, 0x28u) != addr32(prev)) ? 1u : 0u);
         return;
     }
-    void* const cur = sector_find_surface_00473240(self, nullptr, pos);
+    void* const cur = sector_find_surface_00473240_proof_849(self, nullptr, pos);
     store_u32(self, 0x28u, addr32(cur));
     store_u8(self, 2u, 0u);
     if (cur != nullptr) {
