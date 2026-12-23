@@ -1,0 +1,160 @@
+// One 138-byte body at 0040eb20 versus the original PE bytes.
+// Original: float f=[esp+8]; if(!(f<threshold)){
+//   eax=6; p=[[00628bc0]+0xc]; fld p[arg1*0x50+0x48]; }
+// else { eax=7; p=[[00628bc0]+0xc]; fld p[arg1*0x50+0x4c]; }
+// i=(int)f; f=reciprocal[i]*[esp+8]; eax += (int)f;
+// if(eax<2) eax=2; else if(eax>11) eax=11; return eax.
+// The three data cells are exact: a float threshold, a pointer cell, and a
+// float table bound as 128 floats so every reached index stays in bounds.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0040eb20_1650.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+struct Road_1650 {            // [[00628bc0]]
+    U pad0[3];
+    float* at_c;              // +0x0c -> float sample base
+};
+
+static Road_1650 road;
+static float sample[128];
+static U arg1, arg2_bits;
+static U scenario, cases, test_cw, target;
+
+namespace porsche {
+float data_005b23f8;
+void* track_road_data_00628bc0;
+float data_005e7550[128];
+}
+
+static void require(bool ok, const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+struct R {
+    US cw, sw, top;
+    U before, after, result, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+static Road_1650 saved_road;
+static float saved_sample[128], saved_table[128], saved_threshold;
+static void* saved_road_ptr;
+
+static void invoke(void* f) {
+    gr = R{}; target = reinterpret_cast<U>(f);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, 0x11111111
+        mov edx, 0x22222222
+        mov eax, 0x5a5a5a5a
+        push arg2_bits
+        push arg1
+        call dword ptr [target]
+        add esp, 8
+        mov gr.result, eax
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 && gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1, "nonvolatile registers");
+}
+
+static void init() {
+    for (U i = 0; i < 128; ++i) sample[i] = 0.25f + static_cast<float>((i * 7 + scenario) % 9) * 0.5f;
+    for (U a = 0; a < 4; ++a) { sample[a * 20 + 18] = 1.0f + a; sample[a * 20 + 19] = 2.0f + a; }
+    for (U i = 0; i < 128; ++i) porsche::data_005e7550[i] = 1.0f + static_cast<float>(i % 13) * 0.25f;
+    static const U arg2s[] = {0x00000000u, 0x3f800000u, 0xc1200000u, 0x41200000u, 0x7fc00000u,
+                              0x3f400000u, 0xbf000000u, 0x42c80000u, 0x3e800000u, 0xc2c80000u};
+    arg1 = scenario % 4;
+    arg2_bits = arg2s[scenario % 10];
+    road.at_c = sample;
+    porsche::track_road_data_00628bc0 = &road;
+    porsche::data_005b23f8 = (scenario & 1) ? 0.5f : 2.5f;
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    saved_road = road;
+    saved_road_ptr = porsche::track_road_data_00628bc0;
+    std::memcpy(saved_sample, sample, sizeof sample);
+    std::memcpy(saved_table, porsche::data_005e7550, sizeof porsche::data_005e7550);
+    saved_threshold = porsche::data_005b23f8;
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(&saved_road, &road, sizeof road), "whole road holder");
+    require(saved_road_ptr == porsche::track_road_data_00628bc0, "pointer cell 00628bc0");
+    require(!std::memcmp(saved_sample, sample, sizeof sample), "whole sample");
+    require(!std::memcmp(saved_table, porsche::data_005e7550, sizeof porsche::data_005e7550), "whole table");
+    require(saved_threshold == porsche::data_005b23f8, "threshold cell 005b23f8");
+    require(a.result == b.result, "return register");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+static U rd(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+
+int main() {
+    require(porsche::track_road_data_00628bc0 == nullptr && porsche::data_005b23f8 == 0.0f, "production initial state");
+    for (U i = 0; i < 128; ++i) require(porsche::data_005e7550[i] == 0.0f, "production table initial state");
+    static B original[] = { @BODY_0040EB20@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        require(rd(pages + p.off) == p.va, "original absolute operand");
+        U v = static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to));
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8 && 0x0040eb20u + p.off + 5 + rd(pages + p.off + 1) == p.va, "raw call identity");
+        U rel = static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to)) - (reinterpret_cast<U>(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario) run(pages, reinterpret_cast<void*>(&porsche::startup_40eb20_call_0040eb20));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_0040eb20_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}

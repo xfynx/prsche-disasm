@@ -1,0 +1,166 @@
+// One 158-byte body at 004a8dc0 versus the original PE bytes.
+// Original: walk eight 0x10-byte descriptors from 006564a8 to 00656528; for
+// each non-null pointer whose size is at least the page size, page-align the
+// pointer, divide the covered span by the page size, checksum up to 32 page
+// steps per span and every 16th span call 005366e0(0). It reads ECX/EDX as
+// scratch only. The descriptor table and its end sentinel are adjacent fixture
+// arrays (asserted), and each descriptor points into a large fixture buffer.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_004a8dc0_1653.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+static B buffers[8][0x14000];
+static U log_words[64], log_count;
+static U scenario, cases, test_cw, target;
+
+static void word(U v) {
+    if (log_count < 64) log_words[log_count] = v;
+    ++log_count;
+}
+
+namespace porsche {
+std::uint32_t data_006564a8[0x20];
+std::uint32_t data_00656528[1];
+std::uint32_t application_page_size_006af3f8;
+
+unsigned int __cdecl timed_callbacks_005366e0(std::uint32_t a) {
+    word(0x5366e0); word(a);
+    return 0x5366E000u + log_count;
+}
+}
+
+static void require(bool ok, const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+struct R {
+    US cw, sw, top;
+    U before, after, result, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+static B saved_buffers[8][0x14000];
+static U saved_table[0x20], saved_end, saved_page, saved_log[64], saved_log_count;
+
+static void invoke(void* f) {
+    gr = R{}; target = reinterpret_cast<U>(f); log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, 0x11111111
+        mov edx, 0x22222222
+        mov eax, 0x5a5a5a5a
+        call dword ptr [target]
+        mov gr.result, eax
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 && gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1, "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x9e3779b9u * scenario + 0x12345678u;
+    for (U i = 0; i < 8; ++i) {
+        B* base = buffers[i];
+        for (U j = 0; j < 0x14000; ++j) { s = s * 1664525u + 1013904223u; base[j] = static_cast<B>(s >> 16); }
+    }
+    for (U i = 0; i < 0x20; ++i) { s = s * 1664525u + 1013904223u; porsche::data_006564a8[i] = s; }
+    for (U i = 0; i < 8; ++i) {
+        U* d = &porsche::data_006564a8[i * 4];
+        if ((scenario + i) % 4 == 0) { d[0] = 0; d[1] = 0; continue; }
+        U raw = reinterpret_cast<U>(&buffers[i][0x100 + ((scenario * 0x40u + i * 0x20u) & 0xfffu)]);
+        d[0] = ((scenario + i) % 3 == 0) ? (raw & ~0xfffu) : raw;
+        d[1] = 0x1000u * (1 + (scenario + i) % 5);
+    }
+    porsche::application_page_size_006af3f8 = (scenario % 2) ? 0x1000u : 0x800u;
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_buffers, buffers, sizeof buffers);
+    std::memcpy(saved_table, porsche::data_006564a8, sizeof porsche::data_006564a8);
+    saved_end = porsche::data_00656528[0];
+    saved_page = porsche::application_page_size_006af3f8;
+    saved_log_count = log_count;
+    std::memcpy(saved_log, log_words, sizeof log_words);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_buffers, buffers, sizeof buffers), "whole buffers");
+    require(!std::memcmp(saved_table, porsche::data_006564a8, sizeof porsche::data_006564a8), "descriptor table");
+    require(saved_end == porsche::data_00656528[0], "end sentinel cell");
+    require(saved_page == porsche::application_page_size_006af3f8, "page size cell");
+    require(saved_log_count == log_count && !std::memcmp(saved_log, log_words, sizeof log_words), "call log");
+    require(a.result == b.result, "return register");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+static U rd(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+
+int main() {
+    require(porsche::application_page_size_006af3f8 == 0 && porsche::data_00656528[0] == 0, "production initial state");
+    require(reinterpret_cast<B*>(&porsche::data_00656528) == reinterpret_cast<B*>(&porsche::data_006564a8) + 0x80,
+            "descriptor table adjacency");
+    static B original[] = { @BODY_004A8DC0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        require(rd(pages + p.off) == p.va, "original absolute operand");
+        U v = static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to));
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8 && 0x004a8dc0u + p.off + 5 + rd(pages + p.off + 1) == p.va, "raw call identity");
+        U rel = static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to)) - (reinterpret_cast<U>(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario) run(pages, reinterpret_cast<void*>(&porsche::callee_004a8dc0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_004a8dc0_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
