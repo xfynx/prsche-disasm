@@ -33,7 +33,7 @@ int main() {
         render_display_actual_height_00619788=ah;
         render_display_actual_mode_0061978c=am;
         trace={};trace.result=result;
-        render_display_reconfigure_00467fc0(&display,w,h,m,transition);
+        render_display_reconfigure_00467fc0(&display,nullptr,w,h,m,transition);
         std::uint32_t field{};std::memcpy(&field,display.bytes+0x68,4);
         std::cout<<trace.calls<<' '<<trace.result_calls<<' '<<trace.args[0]<<' '
           <<trace.args[1]<<' '<<trace.args[2]<<' '<<trace.args[3]<<' '

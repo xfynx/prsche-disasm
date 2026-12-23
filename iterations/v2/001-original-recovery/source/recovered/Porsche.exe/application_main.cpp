@@ -105,7 +105,7 @@ std::int32_t __cdecl app_main_004b6a50(std::int32_t argc,char** argv) {
         }
         if(game_setup_result!=1) {
             apply_fe_records(stream);
-            render_display_reconfigure_00467fc0(render_display_00628130,
+            render_display_reconfigure_00467fc0(render_display_00628130, nullptr,
                 render_width_00657a48,render_height_00657a4c,
                 render_display_requested_mode_00657a50,2);
             frame_active=1;

@@ -109,7 +109,7 @@ void __cdecl application_main_front_end_display(std::uint32_t*);
 
 void __cdecl application_main_function_004b67b0();
 void __cdecl render_startup_00467470(){ev("00467470");}
-void __cdecl render_display_reconfigure_00467fc0(RenderDisplay*,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t){ev("00467fc0");}
+void __fastcall render_display_reconfigure_00467fc0(RenderDisplay*,void*,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t){ev("00467fc0");}
 }
 
 using namespace porsche;

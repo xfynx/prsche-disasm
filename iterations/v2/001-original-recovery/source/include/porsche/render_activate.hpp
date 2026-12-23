@@ -7,10 +7,11 @@ namespace porsche {
 // Canonical DWORD at 0x619780: the currently applied display-mode table index.
 extern std::uint32_t render_display_mode_index_00619780;
 
-// Exact mode-request consumer at 0x467fc0; explicit object parameter models ECX.
-void __cdecl render_display_reconfigure_00467fc0(RenderDisplay* display,
-    std::uint32_t width,std::uint32_t height,std::uint32_t mode,
-    std::uint32_t transition);
+// Exact mode-request consumer at 0x467fc0; ECX carries the display object and
+// EDX is unused, matching the original `ret 0x10` callee-cleanup ABI.
+void __fastcall render_display_reconfigure_00467fc0(RenderDisplay* display,
+    void* unused_edx, std::uint32_t width, std::uint32_t height,
+    std::uint32_t mode, std::uint32_t transition);
 
 // Typed video-mode boundary reached by 0x467fc0. The result consumer is
 // shared with render-window recovery through render_display.hpp's declaration.

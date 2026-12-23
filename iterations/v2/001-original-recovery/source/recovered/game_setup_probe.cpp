@@ -42,9 +42,10 @@ void* game_setup_movie_service_0069ed0c = movie_service;
 RenderDisplay* render_display_00628130 =
     reinterpret_cast<RenderDisplay*>(display_bytes);
 
-void __cdecl render_display_reconfigure_00467fc0(RenderDisplay* display,
-        std::uint32_t w, std::uint32_t h, std::uint32_t mode,
+void __fastcall render_display_reconfigure_00467fc0(RenderDisplay* display,
+        void* unused_edx, std::uint32_t w, std::uint32_t h, std::uint32_t mode,
         std::uint32_t transition) {
+    (void)unused_edx;
     record(1, {display != nullptr, w, h, mode, transition});
 }
 std::uint32_t __cdecl free_00531f90(void* p) {

@@ -7,9 +7,10 @@ extern std::uint32_t render_display_actual_width_00619784;
 extern std::uint32_t render_display_actual_height_00619788;
 extern std::uint32_t render_display_actual_mode_0061978c;
 
-void __cdecl render_display_reconfigure_00467fc0(RenderDisplay* display,
-    std::uint32_t width,std::uint32_t height,std::uint32_t mode,
-    std::uint32_t transition) {
+void __fastcall render_display_reconfigure_00467fc0(RenderDisplay* display,
+    void* unused_edx, std::uint32_t width, std::uint32_t height,
+    std::uint32_t mode, std::uint32_t transition) {
+    (void)unused_edx;
     // 0x467fc0 compares all three requested values to the actual-mode globals.
     if(width==render_display_actual_width_00619784 &&
        height==render_display_actual_height_00619788 &&

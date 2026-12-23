@@ -42,7 +42,7 @@ void __cdecl game_setup_004dd600() {
     char path[0x104]{};
     ResourceView movie{};
 
-    render_display_reconfigure_00467fc0(render_display_00628130,
+    render_display_reconfigure_00467fc0(render_display_00628130, nullptr,
                                          640, 480, 0x10, 2);
     game_setup_update_00560030();
 
@@ -75,7 +75,7 @@ void __cdecl game_setup_004dd600() {
     }
     game_setup_movie_service_end_00536050(movie_service);
     game_setup_movie_004dd4a0();
-    render_display_reconfigure_00467fc0(render_display_00628130,
+    render_display_reconfigure_00467fc0(render_display_00628130, nullptr,
                                          640, 480, 0x10, 2);
 
     game_setup_string_005a0fbf(path, "%sloadscrn.fsh",
