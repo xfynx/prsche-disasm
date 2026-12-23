@@ -1,0 +1,129 @@
+// One 68-byte body at 00536da0 versus the original PE bytes.
+// Original: push esi; mov esi,[esp+8]; test byte ptr [esi+8],1; je else;
+// eax=[esi+4]+esi; push eax; push [esp+0x10]; call 00536df0; add esp,8;
+// jmp join; else: eax=[esp+0xc]; join: ecx=(word)[esi+0xe];
+// ecx=[esi+ecx*4+0x10]+esi; pop esi; if(eax>=0 && eax<[ecx+0xc])
+// return ecx+[ecx+eax*4+0x10]; return 0.
+// The body reads both arguments from the stack and returns with a plain ret,
+// so it implements the __cdecl protocol; the requested fastcall mangling is
+// corrected here (see README).
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00536da0_1625.hpp"
+using U=std::uint32_t;using B=std::uint8_t;
+static U scenario,cases,test_cw,target,self_ptr,arg2;
+static U sink_log[32], sink_logn;
+static B arena[0x2000];
+namespace porsche {
+// Bounded transport endpoint for the one unowned callee. Logs both stack
+// arguments and returns a small deterministic value derived from them, so the
+// caller's bounds check takes every branch. Plain ret: the caller cleans the
+// two pushed arguments, matching the original call site.
+__declspec(naked) unsigned int __cdecl sink_00536df0(void*, void*) {
+    __asm {
+        mov eax, dword ptr [esp + 4]
+        mov ecx, dword ptr [esp + 8]
+        mov edx, dword ptr [sink_logn]
+        mov dword ptr [sink_log + edx*4], eax
+        inc edx
+        mov dword ptr [sink_log + edx*4], ecx
+        inc edx
+        mov dword ptr [sink_logn], edx
+        shr eax, 3
+        xor eax, ecx
+        and eax, 0xf
+        sub eax, 2
+        ret
+    }
+}
+}
+static void require(bool ok,const char* why){if(!ok){std::printf("divergence %s case=%u scenario=%u\n",why,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw,top;U before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};target=reinterpret_cast<U>(f);
+ __asm{fninit
+      fldcw test_cw
+      fld1
+      fldpi
+      mov gr.before,esp
+      mov gr.ebx0,ebx
+      mov gr.esi0,esi
+      mov gr.edi0,edi
+      mov gr.ebp0,ebp
+      cld
+      mov ecx,0x11111111
+      mov edx,0x22222222
+      mov eax,0x5a5a5a5a
+      push arg2
+      push self_ptr
+      call dword ptr [target]
+      add esp,8
+      mov gr.result,eax
+      fnstcw gr.cw
+      fnstsw gr.sw
+      xor eax,eax
+      fnstsw ax
+      and eax,0x3800
+      shr eax,11
+      mov gr.top,ax
+      mov gr.after,esp
+      mov gr.ebx1,ebx
+      mov gr.esi1,esi
+      mov gr.edi1,edi
+      mov gr.ebp1,ebp
+      fstp tbyte ptr gr.live0
+      fstp tbyte ptr gr.live1}
+ __asm fnclex
+ require(gr.before==gr.after,"stack balance");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x9e3779b9u*scenario+0x12345678u;
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=static_cast<B>(s>>16);}
+ U* self_words=reinterpret_cast<U*>(arena+0x100);
+ U* sub=reinterpret_cast<U*>(arena+0x600);
+ B* self_bytes=reinterpret_cast<B*>(self_words);
+ self_bytes[8]=static_cast<B>(scenario&1);          // branch flag (bit 0)
+ self_words[1]=0x180+(scenario%5)*0x10;            // [esi+4] delta
+ U index=scenario%4;
+ self_words[3]=(index<<16)|(scenario*0x0101u);     // word at +0xe = table index
+ sub[3]=scenario%6;                                // [ecx+0xc] = element count
+ for(U i=0;i<6;++i)sub[4+i]=0x20+i*4;               // entry offsets
+ for(U i=0;i<4;++i)self_words[4+i]=static_cast<U>(reinterpret_cast<B*>(sub)-self_bytes)+i*4;
+ self_ptr=reinterpret_cast<U>(self_words);
+ arg2=(scenario%12)-4;                             // -4..7
+ sink_logn=0;
+ std::memset(sink_log,0,sizeof sink_log);
+}
+static void run(void* original,void* cpp){
+ ++cases;
+ init();invoke(original);R a=gr;U la[32];std::memcpy(la,sink_log,sizeof la);B saved[sizeof arena];std::memcpy(saved,arena,sizeof saved);
+ init();invoke(cpp);R b=gr;
+ require(!std::memcmp(saved,arena,sizeof saved),"whole arena");
+ require(!std::memcmp(la,sink_log,sizeof la),"sink log");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+struct PatchData{U off,va;const void* to;};
+struct PatchCall{U off,va;void* to;};
+#include "relocation_table.inc"
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+int main(){
+ static B original[]={@BODY_00536da0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,0x1000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+ require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original,sizeof original);
+ for(const PatchData& p:kDataPatches){if(!p.to)continue;require(rd(pages+p.off)==p.va,"original absolute operand");U v=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to));std::memcpy(pages+p.off,&v,4);}
+ for(const PatchCall& p:kCallPatches){if(!p.to)continue;require(pages[p.off]==0xe8&&0x00536da0u+p.off+5+rd(pages+p.off+1)==p.va,"raw call identity");U rel=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to))-(reinterpret_cast<U>(pages)+p.off+5);std::memcpy(pages+p.off+1,&rel,4);}
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original)!=0,"cache flush");
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(pages,reinterpret_cast<void*>(&porsche::callee_00536da0));}
+ VirtualFree(pages,0,MEM_RELEASE);
+ std::printf("startup_layer_00536da0_original_x86_vs_cpp=PASS cases=%u\n",cases);
+ return 0;
+}
