@@ -1,0 +1,107 @@
+// One 26-byte body at 0048ac50 versus the original PE bytes.
+// Original: mov eax,[005deb48]; lea edx,[eax*4]; mov eax,[ecx+4]; push edx;
+// push eax; call 0055d270; add esp,8; ret. The absolute operand is patched to a
+// fixture-owned rate cell and the call to a logging stub with two stack
+// arguments; the harness compares the object, the rate, the stub log and EAX.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0048ac50_1596.hpp"
+using U=std::uint32_t;using B=std::uint8_t;
+static U scenario,cases,test_cw,target,self_ptr,log_count,log_obj[8],log_val[8];
+static B object[0x100];
+namespace porsche {
+std::uint32_t timer_rate_005deb48;
+// Stand-in for the still-unowned 0055d270: two stack arguments, cdecl result.
+int __cdecl callee_0055d270(void* obj, unsigned int value){
+    if(log_count<8){log_obj[log_count]=reinterpret_cast<U>(obj);log_val[log_count]=value;}
+    ++log_count;
+    return 0xfeed0000u+log_count;
+}
+}
+static void require(bool ok,const char* why){if(!ok){std::printf("divergence %s case=%u scenario=%u\n",why,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw,top;U before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1,calls,obj0,obj1,val0,val1;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};target=reinterpret_cast<U>(f);log_count=0;std::memset(log_obj,0,sizeof log_obj);std::memset(log_val,0,sizeof log_val);
+ __asm{fninit
+      fldcw test_cw
+      fld1
+      fldpi
+      mov gr.before,esp
+      mov gr.ebx0,ebx
+      mov gr.esi0,esi
+      mov gr.edi0,edi
+      mov gr.ebp0,ebp
+      cld
+      mov ecx,self_ptr
+      mov edx,0x22222222
+      mov eax,0x5a5a5a5a
+      call dword ptr [target]
+      mov gr.result,eax
+      mov eax,log_count
+      mov gr.calls,eax
+      mov eax,log_obj[0]
+      mov gr.obj0,eax
+      mov eax,log_obj[1]
+      mov gr.obj1,eax
+      mov eax,log_val[0]
+      mov gr.val0,eax
+      mov eax,log_val[1]
+      mov gr.val1,eax
+      fnstcw gr.cw
+      fnstsw gr.sw
+      xor eax,eax
+      fnstsw ax
+      and eax,0x3800
+      shr eax,11
+      mov gr.top,ax
+      mov gr.after,esp
+      mov gr.ebx1,ebx
+      mov gr.esi1,esi
+      mov gr.edi1,edi
+      mov gr.ebp1,ebp
+      fstp tbyte ptr gr.live0
+      fstp tbyte ptr gr.live1}
+ __asm fnclex
+ require(gr.before==gr.after,"stack balance");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x9e3779b9u*scenario+0x12345678u;
+ for(U i=0;i<sizeof object;++i){s=s*1664525u+1013904223u;object[i]=static_cast<B>(s>>16);}
+ const U rates[5]={0u,1u,0x100u,0xffffffffu,0x9e3779b9u};
+ porsche::timer_rate_005deb48=(scenario%5==4)?s:rates[scenario%5];
+ self_ptr=reinterpret_cast<U>(object);
+}
+static void run(void* original,void* cpp){
+ ++cases;
+ init();invoke(original);R a=gr;B saved[sizeof object];std::memcpy(saved,object,sizeof saved);U kept=porsche::timer_rate_005deb48;
+ init();invoke(cpp);R b=gr;
+ require(!std::memcmp(saved,object,sizeof saved),"object bytes");
+ require(kept==porsche::timer_rate_005deb48,"rate cell");
+ require(a.result==b.result,"return register");
+ require(a.calls==b.calls&&a.obj0==b.obj0&&a.obj1==b.obj1&&a.val0==b.val0&&a.val1==b.val1,"call log");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+struct PatchData{U off,va;const void* to;};
+struct PatchCall{U off,va;void* to;};
+#include "relocation_table.inc"
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+int main(){
+ static B original[]={@BODY_0048AC50@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,0x1000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+ require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original,sizeof original);
+ for(const PatchData& p:kDataPatches){if(!p.to)continue;require(rd(pages+p.off)==p.va,"original absolute operand");U v=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to));std::memcpy(pages+p.off,&v,4);}
+ for(const PatchCall& p:kCallPatches){if(!p.to)continue;require(pages[p.off]==0xe8&&0x0048ac50u+p.off+5+rd(pages+p.off+1)==p.va,"raw call identity");U rel=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to))-(reinterpret_cast<U>(pages)+p.off+5);std::memcpy(pages+p.off+1,&rel,4);}
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original)!=0,"cache flush");
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(pages,reinterpret_cast<void*>(&porsche::callee_0048ac50));}
+ VirtualFree(pages,0,MEM_RELEASE);
+ std::printf("startup_layer_0048ac50_original_x86_vs_cpp=PASS cases=%u\n",cases);
+ return 0;
+}
