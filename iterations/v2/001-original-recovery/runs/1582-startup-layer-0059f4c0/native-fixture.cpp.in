@@ -1,0 +1,80 @@
+// One 5-byte body at 0059f4c0 versus the original PE bytes.
+// The single cdecl argument is an arena pointer; the body must return it
+// unchanged and leave the arena, the stack, the nonvolatile registers and the
+// x87 state untouched.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0059f4c0_1582.hpp"
+using U=std::uint32_t;using B=std::uint8_t;
+static B arena[0x1000],base_arena[0x1000],saved_arena[0x1000];
+static U scenario,cases,test_cw,arg,target;
+static void require(bool ok,const char* why){if(!ok){std::printf("divergence %s case=%u scenario=%u\n",why,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw,top;U before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};target=reinterpret_cast<U>(f);
+ __asm{fninit
+      fldcw test_cw
+      fld1
+      fldpi
+      mov gr.before,esp
+      mov gr.ebx0,ebx
+      mov gr.esi0,esi
+      mov gr.edi0,edi
+      mov gr.ebp0,ebp
+      cld
+      mov ecx,0x33333333
+      mov edx,0x22222222
+      mov eax,0x5a5a5a5a
+      push arg
+      call dword ptr [target]
+      add esp,4
+      mov gr.result,eax
+      fnstcw gr.cw
+      fnstsw gr.sw
+      xor eax,eax
+      fnstsw ax
+      and eax,0x3800
+      shr eax,11
+      mov gr.top,ax
+      mov gr.after,esp
+      mov gr.ebx1,ebx
+      mov gr.esi1,esi
+      mov gr.edi1,edi
+      mov gr.ebp1,ebp
+      fstp tbyte ptr gr.live0
+      fstp tbyte ptr gr.live1}
+ __asm fnclex
+ require(gr.before==gr.after,"stack balance");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x12345678u+scenario*0x9e3779b9u;
+ for(U i=0;i<sizeof arena;i+=4){s=s*1664525u+1013904223u;std::memcpy(arena+i,&s,4);}
+ arg=reinterpret_cast<U>(arena+((scenario*37u)%0x3f8));
+}
+static void run(void* original,void* cpp){
+ ++cases;
+ init();std::memcpy(base_arena,arena,sizeof arena);invoke(original);R a=gr;
+ std::memcpy(saved_arena,arena,sizeof arena);
+ std::memcpy(arena,base_arena,sizeof arena);init();invoke(cpp);R b=gr;
+ require(!std::memcmp(saved_arena,arena,sizeof arena),"arena");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+int main(){
+ static B original[]={@BODY_0059F4C0@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,0x1000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+ require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original,sizeof original);
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original)!=0,"cache flush");
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(pages,reinterpret_cast<void*>(&porsche::callee_0059f4c0));}
+ VirtualFree(pages,0,MEM_RELEASE);
+ std::printf("startup_layer_0059f4c0_original_x86_vs_cpp=PASS cases=%u\n",cases);
+ return 0;
+}

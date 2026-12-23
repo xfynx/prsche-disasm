@@ -1,0 +1,25 @@
+# Run1584: startup layer 00427c50
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 5-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 001: 2 mutations detected.
+
+One 5-byte body at `00427c50..00427c55`, the requested `?callee_00427c50@porsche@@YIIPAX0@Z` (`unsigned int __fastcall callee_00427c50(void*, void*)`): `jmp 00435050`. [Scope evidence](scope-evidence.json) pins the instruction, body hash and the tail-transfer relocation.
+
+## Recovered behavior
+
+A pure tail transfer: ECX and EDX pass through unchanged, the target's EAX becomes the caller's result, no stack adjustment, no saved register, no data access. The index names it `thunk_FUN_00435050`.
+
+The requested mangling matches the body: two fastcall register arguments forwarded, result in EAX.
+
+## State ownership
+
+No state of its own. Unowned callee exposed: `00435050` (index `FUN_00435050`, 8 bytes `mov byte ptr [0x5cd1e4], 1; ret`), declared `callee_00435050` here as a boundary. Its data cell `005cd1e4` carries the Ghidra spelling `DAT_005cd1e4` ([export](../179-ghidra-declarations/export/globals.h)); the target's own packet owns it.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-layer-00427c50-1584/001/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 2/2 mutations detected** (`swap-args`, `drop-return`). The fixture verifies the original byte is the `E9` jmp opcode and that `00427c50 + 5 + rel32 == 00435050` before redirecting it to the logging stub; the stub records ECX, EDX and a tick and returns a deterministic value. Each case compares the ordered stub log with arguments, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+No controls were dropped.
+
+## Admission
+
+Admission would expose one unowned callee, `00435050`. No startup or gameplay acceptance.
