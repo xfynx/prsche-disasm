@@ -234,7 +234,7 @@ L_004152e0_30f:
         mov ecx, dword ptr [data_00657cb8]
         push 0x657cbc
         push ecx
-        call callee_004ae470
+        call application_sim_boundary_004ae470
         add esp, 8
         call startup_sequence_call_004121b0
         call callee_004267a0

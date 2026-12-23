@@ -6,5 +6,5 @@ namespace porsche {
 void __cdecl sim_track_globals_clear_004ae9d0();
 void __cdecl sim_audio_channel_stop_004a9890(std::int32_t);
 std::uint32_t __cdecl free_00531f90(void*);
-void __cdecl sim_audio_release_004af760();
+void __cdecl child_004af760();
 }

@@ -55,7 +55,7 @@ void __cdecl application_main_function_004a88a0() {
         return;
     }
     frame_services_boundary_004af900(0u, 0u);
-    application_sim_boundary_004afd30();
+    child_004afd30();
 
     for (std::uint32_t index = 0u; index < 32u; ++index) {
         SimAudioRecord00656528& record = application_audio_records_00656528[index];

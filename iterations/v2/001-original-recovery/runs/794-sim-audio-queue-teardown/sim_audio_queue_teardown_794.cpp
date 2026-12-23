@@ -236,7 +236,7 @@ void __cdecl audio_queue_pump_004af970() {
             : (audio_queue_consumer_00656ac8 + 1u);
 }
 
-void __cdecl application_sim_boundary_004afd30() {
+void __cdecl child_004afd30() {
     flush_and_reset_queue();
 }
 

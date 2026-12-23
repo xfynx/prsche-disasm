@@ -61,7 +61,7 @@ extern std::uint32_t application_player_setup_table_005e75a0[];
 // Unrecovered effect boundaries. Declarations model only the observed callsite
 // ABI of the three recovered bodies; their algorithms stay external. Returns
 // that no recovered callsite observes are omitted.
-void __cdecl application_sim_boundary_004afd30();
+void __cdecl child_004afd30();
 void __cdecl application_sim_boundary_004a8660();
 void __cdecl application_sim_boundary_004b0a20();
 std::int32_t __cdecl application_sim_boundary_004a8570(std::int32_t first,

@@ -4,7 +4,7 @@
 #error Original instruction ABI requires MSVC x86
 #endif
 namespace porsche {
-__declspec(naked) void __cdecl sim_audio_release_004af760() {
+__declspec(naked) void __cdecl child_004af760() {
     __asm {
         call sim_track_globals_clear_004ae9d0
         mov eax, dword ptr [sim_audio_track_globals_00656ac0]

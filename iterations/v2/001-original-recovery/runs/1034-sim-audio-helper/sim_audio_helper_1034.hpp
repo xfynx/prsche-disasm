@@ -5,5 +5,5 @@
 namespace porsche {
 extern unsigned char sim_audio_active_00656ab0;
 void __cdecl sim_audio_callback_004ac290();
-int __cdecl sim_audio_release_004ad4f0();
+void __cdecl child_004ad4f0();
 }

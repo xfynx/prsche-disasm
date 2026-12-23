@@ -48,7 +48,7 @@ void __cdecl audio_bank_record_set_004a8490(std::int32_t first,
 void __cdecl audio_queue_pump_004af970();
 
 // Original entry 004afd30..004afe45 (278 bytes); declared in application_sim_teardown_691.hpp.
-void __cdecl application_sim_boundary_004afd30();
+void __cdecl child_004afd30();
 
 // Original entry 004afe50..004affc3 (372 bytes); declared in application_sim_teardown_691.hpp.
 void __cdecl application_sim_boundary_004afe50();
