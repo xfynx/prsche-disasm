@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
+struct ApplicationSetupContext;
 extern std::uint32_t data_00415d54[0x400];
 extern std::uint32_t data_00415d9c[0x400];
 extern std::uint32_t data_005cc818[0x400];
@@ -121,11 +122,11 @@ std::uint32_t __fastcall callee_004ab4e0(void*,void*);
 std::uint32_t __fastcall callee_004ad790(void*,void*);
 void __cdecl application_sim_boundary_004ae470(std::int32_t,std::uint32_t*);
 void __cdecl startup_sequence_call_004b0fa0();
-std::uint32_t __fastcall fe_apply_004b4b80(void*,void*);
-std::uint32_t __fastcall fe_record_words_004b4cd0(void*,void*);
-std::uint32_t __fastcall application_setup_context_construct_004d1a90(void*,void*);
-std::uint32_t __fastcall application_setup_context_destroy_004d1ba0(void*,void*);
-std::uint32_t __fastcall application_context_core_candidate_004d3420(void*,void*,std::uint32_t,std::uint32_t,std::uint32_t);
+void __cdecl fe_apply_004b4b80(const std::uint32_t*);
+std::int32_t __cdecl fe_record_words_004b4cd0(const std::uint32_t*);
+ApplicationSetupContext* __fastcall application_setup_context_construct_004d1a90(ApplicationSetupContext*,void*);
+std::uint32_t __fastcall application_setup_context_destroy_004d1ba0(ApplicationSetupContext*,void*);
+std::uint32_t __fastcall application_context_core_candidate_004d3420(ApplicationSetupContext*,void*,const char*,void*,std::uint32_t);
 std::uint32_t __fastcall allocate_00531ca0(void*,void*);
 std::uint32_t __fastcall application_core_effect_00531f90(void*,void*);
 std::uint32_t __fastcall render_display_release_texture_00533f80(void*,void*);

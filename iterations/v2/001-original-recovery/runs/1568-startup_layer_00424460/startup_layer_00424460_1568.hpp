@@ -99,7 +99,7 @@ std::uint32_t __fastcall callee_00436ea0(void*,void*);
 std::uint32_t __fastcall callee_00437440(void*,void*);
 std::uint32_t __fastcall callee_00481cf0(void*,void*,std::uint32_t,std::uint32_t);
 void __cdecl application_audio_transition_finish_004ae4d0(std::uint32_t,std::uint32_t);
-std::uint32_t __fastcall application_core_effect_00505810(void*,void*,std::uint32_t);
+void* __fastcall context_empty_range_00505810(void*,void*,std::uint32_t);
 std::uint32_t __fastcall callee_00536da0(void*,void*);
 std::uint32_t __fastcall callee_005372a0(void*,void*);
 std::uint32_t __fastcall startup_network_allocate_0059ef90(void*,void*);

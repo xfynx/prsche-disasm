@@ -33,7 +33,7 @@ __declspec(naked) void __cdecl startup_sequence_call_00424460() {
         lea eax, [esp + 0x13]
         mov ecx, esi
         push eax
-        call application_core_effect_00505810
+        call context_empty_range_00505810
         mov dword ptr [data_0060c9f4], esi
         jmp L_00424460_070
 L_00424460_06a:
@@ -48,7 +48,7 @@ L_00424460_070:
         lea ecx, [esp + 0x13]
         push ecx
         mov ecx, esi
-        call application_core_effect_00505810
+        call context_empty_range_00505810
         mov dword ptr [data_0060c9c4], esi
         jmp L_00424460_09a
 L_00424460_094:
