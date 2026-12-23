@@ -1,0 +1,165 @@
+// One 54-byte body at 00431670 versus the original PE bytes.
+// Original: push ebx/esi/edi; mov esi,ecx; call 0x420800; mov edi,eax;
+// mov ebx,edx; call 0x420b60; push 1; push 0x420b60; push 0x420680; push ebx;
+// push edi; push edx; push eax; mov ecx,esi; call 0x41c740;
+// mov [esi],0x5b2fd8; mov eax,esi; pop edi/esi/ebx; ret.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00431670_1624.hpp"
+using U=std::uint32_t;using B=std::uint8_t;
+static U scenario,cases,test_cw,target,self_ptr;
+static U sink_log[16], sink_logn;
+static B arena[0x2000];
+// Bounded transport endpoints for the three unowned callees. Each records its
+// receiver and arguments and returns a deterministic hash. The ret immediates
+// match the observed stack cleanup (0 for the first two, 0x1c for the third).
+namespace porsche {
+std::uint32_t data_005b31a0[4];
+__declspec(naked) unsigned int __stdcall sink_00420820() {
+    __asm {
+        mov edx, dword ptr [sink_logn]
+        mov dword ptr [sink_log + edx*4], ecx
+        inc dword ptr [sink_logn]
+        mov eax, ecx
+        imul eax, eax, 0x9e3779b1
+        xor eax, 0x13579bdf
+        mov edx, eax
+        shr edx, 5
+        xor edx, 0x2468ace0
+        ret
+    }
+}
+__declspec(naked) unsigned int __stdcall sink_00420b70() {
+    __asm {
+        mov eax, dword ptr [sink_logn]
+        mov dword ptr [sink_log + eax*4], ecx
+        mov dword ptr [sink_log + eax*4 + 4], edx
+        add dword ptr [sink_logn], 2
+        mov eax, ecx
+        imul eax, eax, 3
+        xor eax, edx
+        mov edx, eax
+        ror edx, 7
+        xor edx, ecx
+        ret
+    }
+}
+__declspec(naked) unsigned int __stdcall sink_0041c740() {
+    __asm {
+        mov edx, dword ptr [sink_logn]
+        mov dword ptr [sink_log + edx*4], ecx
+        inc edx
+        mov eax, dword ptr [esp + 4]
+        mov dword ptr [sink_log + edx*4], eax
+        inc edx
+        mov eax, dword ptr [esp + 8]
+        mov dword ptr [sink_log + edx*4], eax
+        inc edx
+        mov eax, dword ptr [esp + 0xc]
+        mov dword ptr [sink_log + edx*4], eax
+        inc edx
+        mov eax, dword ptr [esp + 0x10]
+        mov dword ptr [sink_log + edx*4], eax
+        inc edx
+        mov eax, dword ptr [esp + 0x14]
+        mov dword ptr [sink_log + edx*4], eax
+        inc edx
+        mov eax, dword ptr [esp + 0x18]
+        mov dword ptr [sink_log + edx*4], eax
+        inc edx
+        mov eax, dword ptr [esp + 0x1c]
+        mov dword ptr [sink_log + edx*4], eax
+        inc edx
+        mov dword ptr [sink_logn], edx
+        mov eax, dword ptr [esp + 4]
+        xor eax, dword ptr [esp + 0xc]
+        xor eax, dword ptr [esp + 0x18]
+        xor eax, ecx
+        ret 0x1c
+    }
+}
+__declspec(naked) unsigned int __stdcall sink_004206a0() {
+    __asm { ret }
+}
+}
+static void require(bool ok,const char* why){if(!ok){std::printf("divergence %s case=%u scenario=%u\n",why,cases,scenario);std::fflush(stdout);ExitProcess(10);}}
+struct R{unsigned short cw,sw,top;U before,after,result,ebx0,ebx1,esi0,esi1,edi0,edi1,ebp0,ebp1;B live0[10],live1[10];};
+static R gr;
+static void invoke(void* f){
+ gr=R{};target=reinterpret_cast<U>(f);
+ __asm{fninit
+      fldcw test_cw
+      fld1
+      fldpi
+      mov gr.before,esp
+      mov gr.ebx0,ebx
+      mov gr.esi0,esi
+      mov gr.edi0,edi
+      mov gr.ebp0,ebp
+      cld
+      mov ecx,self_ptr
+      mov edx,0x22222222
+      mov eax,0x5a5a5a5a
+      call dword ptr [target]
+      mov gr.result,eax
+      fnstcw gr.cw
+      fnstsw gr.sw
+      xor eax,eax
+      fnstsw ax
+      and eax,0x3800
+      shr eax,11
+      mov gr.top,ax
+      mov gr.after,esp
+      mov gr.ebx1,ebx
+      mov gr.esi1,esi
+      mov gr.edi1,edi
+      mov gr.ebp1,ebp
+      fstp tbyte ptr gr.live0
+      fstp tbyte ptr gr.live1}
+ __asm fnclex
+ require(gr.before==gr.after,"stack balance");
+ require(gr.ebx0==gr.ebx1&&gr.esi0==gr.esi1&&gr.edi0==gr.edi1&&gr.ebp0==gr.ebp1,"nonvolatile registers");
+}
+static void init(){
+ U s=0x9e3779b9u*scenario+0x12345678u;
+ for(U i=0;i<sizeof arena;++i){s=s*1664525u+1013904223u;arena[i]=static_cast<B>(s>>16);}
+ U* self_words=reinterpret_cast<U*>(arena+0x100);
+ self_words[0]=0xa5a50000u^scenario;
+ self_words[1]=(scenario*0x01010101u)^0x5a5a0000u;
+ self_words[2]=0xdead0000u^(scenario*0x00010001u);
+ self_ptr=reinterpret_cast<U>(self_words);
+ for(U i=0;i<4;++i)porsche::data_005b31a0[i]=0x51000000u^(scenario*0x00010101u)^i;
+ sink_logn=0;
+ std::memset(sink_log,0,sizeof sink_log);
+}
+static void run(void* original,void* cpp){
+ ++cases;
+ init();invoke(original);R a=gr;U la[16];std::memcpy(la,sink_log,sizeof la);B saved[sizeof arena];std::memcpy(saved,arena,sizeof saved);
+ init();invoke(cpp);R b=gr;
+ require(!std::memcmp(saved,arena,sizeof saved),"whole arena");
+ require(!std::memcmp(la,sink_log,sizeof la),"sink log");
+ require(a.result==b.result,"return register");
+ require(a.cw==b.cw&&(a.sw&0x383f)==(b.sw&0x383f)&&a.top==b.top,"x87 control/status/top");
+ require(!std::memcmp(a.live0,b.live0,10)&&!std::memcmp(a.live1,b.live1,10),"x87 live80");
+}
+struct PatchData{U off,va;const void* to;};
+struct PatchCall{U off,va;void* to;};
+#include "relocation_table.inc"
+static U rd(const void* p){U v;std::memcpy(&v,p,4);return v;}
+int main(){
+ static B original[]={@BODY_00431670@};
+ B* pages=static_cast<B*>(VirtualAlloc(nullptr,0x1000,MEM_RESERVE|MEM_COMMIT,PAGE_EXECUTE_READWRITE));
+ require(pages!=nullptr,"VirtualAlloc");
+ std::memcpy(pages,original,sizeof original);
+ for(const PatchData& p:kDataPatches){if(!p.to)continue;require(rd(pages+p.off)==p.va,"original absolute operand");U v=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to));std::memcpy(pages+p.off,&v,4);}
+ for(const PatchCall& p:kCallPatches){if(!p.to)continue;require(pages[p.off]==0xe8&&0x00431670u+p.off+5+rd(pages+p.off+1)==p.va,"raw call identity");U rel=static_cast<U>(reinterpret_cast<std::uintptr_t>(p.to))-(reinterpret_cast<U>(pages)+p.off+5);std::memcpy(pages+p.off+1,&rel,4);}
+ require(FlushInstructionCache(GetCurrentProcess(),pages,sizeof original)!=0,"cache flush");
+ const unsigned short modes[]={0x037f,0x007f,0x027f,0x0b7f};
+ for(U m=0;m<4;++m){test_cw=modes[m];for(scenario=0;scenario<20;++scenario)run(pages,reinterpret_cast<void*>(&porsche::callee_00431670));}
+ VirtualFree(pages,0,MEM_RELEASE);
+ std::printf("startup_layer_00431670_original_x86_vs_cpp=PASS cases=%u\n",cases);
+ return 0;
+}
