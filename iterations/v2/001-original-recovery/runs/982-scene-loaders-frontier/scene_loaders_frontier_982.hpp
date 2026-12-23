@@ -43,7 +43,7 @@ void* __fastcall stream_map_ptr_005a0f30(void* self, void* unused_edx);
 // Unrecovered callee boundaries for 00455570 with exact observed ABIs.
 void __fastcall scene_stage_tree_erase_00455930(
     void* tree, void* unused_edx, void* node);
-void* __fastcall scene_stage_tree_insert_unique_00455980(
+void* __fastcall child_00455980(
     void* tree, void* unused_edx, void* out_pair, const void* entry);
 void* __fastcall scene_stage_tree_insert_at_00455d80(
     void* tree, void* unused_edx, void* out_iter, void* x, void* y,

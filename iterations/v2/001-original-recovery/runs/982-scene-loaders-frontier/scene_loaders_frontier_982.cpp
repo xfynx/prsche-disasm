@@ -247,7 +247,7 @@ void __fastcall scene_stage_tree_load_00455570(void* slot, void* unused_edx) {
         entry.key = 0u;
         std::memcpy(entry.payload, scene_particle_default_005cecc8, sizeof(entry.payload));
         TreeInsertResult insert_res{};
-        (void)scene_stage_tree_insert_unique_00455980(
+        (void)child_00455980(
             load_ptr(slot, 0x00u), nullptr, &insert_res, &entry);
     } else {
         U count_a = 0u;
@@ -267,7 +267,7 @@ void __fastcall scene_stage_tree_load_00455570(void* slot, void* unused_edx) {
             entry.key = key_a;
             std::memcpy(entry.payload, record_buf, sizeof(entry.payload));
             TreeInsertResult insert_res{};
-            (void)scene_stage_tree_insert_unique_00455980(
+            (void)child_00455980(
                 load_ptr(slot, 0x00u), nullptr, &insert_res, &entry);
         }
         (void)crt_fclose_005a2024(fp1);

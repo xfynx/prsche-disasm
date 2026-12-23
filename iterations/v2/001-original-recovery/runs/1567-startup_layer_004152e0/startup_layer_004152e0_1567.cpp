@@ -247,7 +247,7 @@ L_004152e0_30f:
         push ecx
         mov ecx, dword ptr [application_core_address_00628130]
         call application_core_effect_00467fc0
-        call application_core_effect_0044ed10
+        call render_mode_update_state_0044ed10
         mov eax, dword ptr [render_mode_setting_00657d5c]
         mov ecx, dword ptr [data_00628140]
         cmp eax, ebx

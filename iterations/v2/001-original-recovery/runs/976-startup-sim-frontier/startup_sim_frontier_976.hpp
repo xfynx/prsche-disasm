@@ -75,13 +75,13 @@ std::uint8_t __fastcall startup_world_load_004876e0(
     void* world, void* unused_edx, const char* path);
 
 void __cdecl sim_pool_record_release_00448bc0();
-void __cdecl scene_teardown_sub_004521f0();
+void __cdecl sim_slot_table_release_004521f0();
 void __cdecl scene_teardown_sub_00458bb0();
 void __cdecl scene_teardown_sub_0045dd10();
-void __cdecl scene_teardown_sub_00452660();
-void __cdecl scene_teardown_sub_0044fb10();
-void __cdecl scene_teardown_sub_004515b0();
-void __cdecl scene_teardown_sub_004553f0();
+void __cdecl sim_pool_entry_release_00452660();
+void __cdecl sim_frame_block_release_0044fb10();
+void __cdecl sim_input_block_release_004515b0();
+void __cdecl sim_stage_block_release_004553f0();
 void __cdecl sim_resource_block_release_0043eda0();
 void __cdecl scene_teardown_sub_00455ff0();
 void __fastcall sim_render_block_release_0044ba00(void* state, void* unused_edx);
