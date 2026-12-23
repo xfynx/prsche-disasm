@@ -18,6 +18,6 @@ std::int32_t __cdecl startup_403e40_call_00403120(std::uint32_t, std::uint32_t);
 std::int32_t __fastcall track_segment_advance_004817d0(void*, void*, std::int32_t, std::int32_t, std::int32_t);
 std::int32_t __fastcall startup_403e40_call_0040e4b0(void*, void*, std::uint32_t, std::uint32_t);
 std::int32_t __cdecl startup_403e40_call_00407cc0(std::uint32_t);
-std::int32_t __fastcall startup_403e40_call_0040e5a0(void*, void*, std::uint32_t, std::uint32_t);
+std::int32_t __fastcall startup_403e40_call_0040e5a0(void*, void*, std::uint32_t, int*);
 std::uint32_t __fastcall startup_403e40_call_00405440(void* self, void* unused_edx);
 }

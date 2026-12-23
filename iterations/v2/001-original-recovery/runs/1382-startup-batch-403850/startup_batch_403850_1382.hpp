@@ -12,6 +12,6 @@ extern float rectangle_zero_005b23f8;
 extern float _DAT_005b24a8;
 extern float startup_const_005b2404;
 extern float data_005b240c;
-void __cdecl startup_403e40_call_0040e860(void*, void*);
+float __cdecl startup_403e40_helper_0040e860(void*, void*);
 std::uint32_t __fastcall startup_403e40_call_00403850(void*, void*, std::uint32_t, std::uint32_t);
 }

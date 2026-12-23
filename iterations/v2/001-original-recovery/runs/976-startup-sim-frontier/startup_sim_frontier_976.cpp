@@ -207,7 +207,7 @@ void __cdecl startup_sequence_call_00414db0() {
     startup_sim_init_00411130();
     session_extension_service_00406520();
     splash_progress_004a4a70(9);
-    startup_sim_init_004068f0();
+    child_004068f0();
     application_sim_boundary_004a8660();
 
     startup_sorted_table_insert_00414c30(

@@ -52,3 +52,5 @@ Attempts 001-004 are preserved. 001-002 crashed because the two indexed cells ar
 ## Admission
 
 Admission would expose no unowned callee: all three have build names (`004817d0`, `0040e6e0`) or a canonical declaration (`00516950`); `004817d0` and `00516950` also have registry owners, while `0040e6e0` has a build definition but no registry entry. All fourteen data cells remain unowned. No startup or gameplay acceptance.
+
+ABI reconciliation 2026-12-24: the local `0040e6e0` declaration and fixture stub now use the canonical provider spelling `float __cdecl startup_403e40_call_0040e6e0(std::uint32_t, std::uint32_t)` (Run1395) instead of `void*, void*`; the machine ABI is unchanged (two stack dwords, plain `ret`, float in `ST0`). Attempt 006 re-proves the packet (`local/experiments/v2-startup-layer-407290-1558/006/receipt.json`, PASS, 11/11 mutations).

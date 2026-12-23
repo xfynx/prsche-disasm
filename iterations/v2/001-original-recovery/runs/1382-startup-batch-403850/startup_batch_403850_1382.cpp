@@ -57,7 +57,7 @@ L_00403850_088:
         je L_00403850_0f0
         push edi
         push ecx
-        call startup_403e40_call_0040e860
+        call startup_403e40_helper_0040e860
         mov eax, dword ptr [esi + 4]
         add esp, 8
         fimul dword ptr [eax + 0xeb0]

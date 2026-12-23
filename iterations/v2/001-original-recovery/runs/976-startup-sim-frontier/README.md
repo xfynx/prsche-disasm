@@ -29,3 +29,4 @@ Recovers and natively verifies all four target startup-path frontier functions f
 
 - Per Run296/Run301, `00471b70`'s copy from `00657444` into `00628940` is bounded to track names `<= 31` bytes in C++.
 - Unrecovered callees remain typed external boundaries; admission into the shared game build requires adding `startup_sim_frontier_976.cpp` and resolving any newly exposed leaf boundaries.
+- ABI reconciliation 2026-12-24: the `004068f0` boundary is renamed from `startup_sim_init_004068f0` to the proved provider's `child_004068f0` (`void __cdecl()`, plain `ret`, no arguments read) in the header, call site, fixture stub and call anchor; attempt 004 re-proves the packet (`local/experiments/v2-startup-sim-frontier-976/004/receipt.json`, PASS, 10/10 mutations).
