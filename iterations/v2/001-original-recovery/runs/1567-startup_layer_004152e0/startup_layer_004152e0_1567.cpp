@@ -41,7 +41,7 @@ __declspec(naked) void __cdecl application_main_function_004152e0() {
         je L_004152e0_09b
         cmp byte ptr [ecx + 0xbf], bl
         jne L_004152e0_09b
-        call application_main_function_0048cdf0
+        call network_sync_barrier_0048cdf0
 L_004152e0_09b:
         call callee_00415e00
         mov eax, dword ptr [application_core_address_00628c70]

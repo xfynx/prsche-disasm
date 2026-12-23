@@ -109,7 +109,7 @@ std::uint32_t __fastcall callee_004689c0(void*,void*);
 std::uint32_t __fastcall callee_00468e30(void*,void*,std::uint32_t);
 std::uint32_t __fastcall callee_00468e60(void*,void*);
 std::uint32_t __fastcall callee_00468f30(void*,void*);
-std::uint32_t __fastcall application_main_function_0048cdf0(void*,void*);
+bool __fastcall network_sync_barrier_0048cdf0(void*,void*);
 std::uint32_t __fastcall callee_0048d3a0(void*,void*);
 std::uint32_t __fastcall callee_0048d7f0(void*,void*);
 std::uint32_t __fastcall callee_004a8dc0(void*,void*);

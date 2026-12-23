@@ -17,7 +17,7 @@ extern float audio_coded_quarter_005b2468;
 extern float threshold_005b25cc;
 extern std::uint32_t flag_005e7544;
 extern std::uint32_t global_00657430;
-int __fastcall track_segment_advance_004817d0(void* self, void* unused_edx, void* a, void* b, void* c);
+int __fastcall track_segment_advance_004817d0(void* self, void* unused_edx, int a, int b, int c);
 float __cdecl startup_403e40_call_0040e6e0(std::uint32_t a, std::uint32_t b);
 void __cdecl callee_00407290(void* arg);
 }

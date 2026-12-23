@@ -31,7 +31,7 @@ Callees (19 distinct):
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 007 receipt](../../../../../local/experiments/v2-layer-0048e1a0-1566/007/receipt.json): **80 cases at /Od and 80 at /O2**, both variants PASS; **3/3 mutations detected**.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 008 receipt](../../../../../local/experiments/v2-layer-0048e1a0-1566/008/receipt.json): **80 cases at /Od and 80 at /O2**, both variants PASS; **3/3 mutations detected**.
 
 Each case fills the arena with aligned pointers into itself, invokes the original page (46 calls and the four data operands patched) and the C++ body with the same arena and callee ticks, and compares the whole arena, the ordered stub log, the EAX return, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers over 20 scenarios and four x87 control words. Scenarios rotate `mode`, `first`, `second` and every data cell. The receiver's intrusive list head at `+0x25c` is pointed at a self-referential node so the traversal closes.
 
@@ -40,3 +40,12 @@ Mutants kept: `[esp+0x18]` -> `[esp+0x19]` (stack-arg offset), and the two mode 
 ## Admission
 
 Admission would expose seven unowned callees: `0048ac50`, `0048ac70`, `0048ac90`, `0048c4d0`, `0048c840`, `0048dbe0` and `004931c0`. All four data cells remain unowned, and `00628c70` has two competing header spellings. No startup or gameplay acceptance.
+
+## ABI reconciliation 2026-12-24
+
+Four boundary declarations in the header and fixture stubs were aligned with the proved providers and the original instructions (attempt 008 re-proves the packet, 3/3 mutations):
+
+- `0048a9a0`: a six-byte `jmp dword ptr [0x5b2080]` thunk to the `GetTickCount` import - no argument register is read. The requester's `unsigned int __fastcall(void*,void*)` became `std::uint32_t __stdcall()` (`YGIXZ`), matching `network_lifecycle.hpp`.
+- `0048aa10`: `ret 0x20` (eight stack arguments), ECX receiver, and `mov eax,ebx` before the exit returns the constructed object. The requester's `unsigned int __fastcall(void*,void*,8 x uint)` became `void* __fastcall(void*,void*,uint,uint,uint,char const*,char const*,char const*,char const*,uint)`, matching `network_constructors.cpp`.
+- `0048ac90`: `ret 8` (two stack arguments), ECX receiver; the first stack argument is consumed by `repne scasb`/a format call, so it is `char const*`. The requester's second argument changed from `uint` to `char const*`, matching `network_constructors.cpp`.
+- `0048c870`: `ret 0x14` (five stack arguments), ECX receiver, and no value is returned. The requester's `unsigned int` return became `void`, matching `network_services.cpp`.

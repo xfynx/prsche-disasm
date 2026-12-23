@@ -44,3 +44,7 @@ The original body of `004152e0` calls these boundaries; their declarations now m
 - `00427c50` and `00427c60`: 5-byte `jmp` thunks to `00435050`/`00435040`, both `mov byte ptr [0x5cd1e4],N; ret` (`void __cdecl(void)`). Both sides had declared `unsigned int __fastcall(void*,void*)`; the requester declaration and fixture stubs were corrected to `void __cdecl(void)` (the Run1584/Run1585 providers were corrected in the same pass).
 
 Attempt 013 re-proves the packet (`local/experiments/v2-layer-004152e0-1567/013/receipt.json`, PASS, 3/3 mutations). Attempts 001-012 are preserved.
+
+- `0048cdf0`: ECX receiver (`mov esi,ecx`) and a plain `ret` at all three exits, so `bool __fastcall(void*,void*)`; the body returns its boolean in AL (`xor al,al` on the abort paths, `mov al,1` on success). The requester's `unsigned int __fastcall application_main_function_0048cdf0(void*,void*)` was renamed to the proved provider `network_sync_barrier_0048cdf0` and its return type corrected to `bool` in the header, call site, fixture stub and call table.
+
+Attempt 020 re-proves the packet after this correction (`local/experiments/v2-layer-004152e0-1567/020/receipt.json`, PASS, 3/3 mutations); attempt 019 failed to compile because the call table still used the old name.
