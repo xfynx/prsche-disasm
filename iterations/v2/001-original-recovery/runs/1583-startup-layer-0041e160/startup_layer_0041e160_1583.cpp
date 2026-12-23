@@ -3,9 +3,7 @@
 // Neither register argument is read and no state is written.
 #include "startup_layer_0041e160_1583.hpp"
 namespace porsche {
-unsigned int __fastcall callee_0041e160(void* self, void* unused_edx) {
-    (void)self;
-    (void)unused_edx;
+unsigned int __cdecl callee_0041e160() {
     return data_0060c974[0];
 }
 }

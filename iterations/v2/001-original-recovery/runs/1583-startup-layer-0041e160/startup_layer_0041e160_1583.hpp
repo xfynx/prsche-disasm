@@ -3,5 +3,5 @@
 #include <cstdint>
 namespace porsche {
 extern std::uint32_t data_0060c974[0x400];
-unsigned int __fastcall callee_0041e160(void* self, void* unused_edx);
+unsigned int __cdecl callee_0041e160();
 }

@@ -205,7 +205,7 @@ L_004152e0_234:
         add esp, 0xc
         mov dword ptr [esi], ebx
         call application_main_function_00412030
-        call callee_00412cd0
+        call application_sim_boundary_00412cd0
         push edi
         push esi
         push 0x5cc804

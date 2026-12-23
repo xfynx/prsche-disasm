@@ -204,7 +204,7 @@ void __cdecl startup_sequence_call_00414db0() {
     child_004068a0();
     startup_sim_init_00443760();
     splash_progress_004a4a70(8);
-    startup_sim_init_00411130();
+    child_00411130();
     session_extension_service_00406520();
     splash_progress_004a4a70(9);
     child_004068f0();

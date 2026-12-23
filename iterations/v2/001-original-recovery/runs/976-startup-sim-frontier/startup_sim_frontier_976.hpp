@@ -92,7 +92,7 @@ void __cdecl startup_sim_init_004a17f0();
 void __cdecl child_00403040();
 void __cdecl child_004068a0();
 void __cdecl startup_sim_init_00443760();
-void __cdecl startup_sim_init_00411130();
+void __cdecl child_00411130();
 void __cdecl child_004068f0();
 
 // Recovered frontier targets (exact Run956 linker signatures).

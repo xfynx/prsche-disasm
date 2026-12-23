@@ -319,7 +319,7 @@ void __fastcall scene_stage_tree_load_00455570(void* slot, void* unused_edx) {
                     tree_ptr, nullptr, &tmp_iter_out, nullptr, y, &entry);
                 continue;
             }
-            scene_stage_tree_iter_prev_00423620(&where_node, nullptr);
+            child_00423620(&where_node, nullptr);
         }
 
         const U where_key = load_u32(u32_to_ptr(where_node), 0x10u);
