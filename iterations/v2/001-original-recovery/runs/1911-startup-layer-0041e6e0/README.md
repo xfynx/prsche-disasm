@@ -1,0 +1,34 @@
+# Run1911: startup layer 0041e6e0
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 45-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 001: PASS, 7 mutations detected.
+
+One 45-byte body at `0041e6e0..0041e70c` (index extent `body_bytes=45`, checked against the SHA-checked file-backed PE bytes: `8b 0d 04 c9 60 00 a1 5c c9 60 00 c6 05 21 c8 60 00 01 8b 11 8b 14 82 8b 52 40 89 15 24 c8 60 00 8b 09 8b 14 81 c7 42 40 00 00 00 00 c3`, 11 instructions, ending at the plain `ret` at `0041e70c`, followed by `0x90` padding up to the next body; body hash `b477563a822aaf06cfb5aa83653ae21c9bfc2edd16958b10803e4f575a5ac6a5`), the requested `?sink_0041e6e0@porsche@@YAIXZ` (`unsigned int __cdecl porsche::sink_0041e6e0(void)`). The target was unprovided: absent from `source/recovered/functions.json`, no real definition in `source/recovered` or `runs/*/*.cpp` (existing occurrences in Runs 1628/1676 and the Ghidra export are call sites/declarations only), and unresolved in `build-1855.log` and `build-1875.log`. No 3DNow!, no external handler jump, no indirect call and no internal branch. `dumpbin /symbols` confirms the exact requested symbol `?sink_0041e6e0@porsche@@YAIXZ` in both the `/Od` and `/O2` body objects. [Scope evidence](scope-evidence.json) pins all 11 instructions, the body hash, the four absolute data relocations at `+0x002` (`0060c904`), `+0x007` (`0060c95c`), `+0x00d` (`0060c821`) and `+0x01c` (`0060c824`), and the plain `ret` exit at `0041e70c`. [Relocation table](relocation_table.inc) binds all four data operands. `gen-body` was run without `--supplement` because the automatic index entry exists and matches the raw PE extent.
+
+## Recovered behavior
+
+A no-argument cdecl body with plain `ret`. It loads `sim_lists_vec_0060c904` into ECX and `DAT_0060c95c` into EAX, sets byte cell `data_0060c821` to `1`, then dereferences the vector header to load its table begin pointer into EDX, selects `table[index]` into EDX, and loads the selected element's dword at `+0x40`. It stores that old field value into `data_0060c824`, reloads the vector's begin pointer into ECX, reselects `table[index]` into EDX, writes `0` to `[element+0x40]`, and returns. At return EAX still holds the loaded index, ECX holds the table begin pointer and EDX holds the selected element pointer; nonvolatile registers, flags and x87 state are untouched and the stack is balanced.
+
+## State ownership
+
+Owner declarations are in [startup_layer_0041e6e0_1911_owner.hpp](startup_layer_0041e6e0_1911_owner.hpp). All four cells reuse canonical owners and are defined in the admitted `porsche_game_entry_bridges.lib` (SECT4); conflicts are recorded rather than silently resolved.
+
+- `0060c904`: canonical Run813 owner `sim_lists_vec_0060c904` (`SimVector12_813*`, 12-byte `{begin,end,capacity_end}` header; shape reused by Run1613/Run1672/Run1829). Admitted symbol `?sim_lists_vec_0060c904@porsche@@3PAUSimVector12_813@1@A`. **Ghidra identity conflict recorded**: Run179 globals marks `Global::DAT_0060c904` `conflict=True` with `int *` (many consumers incl. `0041e6e0`), `undefined4 *` (consumer `0041e170`) and `undefined4` (consumer `0041fb40`) variants on the same 4-byte cell. No competing C++ storage owner was found; the canonical C++ owner is the `SimVector12_813*` pointer shape.
+- `0060c95c`: canonical Run242 owner `DAT_0060c95c` (`int` storage; unsigned view bound through `/alternatename`, one owner). Admitted symbol `?DAT_0060c95c@porsche@@3HA`. **Ghidra identity conflict recorded**: `int` (consumers incl. `0041e6e0`) vs `undefined4` (consumers `0041e170`, `0041e2b0`, `0041fb40`); one C++ owner.
+- `0060c821`: Run1672/Run1712 owner `data_0060c821` (`unsigned char`; Run1712 `startup_data_corrected.cpp` definition; admitted symbol `?data_0060c821@porsche@@3EA`). No canonical `porsche/` header declares it; no competing C++ storage owner found. **Ghidra identity conflict recorded**: `char` (consumer `0041e690`) vs `undefined1` (consumers `0041e170`, `0041e6e0`); the packet uses the existing unsigned-char owner.
+- `0060c824`: Run1672/Run1712 owner `data_0060c824` (`std::uint32_t`; Run1712 `startup_data_corrected.cpp` definition; admitted symbol `?data_0060c824@porsche@@3IA`). No canonical `porsche/` header declares it; no competing C++ storage owner found. Ghidra `Global::DAT_0060c824` is non-conflicting `undefined4` (consumers `0041e170`, `0041e690`, `0041e6e0`), matching the 4-byte dword stores.
+
+The `+0x40` field is element storage reached through the vector table; no additional static data cell owner is introduced.
+
+Unowned callees/boundaries admission would expose: none (no call instructions). No new data cells.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-layer-0041e6e0-1911/001/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 7/7 mutations detected** (`index-cell`, `byte-flag`, `field-load-offset`, `capture-cell`, `clear-value`, `table-entry-index`, `stack-unwind`). Four x87 control words `{0x037f,0x007f,0x027f,0x0b7f}` cross 20 scenarios with a non-periodic `0x8000`-byte arena, a vector header at `+0x100` and 8-element table at `+0x200` selecting elements at `+0x400+i*0x80`, indices `0..7`, distinct dwords at element `+0x40/+0x44`, non-1 initial byte cell values, distinct initial `data_0060c824`, varied incoming EAX/ECX/EDX, and two live 80-bit x87 registers. Each case resets the arena and all four globals between original and C++ invocations, asserts the raw absolute operands are `0060c904`, `0060c95c`, `0060c821` and `0060c824`, patches them to the four C++ cells, validates the original's returned index, table/element registers, byte cell `1`, captured old field and cleared field, and compares the whole arena, all four globals, EAX/ECX/EDX, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+## Failed attempts and dropped controls
+
+Attempt 001 passed all 7 material controls. No failed attempts and no dropped controls.
+
+## Admission
+
+No unowned callees and no new data owners. All four data cells reuse existing admitted owners; the Ghidra identity splits and the `char`/`undefined1` conflict at `0060c821` are recorded above. Remaining unprovided function VAs in the `build-1855.log` baseline (341 unresolved function VAs): the live tree observed at handoff has real definitions for 163 including these four, leaving **178 unprovided** (174 excluding the four ineligible 3DNow!/mid-function VAs `0059cd70`, `0059d040`, `005a107d`, `005a2a2d`; concurrent workers still active). Against the `build-1875.log` baseline (338 function VAs): 202 unprovided (198 excluding ineligible). No registry update, commit or push was performed. No startup or gameplay acceptance.
