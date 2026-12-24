@@ -1,0 +1,72 @@
+// Corrected bulk data pass v2: aliases, scalar/pointer/string definitions.
+#include <cstdint>
+
+#pragma comment(linker, "/alternatename:?_DAT_005b253c@porsche@@3MB=?_DAT_005b253c@porsche@@3MA")
+#pragma comment(linker, "/alternatename:?data_005e95cc@porsche@@3PAIA=?data_005e95cc@porsche@@3IA")
+#pragma comment(linker, "/alternatename:?data_005e99b8@porsche@@3IA=?frame_reset_source_005e99b8@porsche@@3IA")
+#pragma comment(linker, "/alternatename:?data_005e99bc@porsche@@3PAIA=?data_005e99bc@porsche@@3IA")
+#pragma comment(linker, "/alternatename:?data_0065b2b8@porsche@@3PADA=?data_0065b2b8@porsche@@3IA")
+#pragma comment(linker, "/alternatename:?startup_global_005e4fe8@porsche@@3PAXA=?startup_global_005e4fe8@porsche@@3IA")
+
+namespace porsche {
+unsigned char* data_004235f4 = nullptr;
+std::uint32_t* data_005b27c0 = nullptr;
+std::uint32_t data_005b2928 = 0x8e;
+std::uint32_t data_005b292c = 0x13;
+std::uint32_t data_005b2930 = 0x244;
+std::uint32_t data_005b2934 = 0x145;
+std::uint32_t data_005b29b8 = 0x2a;
+std::uint32_t data_005b29bc = 0x37;
+std::uint32_t data_005b29c0 = 0x2c;
+std::uint32_t data_005b29c4 = 0x39;
+std::uint32_t data_005b29c8 = 0x2d;
+std::uint32_t data_005b29cc = 0x3b;
+std::uint32_t data_005b29d0 = 0x2c;
+std::uint32_t data_005b29d4 = 0x39;
+std::uint32_t data_005b29d8 = 0x2e;
+std::uint32_t data_005b29dc = 0x3b;
+std::uint32_t data_005b29e0 = 0x2f;
+std::uint32_t data_005b29e4 = 0x3c;
+std::uint32_t data_005b29e8 = 0x30;
+std::uint32_t data_005b29ec = 0x39;
+std::uint32_t data_005b29f0 = 0x2b;
+std::uint32_t data_005b29f4 = 0x3a;
+std::uint32_t data_005b29f8 = 0x2c;
+std::uint32_t data_005b29fc = 0x3b;
+std::uint32_t data_005b2a00 = 0x29;
+std::uint32_t data_005b2a04 = 0x39;
+std::uint32_t data_005b2a08 = 0x2d;
+std::uint32_t data_005b2a0c = 0x3b;
+std::uint32_t data_005b2a28 = 0x80;
+std::uint32_t data_005b2a2c = 0x80;
+std::uint32_t data_005b2e00 = 0x1f4;
+std::uint32_t data_005b2e04 = 0x145;
+extern const unsigned int data_005b2e0c[16] = { 30, 90, 140, 80, 30, 90, 140, 100, 80, 30, 90, 140, 80, 60, 30, 90 };
+extern const unsigned int data_005b2e1c[16] = { 30, 90, 140, 100, 80, 30, 90, 140, 80, 60, 30, 90, 140, 100, 80, 60 };
+extern const unsigned int data_005b2e30[16] = { 30, 90, 140, 80, 60, 30, 90, 140, 100, 80, 60, 6042040, 4374592, 4374656, 4304288, 4305136 };
+extern const unsigned int data_005b2e44[16] = { 30, 90, 140, 100, 80, 60, 6042040, 4374592, 4374656, 4304288, 4305136, 4367280, 4374800, 4367360, 4367376, 4367296 };
+std::uint32_t* data_005cc838 = nullptr;
+extern const char data_005cc8b0[] = "321go";
+extern const char data_005cc8b8[] = "321go2";
+extern const char data_005cc8c0[] = "circleoutline";
+extern const char data_005cc8d0[] = "circlefull";
+const char** data_005cc950 = nullptr;
+extern const char data_005ccaa0[] = "Cheats";
+extern const char data_005ccaf0[] = "congrats1";
+extern const char data_005ccafc[] = "congrats2";
+extern const char data_005ccb08[] = "congrats4";
+extern const char data_005ccb14[] = "congrats3";
+extern const char data_005ccc80[] = "car";
+extern const char data_005cccc0[] = "HUD:%s";
+extern const char data_005cfbc4[] = "_ST";
+extern const char data_005cfbc8[] = "_BSTART";
+extern const char data_005cfbd0[] = "_FSTART";
+extern const char data_005cfbd8[] = "*.scn";
+std::uint32_t data_0060c9a4 = 0;
+unsigned char data_00657e20 = 0;
+unsigned char data_00657e21 = 0;
+unsigned char data_00657e2c = 0;
+std::uint32_t* handler_table_005cc5cc = nullptr;
+std::uint32_t* jump_table_004235dc = nullptr;
+extern const char string_005bc6a0[] = "CONMAN";
+}
