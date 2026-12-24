@@ -1,0 +1,317 @@
+// One 825-byte body at 005372a0 versus the original PE bytes.
+// Original: cdecl one stack selector argument at [esp+4], plain ret; the
+// requested fastcall(void*,void*) mangling was disproved by the body. The body
+// is an 8-entry jump-table switch over selector-2 (2 -> case 0, 3..5 -> error,
+// 6 -> update, 7..9 -> cell getters); all direct calls and absolute data
+// operands are patched. The read-only jump table 005375dc is an owned fixture
+// array filled with base+case-offset for each side. Globals, capability cell,
+// ordered call log, return register, x87 state, stack balance and nonvolatile
+// registers are compared.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_005372a0_1698.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+static B arena[0x10000];
+static B saved_arena[0x10000];
+static U scenario, cases, test_cw, target, test_selector;
+static U log_words[4096], log_count;
+static U idx_72770, idx_70080, idx_poll, idx_caps, idx_diag;
+
+static const U s_sel[20] = {2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 6, 6, 6, 6, 6, 6, 6, 6, 2, -1};
+static const U s_758[20] = {4, 4, 4, 4, 4, 1, 4, 9, 0, 2, 0, 4, 2, 4, 4, 0, 4, 5, 2, 4};
+static const U s_75c[20] = {3, 3, 3, 3, 3, 5, 3, 7, 1, 2, 2, 3, 2, 3, 3, 3, 3, 1, 3, 0};
+static const U s_760[20] = {0, 0, 1, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 1, 1, 1, 2, 0, 1};
+static const int s_wheel[20] = {0, 0, 0, 0, 15, -7, 0, 0, 0, 0, 5, 25, 10, -5, 30, 20, -100, 40, 0, 0};
+static const int s_c94[20] = {0, 0, 0, 0, 100, 100, 0, 0, 0, 0, 20, 100, 100, 20, 10, 30, 50, 5, 0, 0};
+static const int s_f6c[20] = {0, 0, 0, 0, 200, 200, 0, 0, 0, 0, 100, 200, 200, 40, 110, 60, 20, 200, 0, 0};
+static const int s_a8c[20] = {0, 0, 0, 0, 50, 50, 0, 0, 0, 0, 50, 50, 50, 20, 5, 15, 40, 7, 0, 0};
+static const int s_b90[20] = {0, 0, 0, 0, 50, 50, 0, 0, 0, 0, 30, 50, 50, 25, 6, 10, 35, 3, 0, 0};
+static const int s_d70[20] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 0, 0, 10, 2, 4, 30, 1, 0, 0};
+static const int s_e74[20] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 15, 3, 6, 25, 2, 0, 0};
+static const U s_di[20] = {0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0};
+static const U s_poll[20] = {1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0};
+static const U s_caps[20] = {0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1};
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void word(U v) { if (log_count < 4096) log_words[log_count] = v; ++log_count; }
+static void log_cstr(const char* p) {
+    U n = 0;
+    if (p) { while (n < 80 && p[n]) ++n; }
+    word(n);
+    for (U i = 0; i < n; i += 4) {
+        U w = 0;
+        for (U j = 0; j < 4; ++j) if (i + j < n) w |= static_cast<U>(static_cast<B>(p[i + j])) << (8 * j);
+        word(w);
+    }
+}
+static void require(bool ok, const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+
+static void __cdecl diagnostic_sink(const char* text) {
+    U i = idx_diag++;
+    word(0x005debf0u); word(A(text)); log_cstr(text); word(i);
+}
+
+namespace porsche {
+std::uint32_t jump_table_005375dc[8];
+std::uint32_t startup_mouse_access_005de758 = 0;
+std::uint32_t startup_mouse_option8_005de75c = 0;
+std::uint32_t startup_mouse_option9_005de760 = 0;
+std::uint32_t startup_mouse_mode_0069e078 = 0;
+std::uint32_t startup_mouse_slot0_0069e07c = 0;
+std::uint32_t startup_mouse_slot1_0069e080 = 0;
+std::uint32_t startup_mouse_slot2_0069e084 = 0;
+std::uint8_t data_0069e088 = 0;
+std::uint8_t data_0069e089 = 0;
+std::uint8_t data_0069e08a = 0;
+std::uint8_t data_0069e08b = 0;
+void* startup_directinput_0069e098 = nullptr;
+void* startup_mouse_device_0069e09c = nullptr;
+std::uint32_t startup_mouse_wheel_0069e0a8 = 0;
+std::uint8_t data_0069de50[0x21c] = {};
+const char data_005bb7b8[] = "[MOUSE] - Invalid getstate\n";
+const char data_005bb7d4[] = "MOUSE_getstate(INPUT_STATE_ABOUT) - Error initializing Direct Input\n";
+std::uint32_t render_driver_requested_a_0069e08c = 0;
+std::uint32_t render_driver_requested_b_0069e090 = 0;
+std::uint32_t render_driver_requested_c_0069e094 = 0;
+std::uint32_t render_driver_requested_d_0069e070 = 0;
+std::uint32_t render_driver_requested_e_0069e074 = 0;
+std::uint32_t render_driver_requested_f_0069e06c = 0;
+std::uint32_t shared_runtime_word_005deb74 = 0;
+std::uint32_t shared_runtime_word_005deb78 = 0;
+void (__cdecl* diagnostic_handler_005debf0)(const char*) = diagnostic_sink;
+
+unsigned int __cdecl input_poll_read_0056fce0(InputDevice* device, void* destination, std::uint32_t size) {
+    U i = idx_poll++;
+    U r = s_poll[scenario];
+    word(0x0056fce0u); word(A(device)); word(A(destination)); word(size); word(i); word(r);
+    return r;
+}
+unsigned int __cdecl input_caps_0056fdb0(InputBufferDevice* device, void* output_21c) {
+    U i = idx_caps++;
+    U r = s_caps[scenario];
+    word(0x0056fdb0u); word(A(device)); word(A(output_21c)); word(i); word(r);
+    if (r == 0 && output_21c) {
+        B* out = static_cast<B*>(output_21c);
+        for (U j = 0; j < 16; ++j) out[j] = static_cast<B>(0x31u + scenario * 3u + j);
+    }
+    return r;
+}
+void __cdecl sink_00572770(void* a, void* b, void* c) {
+    U i = idx_72770++;
+    U va = 0x1000u + scenario * 0x111u + i * 0x10u;
+    U vb = 0x2000u + scenario * 0x333u + i * 0x20u;
+    U vc = 0x3000u + scenario * 0x555u + i * 0x30u;
+    word(0x00572770u); word(A(a)); word(A(b)); word(A(c)); word(i);
+    word(va); word(vb); word(vc);
+    if (a) wr32(a, va);
+    if (b) wr32(b, vb);
+    if (c) wr32(c, vc);
+}
+unsigned int __cdecl sink_00570080(void* device, std::uint32_t size) {
+    U i = idx_70080++;
+    U r = 2u + (scenario % 7u) + i;
+    word(0x00570080u); word(A(device)); word(size); word(i); word(r);
+    return r;
+}
+} // namespace porsche
+
+struct State {
+    U a758, a75c, a760, w74, w78, m78, m7c, m80, m84;
+    U f6c, d70, e74, a8c, b90, c94, di, md, wheel;
+    B fl[4];
+    B caps[0x21c];
+};
+static State snap() {
+    State st{};
+    st.a758 = porsche::startup_mouse_access_005de758;
+    st.a75c = porsche::startup_mouse_option8_005de75c;
+    st.a760 = porsche::startup_mouse_option9_005de760;
+    st.w74 = porsche::shared_runtime_word_005deb74;
+    st.w78 = porsche::shared_runtime_word_005deb78;
+    st.m78 = porsche::startup_mouse_mode_0069e078;
+    st.m7c = porsche::startup_mouse_slot0_0069e07c;
+    st.m80 = porsche::startup_mouse_slot1_0069e080;
+    st.m84 = porsche::startup_mouse_slot2_0069e084;
+    st.f6c = porsche::render_driver_requested_f_0069e06c;
+    st.d70 = porsche::render_driver_requested_d_0069e070;
+    st.e74 = porsche::render_driver_requested_e_0069e074;
+    st.a8c = porsche::render_driver_requested_a_0069e08c;
+    st.b90 = porsche::render_driver_requested_b_0069e090;
+    st.c94 = porsche::render_driver_requested_c_0069e094;
+    st.di = A(porsche::startup_directinput_0069e098);
+    st.md = A(porsche::startup_mouse_device_0069e09c);
+    st.wheel = porsche::startup_mouse_wheel_0069e0a8;
+    st.fl[0] = porsche::data_0069e088; st.fl[1] = porsche::data_0069e089;
+    st.fl[2] = porsche::data_0069e08a; st.fl[3] = porsche::data_0069e08b;
+    std::memcpy(st.caps, porsche::data_0069de50, sizeof st.caps);
+    return st;
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, result, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1, logn;
+    U logs[4096];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void init() {
+    U s = 0x5372a0a5u + scenario * 0x9e3779b9u;
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    for (U i = 0; i < sizeof porsche::data_0069de50; ++i)
+        porsche::data_0069de50[i] = static_cast<B>(0xa5u ^ (scenario * 17u + i));
+    test_selector = static_cast<U>(s_sel[scenario]);
+    porsche::startup_mouse_access_005de758 = s_758[scenario];
+    porsche::startup_mouse_option8_005de75c = s_75c[scenario];
+    porsche::startup_mouse_option9_005de760 = s_760[scenario];
+    porsche::startup_mouse_mode_0069e078 = 0;
+    porsche::startup_mouse_slot0_0069e07c = 0x10u + scenario;
+    porsche::startup_mouse_slot1_0069e080 = 0x14u + scenario * 2u;
+    porsche::startup_mouse_slot2_0069e084 = 0x20u + scenario * 3u;
+    porsche::data_0069e088 = static_cast<B>(0x10u + scenario);
+    porsche::data_0069e089 = static_cast<B>(0x20u + scenario * 2u);
+    porsche::data_0069e08a = static_cast<B>(0x30u + scenario * 3u);
+    porsche::data_0069e08b = static_cast<B>(0x40u + scenario * 4u);
+    porsche::startup_directinput_0069e098 = s_di[scenario] ? arena + 0x2000u + scenario * 0x10u : nullptr;
+    porsche::startup_mouse_device_0069e09c = arena + 0x1000u + (scenario % 8u) * 0x40u;
+    porsche::startup_mouse_wheel_0069e0a8 = static_cast<U>(s_wheel[scenario]);
+    porsche::render_driver_requested_c_0069e094 = static_cast<U>(s_c94[scenario]);
+    porsche::render_driver_requested_f_0069e06c = static_cast<U>(s_f6c[scenario]);
+    porsche::render_driver_requested_a_0069e08c = static_cast<U>(s_a8c[scenario]);
+    porsche::render_driver_requested_b_0069e090 = static_cast<U>(s_b90[scenario]);
+    porsche::render_driver_requested_d_0069e070 = static_cast<U>(s_d70[scenario]);
+    porsche::render_driver_requested_e_0069e074 = static_cast<U>(s_e74[scenario]);
+    porsche::shared_runtime_word_005deb74 = 0;
+    porsche::shared_runtime_word_005deb78 = 0;
+    porsche::diagnostic_handler_005debf0 = diagnostic_sink;
+    idx_72770 = idx_70080 = idx_poll = idx_caps = idx_diag = 0;
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void fill_jump_table(U base) {
+    static const U offs[8] = {0x2b9, 0x30f, 0x30f, 0x30f,
+                              0x020, 0x28f, 0x29d, 0x2ab};
+    for (U i = 0; i < 8; ++i) porsche::jump_table_005375dc[i] = base + offs[i];
+}
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        mov edi, esp
+        sub edi, 0x200
+        mov ecx, 0x80
+        mov eax, 0x5a5a5a5a
+        cld
+        rep stosd
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov eax, 0x5a5a5a5a
+        mov ecx, 0x11111111
+        mov edx, 0x22222222
+        push test_selector
+        call dword ptr [target]
+        mov gr.result, eax
+        add esp, 4
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 && gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1, "nonvolatile registers");
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init(); fill_jump_table(A(original)); invoke(original);
+    R a = gr; State sa = snap();
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init(); fill_jump_table(A(cpp)); invoke(cpp);
+    R b = gr; State sb = snap();
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(!std::memcmp(&sa, &sb, sizeof sa), "cell state");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs), "ordered call log");
+    require(a.result == b.result, "return register");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_005372A0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        B op = pages[p.off];
+        require(op == 0xe8 || op == 0xe9, "raw call/jmp opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x005372a0u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::callee_005372a0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_005372a0_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
