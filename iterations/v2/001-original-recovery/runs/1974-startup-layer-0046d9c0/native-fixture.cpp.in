@@ -1,0 +1,228 @@
+// One 80-byte body at 0046d9c0 versus the original PE bytes.
+// Original: int __cdecl sink_0046d9c0(void) walks the scene element vector
+// header at [scene_elem_vector_00628168], computes a signed dword count from
+// (end-base)>>2, passes each element through formatter_compare_005a134b with
+// the two RTTI/string arguments, and counts non-zero results after invoking
+// camera_elem_u32_7c_0046af50 on the returned pointer. The fixture fills a
+// non-periodic arena with rotating header/array/element offsets, exercises
+// negative/zero/positive counts, resets arena/global/log between original and
+// C++ invocations, stubs both direct callees as deterministic logging
+// endpoints, and compares the whole arena, global pointer, ordered call log
+// with arguments, return EAX/EDX, x87 control/status/top, both live 80-bit
+// registers, stack balance and nonvolatile registers across 20 scenarios and
+// four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0046d9c0_1974.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U log_words[256], log_count;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static B* P(U a) { return reinterpret_cast<B*>(static_cast<std::uintptr_t>(a)); }
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static U off(const void* p) {
+    const B* b = static_cast<const B*>(p);
+    if (b >= arena && b < arena + sizeof arena) return static_cast<U>(b - arena);
+    return 0xeeeeeeeeu;
+}
+static void word(U v) {
+    if (log_count < 256u) log_words[log_count] = v;
+    ++log_count;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+namespace porsche {
+std::uint32_t* scene_elem_vector_00628168 = nullptr;
+extern const char string_005cfa48[] = "\xf8\x18\\";
+extern const char string_005cf908[] = ".?AVCSceneElem@@";
+
+std::uint32_t __cdecl formatter_compare_005a134b(
+    std::uint32_t element, std::uint32_t arg1, const void* scene_rtti,
+    const void* camera_rtti, std::uint32_t arg4) {
+    word(0x005a134bu);
+    const U eoff = element == 0u ? 0xffffffffu : off(P(element));
+    word(eoff);
+    word(arg1);
+    word(scene_rtti == &string_005cf908 ? 0x515cf908u : off(scene_rtti));
+    word(camera_rtti == &string_005cfa48 ? 0x515cfa48u : off(camera_rtti));
+    word(arg4);
+    const U sel = (eoff + scenario) % 3u;
+    if (sel == 0u) return 0u;
+    return A(arena + 0x9000u + (scenario % 4u) * 0x40u + sel * 0x10u);
+}
+
+std::uint32_t __fastcall camera_elem_u32_7c_0046af50(const void* self,
+    void* unused_edx) {
+    (void)unused_edx;
+    word(0x0046af50u);
+    word(off(self));
+    return 0x7c000000u + off(self);
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1, logn;
+    U logs[256];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, 0x22222222
+        mov edx, 0x33333333
+        mov eax, 0x5a5a5a5a
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static U header_offset, array_offset, alt_array_offset;
+
+static void init() {
+    U s = 0x46d9c0a5u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    header_offset = 0x1000u + (scenario % 20u) * 0x80u;
+    array_offset = 0x3000u + (scenario % 10u) * 0x100u;
+    alt_array_offset = 0x6000u + (scenario % 10u) * 0x100u;
+    const U elem_offset = 0xb000u + (scenario % 10u) * 0x40u;
+    const std::int32_t count = static_cast<std::int32_t>(scenario % 7u) - 1;
+    // Header: [0]=array base, [4]=array end (signed count), [8]=alternate end
+    // pointer, [0xc]=alternate base pointer; all fields distinct.
+    wr32(arena + header_offset + 0x0, A(arena + array_offset));
+    wr32(arena + header_offset + 0x4, A(arena + array_offset + count * 4));
+    wr32(arena + header_offset + 0x8, A(arena + array_offset + 3 * 4));
+    wr32(arena + header_offset + 0xc, A(arena + array_offset + 4));
+    for (U i = 0; i < 16u; ++i) {
+        const U ep = (i == 6u && (scenario & 1u)) ? 0u
+            : A(arena + elem_offset + (i % 8u) * 0x10u);
+        wr32(arena + array_offset + i * 4u, ep);
+        wr32(arena + alt_array_offset + i * 4u,
+             A(arena + elem_offset + ((i + 4u) % 8u) * 0x10u));
+    }
+    porsche::scene_elem_vector_00628168 =
+        reinterpret_cast<std::uint32_t*>(arena + header_offset);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    U saved_vector = A(porsche::scene_elem_vector_00628168);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(saved_vector == A(porsche::scene_elem_vector_00628168), "global pointer state");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered call log");
+    require(a.eax == b.eax && a.edx == b.edx, "return registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) && a.top == b.top,
+            "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10),
+            "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_0046D9C0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x0046d9c0u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const unsigned short modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_0046d9c0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_0046d9c0_1974_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
