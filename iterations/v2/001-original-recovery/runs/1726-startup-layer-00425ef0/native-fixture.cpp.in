@@ -1,0 +1,509 @@
+// One 2026-byte body at 00425ef0 versus the original PE bytes.
+// Original: unsigned int __fastcall callee_00425ef0(void*, void*); inputs are
+// ignored, no stack argument, plain ret. All direct calls and absolute data
+// operands are patched; the 15-entry internal switch table is patched to
+// base+offset per invocation (original relocated bytes / translated function).
+// Arena fake vtables/vectors/objects, globals, ordered call log, return
+// register, x87 state/live registers, stack balance and nonvolatile registers
+// are compared across 20 scenarios and four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00425ef0_1726.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+static B arena[0x10000];
+static U scenario, cases, test_cw, target, g_self, g_edx, g_switch, g_post;
+static U log_words[16384], log_count;
+static U idx5372, idx2111, idx4282, idx426c, idx2e010, idx2e020, idx2e030, idx2e480, idx376, idx81c, idx2b650, idx3541;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static B rd8(const void* p) { return *static_cast<const B*>(p); }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void wr8(void* p, B v) { *static_cast<B*>(p) = v; }
+static void word(U v) { if (log_count < 16384) log_words[log_count] = v; ++log_count; }
+static void require(bool ok, const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+
+static void* vt_cb[16];
+static void* vt_switch[16];
+static void* vt_sim[16];
+
+// Virtual slot +0x14: ECX object, one stack argument, RET 4.
+static __declspec(naked) unsigned int __stdcall cb_slot14() {
+    __asm {
+        mov eax, dword ptr [esp + 4]
+        mov edx, dword ptr [log_count]
+        mov dword ptr [log_words + edx*4], 0x00000140
+        inc edx
+        mov dword ptr [log_words + edx*4], ecx
+        inc edx
+        mov dword ptr [log_words + edx*4], eax
+        inc edx
+        mov dword ptr [log_count], edx
+        mov eax, 0x00001400
+        ret 4
+    }
+}
+// Virtual slot +0x24 for the compact-vector switch object: three stack args,
+// RET 0xc, returns the scenario switch value.
+static __declspec(naked) unsigned int __stdcall cb_switch24() {
+    __asm {
+        mov eax, dword ptr [log_count]
+        mov dword ptr [log_words + eax*4], 0x00000124
+        inc eax
+        mov dword ptr [log_words + eax*4], ecx
+        inc eax
+        mov edx, dword ptr [esp + 4]
+        mov dword ptr [log_words + eax*4], edx
+        inc eax
+        mov edx, dword ptr [esp + 8]
+        mov dword ptr [log_words + eax*4], edx
+        inc eax
+        mov edx, dword ptr [esp + 0xc]
+        mov dword ptr [log_words + eax*4], edx
+        inc eax
+        mov dword ptr [log_count], eax
+        mov eax, dword ptr [g_switch]
+        ret 0xc
+    }
+}
+// Virtual slot +0x24 for the post-switch sim object: three stack args, RET 0xc,
+// returns the scenario post-switch result.
+static __declspec(naked) unsigned int __stdcall cb_post24() {
+    __asm {
+        mov eax, dword ptr [log_count]
+        mov dword ptr [log_words + eax*4], 0x00000224
+        inc eax
+        mov dword ptr [log_words + eax*4], ecx
+        inc eax
+        mov edx, dword ptr [esp + 4]
+        mov dword ptr [log_words + eax*4], edx
+        inc eax
+        mov edx, dword ptr [esp + 8]
+        mov dword ptr [log_words + eax*4], edx
+        inc eax
+        mov edx, dword ptr [esp + 0xc]
+        mov dword ptr [log_words + eax*4], edx
+        inc eax
+        mov dword ptr [log_count], eax
+        mov eax, dword ptr [g_post]
+        ret 0xc
+    }
+}
+// Virtual slot +0x24 for frame callback entries: returned value ignored.
+static __declspec(naked) unsigned int __stdcall cb_cb24() {
+    __asm {
+        mov eax, dword ptr [log_count]
+        mov dword ptr [log_words + eax*4], 0x00000324
+        inc eax
+        mov dword ptr [log_words + eax*4], ecx
+        inc eax
+        mov edx, dword ptr [esp + 4]
+        mov dword ptr [log_words + eax*4], edx
+        inc eax
+        mov edx, dword ptr [esp + 8]
+        mov dword ptr [log_words + eax*4], edx
+        inc eax
+        mov edx, dword ptr [esp + 0xc]
+        mov dword ptr [log_words + eax*4], edx
+        inc eax
+        mov dword ptr [log_count], eax
+        mov eax, 1
+        ret 0xc
+    }
+}
+
+static U __cdecl helper_4282c0(U first, U last, U dst, U extra) {
+    U i = idx4282++;
+    U count = (first && last && last >= first) ? (last - first) / 8u : 0u;
+    word(0x004282c0u); word(first); word(last); word(dst); word(extra); word(count); word(i);
+    if (first && dst && count) {
+        for (U k = 0; k < count; ++k) {
+            U v0 = rd32(reinterpret_cast<const void*>(first + k * 8u));
+            U v1 = rd32(reinterpret_cast<const void*>(first + k * 8u + 4u));
+            wr32(reinterpret_cast<void*>(dst + k * 8u), v0);
+            wr32(reinterpret_cast<void*>(dst + k * 8u + 4u), v1);
+        }
+    }
+    U r = dst ? dst + count * 8u : 0u;
+    word(r);
+    return r;
+}
+
+namespace porsche {
+void* startup_network_00628c70 = nullptr;
+FrameVector_400* frame_callback_vector_0060c9f4 = nullptr;
+FrameVector_400* frame_compact_vector_0060c9c4 = nullptr;
+VirtualDeleteSlot0_400* sim_obj_0060c9ac = nullptr;
+VirtualDeleteSlot0_400* sim_obj_0060c9b0 = nullptr;
+VirtualDeleteSlot0_400* sim_obj_0060ca44 = nullptr;
+VirtualDeleteSlot0_400* sim_obj_0060ca48 = nullptr;
+VirtualDeleteSlot0_400* sim_obj_0060ca58 = nullptr;
+std::uint32_t data_006573e8 = 0;
+std::uint32_t data_00657424 = 0;
+std::uint8_t data_00657e34 = 0;
+std::uint32_t data_00657400 = 0;
+std::uint8_t data_0060ca78 = 0;
+std::uint32_t data_0060ca80 = 0;
+std::uint32_t data_0060ca84 = 0;
+std::uint32_t data_0060ca88 = 0;
+std::uint8_t data_0060ca9c = 0;
+std::uint8_t data_0060ca9d = 0;
+std::uint8_t data_0060ca10 = 0;
+std::uint8_t data_0060c9b4 = 0;
+std::uint8_t data_00426718[29] = {
+    0x00,0x01,0x02,0x03,0x04,0x0e,0x0e,0x0e,0x0e,0x0e,0x0e,0x0e,0x0e,0x0e,0x0e,
+    0x05,0x06,0x07,0x0e,0x0e,0x08,0x0e,0x0e,0x09,0x0a,0x0b,0x0e,0x0c,0x0d
+};
+std::uint32_t jump_table_004266dc[15] = {};
+
+unsigned int __cdecl callee_005372a0(int selector) {
+    U i = idx5372++;
+    U r = A(arena + 0x1600u + (i % 4u) * 0x20u);
+    word(0x005372a0u); word(static_cast<U>(selector)); word(r); word(i);
+    return r;
+}
+std::uint32_t __cdecl sink_00435410(std::uint32_t* out) {
+    U i = idx3541++;
+    U o0 = 0x710000u + scenario * 0x10u;
+    U o1 = 0x720000u + scenario * 0x10u;
+    U prev = (scenario % 4u == 0u) ? 0u : (0x1000u + scenario * 0x10u);
+    if (out) { out[0] = o0; out[1] = o1; }
+    word(0x00435410u); word(A(out)); word(o0); word(o1); word(prev); word(i);
+    return prev;
+}
+void __cdecl sink_00425e20(std::uint32_t arg) {
+    word(0x00425e20u); word(arg);
+}
+unsigned int __cdecl callee_00426a80(unsigned char flag) {
+    U i = idx426c++;
+    word(0x00426a80u); word(static_cast<U>(flag)); word(i);
+    return 0;
+}
+void __cdecl sink_00426c90(std::uint32_t arg) {
+    U i = idx426c ? idx426c : 0;
+    word(0x00426c90u); word(arg);
+    (void)i;
+}
+__declspec(naked) unsigned int __fastcall callee_004282c0(void*, void*) {
+    __asm { jmp helper_4282c0 }
+}
+unsigned char __fastcall sink_0042e010(void* self, void* unused_edx) {
+    U i = idx2e010++;
+    B v = self ? rd8(static_cast<B*>(self) + 0x199u) : 0u;
+    word(0x0042e010u); word(A(self)); word(A(unused_edx)); word(v); word(i);
+    return v;
+}
+void __fastcall sink_0042e020(void* self, void* unused_edx) {
+    U i = idx2e020++;
+    word(0x0042e020u); word(A(self)); word(A(unused_edx)); word(i);
+    if (self) wr8(static_cast<B*>(self) + 0x199u, 1);
+}
+void __fastcall sink_0042e030(void* self, void* unused_edx) {
+    U i = idx2e030++;
+    word(0x0042e030u); word(A(self)); word(A(unused_edx)); word(i);
+    if (self) wr8(static_cast<B*>(self) + 0x199u, 0);
+}
+unsigned char __fastcall sink_0042e480(void* self, void* unused_edx, std::uint32_t arg) {
+    U i = idx2e480++;
+    word(0x0042e480u); word(A(self)); word(A(unused_edx)); word(arg); word(i);
+    return static_cast<unsigned char>((scenario * 17u + i) & 0xffu);
+}
+void __cdecl sink_00435060() {
+    U i = idx376++;
+    word(0x00435060u); word(i);
+}
+void __fastcall tiny_store_two_004376b0(void* self, void* unused_edx,
+        unsigned int first, unsigned int second) {
+    U i = idx376++;
+    word(0x004376b0u); word(A(self)); word(A(unused_edx)); word(first); word(second); word(i);
+    if (self) {
+        wr32(static_cast<B*>(self) + 0x130u, first);
+        wr32(static_cast<B*>(self) + 0x134u, second);
+    }
+}
+unsigned int __fastcall callee_00481cf0(void* self, void* unused_edx,
+        unsigned int arg3, unsigned int arg4) {
+    U i = idx81c++;
+    U v0 = arg4 ? rd32(reinterpret_cast<const void*>(arg4)) : 0u;
+    U v1 = arg4 ? rd32(reinterpret_cast<const void*>(arg4 + 4u)) : 0u;
+    word(0x00481cf0u); word(A(self)); word(A(unused_edx)); word(arg3); word(arg4);
+    word(v0); word(v1); word(i);
+    return 0;
+}
+void __cdecl application_audio_transition_finish_004ae4d0(std::uint32_t a1, std::uint32_t a2) {
+    word(0x004ae4d0u); word(a1); word(a2);
+}
+void* __cdecl application_context_member_storage_004211d0(std::uint32_t bytes, std::uint32_t mode) {
+    U i = idx2111++;
+    void* p = arena + 0x2000u + (i % 16u) * 0x100u;
+    word(0x004211d0u); word(bytes); word(mode); word(A(p)); word(i);
+    if (p) std::memset(p, 0, 0x100u);
+    return p;
+}
+void __cdecl application_context_clear_004237d0(void* address, std::uint32_t bytes, std::uint32_t value) {
+    word(0x004237d0u); word(A(address)); word(bytes); word(value);
+}
+} // namespace porsche
+
+struct State {
+    U cbv, cmpv, s9ac, s9b0, sa44, sa48, sa58, net;
+    U g573e8, g57424, g57400, ca80, ca84, ca88;
+    B b7e34, ca78, ca9c, ca9d, ca10, c9b4;
+    U sel[29];
+};
+static State saved_state, cur_state;
+static B saved_arena[sizeof arena];
+
+static void snap(State& st) {
+    std::memset(&st, 0, sizeof st);
+    st.cbv = A(porsche::frame_callback_vector_0060c9f4);
+    st.cmpv = A(porsche::frame_compact_vector_0060c9c4);
+    st.s9ac = A(porsche::sim_obj_0060c9ac);
+    st.s9b0 = A(porsche::sim_obj_0060c9b0);
+    st.sa44 = A(porsche::sim_obj_0060ca44);
+    st.sa48 = A(porsche::sim_obj_0060ca48);
+    st.sa58 = A(porsche::sim_obj_0060ca58);
+    st.net = A(porsche::startup_network_00628c70);
+    st.g573e8 = porsche::data_006573e8;
+    st.g57424 = porsche::data_00657424;
+    st.g57400 = porsche::data_00657400;
+    st.ca80 = porsche::data_0060ca80;
+    st.ca84 = porsche::data_0060ca84;
+    st.ca88 = porsche::data_0060ca88;
+    st.b7e34 = porsche::data_00657e34;
+    st.ca78 = porsche::data_0060ca78;
+    st.ca9c = porsche::data_0060ca9c;
+    st.ca9d = porsche::data_0060ca9d;
+    st.ca10 = porsche::data_0060ca10;
+    st.c9b4 = porsche::data_0060c9b4;
+    for (U i = 0; i < 29u; ++i) st.sel[i] = porsche::data_00426718[i];
+}
+
+static void clear_stack_below() {
+    volatile B pad[0x400];
+    for (U i = 0; i < sizeof pad; ++i) pad[i] = 0;
+}
+
+static const U switch_vals[20] = {
+    1u, 2u, 3u, 4u, 5u, 16u, 17u, 18u, 21u, 24u,
+    25u, 26u, 28u, 28u, 29u, 29u, 3u, 0u, 0u, 0u
+};
+
+static void init() {
+    U s = 0x425ef0a5u + scenario * 0x9e3779b9u;
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    for (U i = 0; i < 16u; ++i) {
+        vt_cb[i] = reinterpret_cast<void*>(&cb_slot14);
+        vt_switch[i] = reinterpret_cast<void*>(&cb_slot14);
+        vt_sim[i] = reinterpret_cast<void*>(&cb_slot14);
+    }
+    vt_cb[9] = reinterpret_cast<void*>(&cb_cb24);
+    vt_switch[9] = reinterpret_cast<void*>(&cb_switch24);
+    vt_sim[9] = reinterpret_cast<void*>(&cb_post24);
+    // Callback vector at +0x100, two 8-byte entries at +0x200.
+    U cb0 = 0x0300u, cb1 = 0x0500u;
+    wr32(arena + cb0, A(vt_cb));
+    wr32(arena + cb1, A(vt_cb));
+    wr32(arena + 0x0100u, A(arena + 0x0200u));
+    wr32(arena + 0x0104u, A(arena + 0x0210u));
+    wr32(arena + 0x0108u, A(arena + 0x0210u));
+    wr32(arena + 0x0200u, A(arena + cb0)); wr32(arena + 0x0204u, 0u);
+    wr32(arena + 0x0208u, A(arena + cb1));
+    wr32(arena + 0x020cu, (scenario & 1u) ? 0x00000001u : 0u);
+    porsche::frame_callback_vector_0060c9f4 = reinterpret_cast<porsche::FrameVector_400*>(arena + 0x0100u);
+    // Compact vector object at +0x700, entries at +0x1400 (one entry).
+    U oc = 0x0700u;
+    wr32(arena + oc, A(vt_switch));
+    U cmp_begin = A(arena + 0x1400u);
+    U cmp_end = cmp_begin + 8u;
+    U cmp_cap;
+    if (scenario == 17u) cmp_cap = cmp_begin;
+    else if (scenario == 19u) cmp_cap = cmp_begin + 0x20u;
+    else cmp_cap = cmp_end + ((scenario & 1u) ? 0u : 8u);
+    wr32(arena + 0x1300u, cmp_begin);
+    wr32(arena + 0x1304u, cmp_end);
+    wr32(arena + 0x1308u, cmp_cap);
+    wr32(arena + 0x1400u, A(arena + oc)); wr32(arena + 0x1404u, 0u);
+    for (U i = 1u; i < 4u; ++i) {
+        wr32(arena + 0x1400u + i * 8u, 0u);
+        wr32(arena + 0x1404u + i * 8u, 0u);
+    }
+    porsche::frame_compact_vector_0060c9c4 = reinterpret_cast<porsche::FrameVector_400*>(arena + 0x1300u);
+    // Sim objects at +0x900, +0xb00, +0xd00, +0xf00, +0x1100.
+    U sims[5] = {0x0900u, 0x0b00u, 0x0d00u, 0x0f00u, 0x1100u};
+    for (U i = 0; i < 5u; ++i) {
+        wr32(arena + sims[i], A(vt_sim));
+        wr8(arena + sims[i] + 0x199u, 0u);
+    }
+    wr8(arena + 0x1100u + 0x199u, (scenario == 19u) ? 1u : 0u);
+    porsche::sim_obj_0060ca44 = reinterpret_cast<porsche::VirtualDeleteSlot0_400*>(arena + sims[0]);
+    porsche::sim_obj_0060ca48 = reinterpret_cast<porsche::VirtualDeleteSlot0_400*>(arena + sims[1]);
+    porsche::sim_obj_0060c9ac = reinterpret_cast<porsche::VirtualDeleteSlot0_400*>(arena + sims[2]);
+    porsche::sim_obj_0060c9b0 = reinterpret_cast<porsche::VirtualDeleteSlot0_400*>(arena + sims[3]);
+    porsche::sim_obj_0060ca58 = reinterpret_cast<porsche::VirtualDeleteSlot0_400*>(arena + sims[4]);
+    // 5372a0 return block at +0x1600 (4 records of 0x20 bytes).
+    for (U i = 0; i < 0x80u; i += 4u) {
+        wr32(arena + 0x1600u + i, 0x4600u + scenario * 0x10u + i);
+        wr32(arena + 0x1600u + 4u + i, 0x5000u + scenario * 0x20u + i);
+    }
+    // Network object at +0x1800: fields used by the common tail.
+    wr32(arena + 0x1800u + 8u, 0x6000u + scenario * 0x10u);
+    wr8(arena + 0x1800u + 0xbfu, 0u);
+    wr8(arena + 0x1800u + 0xbdu, 1u);
+    porsche::startup_network_00628c70 = arena + 0x1800u;
+
+    porsche::data_006573e8 = (scenario == 16u) ? 4u : ((scenario == 18u) ? 0u : 3u);
+    porsche::data_00657424 = (scenario == 16u || scenario == 18u) ? 2u : 0u;
+    porsche::data_00657e34 = 0;
+    porsche::data_00657400 = 0;
+    porsche::data_0060ca78 = 0;
+    porsche::data_0060ca80 = 0x80000000u + scenario;
+    porsche::data_0060ca84 = 0x84000000u + scenario;
+    porsche::data_0060ca88 = 0x88000000u + scenario;
+    porsche::data_0060ca9c = 0;
+    porsche::data_0060ca9d = 0;
+    if (scenario == 12u || scenario == 14u) porsche::data_0060ca9c = 1;
+    if (scenario == 13u || scenario == 15u) porsche::data_0060ca9d = 1;
+    porsche::data_0060ca10 = 0;
+    porsche::data_0060c9b4 = 0;
+
+    g_self = A(arena + 0x8000u);
+    g_edx = 0x22220000u + scenario * 0x19u;
+    g_switch = switch_vals[scenario];
+    static const U post_vals[20] = {
+        0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,
+        0u,0u,0u,0u,0u,0u,7u,15u,14u,15u
+    };
+    g_post = post_vals[scenario];
+    idx5372 = idx2111 = idx4282 = idx426c = idx2e010 = idx2e020 = idx2e030 = idx2e480 = 0;
+    idx376 = idx81c = idx2b650 = idx3541 = 0;
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, result, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1, logn;
+    U logs[16384];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    clear_stack_below();
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, g_self
+        mov edx, g_edx
+        mov eax, 0x5a5a5a5a
+        call dword ptr [target]
+        mov gr.result, eax
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 && gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1, "nonvolatile registers");
+}
+
+static void fill_jump_table(U base) {
+    static const U offs[15] = {
+        0x0d3u, 0x0e2u, 0x121u, 0x206u, 0x3edu, 0x4cbu, 0x4e1u, 0x556u,
+        0x486u, 0x42bu, 0x2fdu, 0x1abu, 0x27cu, 0x313u, 0x573u
+    };
+    for (U i = 0; i < 15u; ++i) porsche::jump_table_004266dc[i] = base + offs[i];
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init(); fill_jump_table(A(original)); invoke(original); R a = gr; snap(saved_state);
+    std::memcpy(saved_arena, arena, sizeof arena);
+    require(log_count <= 16384u, "log overflow");
+    init(); fill_jump_table(A(cpp)); invoke(cpp); R b = gr; snap(cur_state);
+    require(log_count <= 16384u, "log overflow");
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(!std::memcmp(&saved_state, &cur_state, sizeof saved_state), "cell state");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs), "ordered call log");
+    require(a.result == b.result, "return register");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_00425EF0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x00425ef0u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::callee_00425ef0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00425ef0_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
