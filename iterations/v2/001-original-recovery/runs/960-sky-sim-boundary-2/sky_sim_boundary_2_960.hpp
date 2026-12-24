@@ -20,11 +20,11 @@ void __cdecl child_004ad4f0(void);
 void __cdecl child_004ad5c0(void);
 void __cdecl child_004afd30(void);
 void __cdecl child_004af760(void);
-void __cdecl child_005659f0(void);
+std::int32_t __cdecl application_audio_stop_channel_005659f0(std::int32_t);
 std::uint32_t __cdecl free_00531f90(void*);
 void __cdecl child_00565d60(void);
 void __cdecl child_004a6b80(void);
-void __cdecl child_00565cd0(void);
+void __cdecl frame_services_boundary_00565cd0(std::uint32_t, std::uint32_t);
 
 // 004a8a80: cdecl, no arguments, plain RET (two exits). The fixture maps the
 // original game addresses its absolute operands name, so all data literals

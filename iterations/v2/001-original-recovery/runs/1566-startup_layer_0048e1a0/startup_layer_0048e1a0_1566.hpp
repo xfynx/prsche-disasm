@@ -22,8 +22,8 @@ std::uint32_t* __fastcall network_member_copy_0050e140(void*,void*,const std::ui
 std::uint32_t* __fastcall network_member_end_00529050(void*,void*,std::uint32_t*);
 void __cdecl heap_enter_005322b0(void*);
 void __cdecl heap_leave_005322c0(void*);
-std::uint32_t __fastcall callee_0055eb70(void*,void*);
-std::uint32_t __fastcall callee_00560140(void*,void*);
+std::uint32_t __cdecl network_environment_0055eb70(std::uint32_t index);
+void __cdecl clock_worker_register_callback_00560140(void (__cdecl* callback)(void));
 std::uint32_t __fastcall startup_network_allocate_0059ef90(void*,void*);
 void __fastcall application_network_change_0048e1a0(void* receiver, void* unused_edx, std::uint32_t mode, std::uint32_t first, std::uint32_t second);
 }

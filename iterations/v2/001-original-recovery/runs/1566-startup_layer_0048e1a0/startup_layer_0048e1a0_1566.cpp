@@ -34,7 +34,7 @@ L_0048e1a0_041:
         cmp edi, 2
         jne L_0048e1a0_545
         push ebx
-        call callee_0055eb70
+        call network_environment_0055eb70
         add esp, 4
         test eax, eax
         je L_0048e1a0_545
@@ -136,7 +136,7 @@ L_0048e1a0_137:
         push 0x48ee90
         mov dword ptr [esi + 0x1c], eax
         mov dword ptr [esi + 0x24], ebp
-        call callee_00560140
+        call clock_worker_register_callback_00560140
         mov ecx, dword ptr [esi + 8]
         add esp, 4
         mov byte ptr [esi + 0x106], 1
@@ -265,7 +265,7 @@ L_0048e1a0_2d7:
         push 0x48ee90
         mov dword ptr [esi + 0x1c], eax
         mov dword ptr [esi + 0x24], 3
-        call callee_00560140
+        call clock_worker_register_callback_00560140
         mov ecx, dword ptr [esi + 8]
         add esp, 4
         mov byte ptr [esi + 0x106], 1
@@ -321,7 +321,7 @@ L_0048e1a0_390:
         call network_lifecycle_reset_0048e9c0
         push ebx
         mov dword ptr [esp + 0x20], ebx
-        call callee_0055eb70
+        call network_environment_0055eb70
         mov edi, eax
         add esp, 4
         cmp edi, ebx
@@ -363,7 +363,7 @@ L_0048e1a0_3e9:
         inc eax
         push eax
         mov dword ptr [esp + 0x20], eax
-        call callee_0055eb70
+        call network_environment_0055eb70
         mov edi, eax
         add esp, 4
         cmp edi, ebx
@@ -435,7 +435,7 @@ L_0048e1a0_4b1:
         push 0x48ee90
         mov dword ptr [esi + 0x1c], eax
         mov dword ptr [esi + 0x24], 3
-        call callee_00560140
+        call clock_worker_register_callback_00560140
         mov ecx, dword ptr [esi + 8]
         add esp, 4
         mov byte ptr [esi + 0x106], 1
