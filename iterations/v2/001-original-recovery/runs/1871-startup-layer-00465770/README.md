@@ -1,0 +1,28 @@
+# Run1871: startup layer 00465770
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 23-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: PASS, 5 mutations detected.
+
+One 23-byte body at `00465770..00465786` (index extent 23 bytes, body hash `18b1930af59dbe334bd56d23856474662265e8385319d130f5ba02f38235b082`, SHA-checked against the file-backed PE bytes `8b 44 24 04 8b c8 c1 e1 05 03 c8 8d 14 48 0f bf 04 95 3c 7f 62 00 c3`), the requested `?startup_vtable_callee_00465770@porsche@@YAHH@Z` (`int __cdecl porsche::startup_vtable_callee_00465770(int)`). Seven instructions, one plain `ret` at `00465786`, followed by `0x90` padding up to the next indexed body at `00465790`; no index entry overlaps or lies inside the body. The target was unprovided: absent from `source/recovered/functions.json`, no real definition in `source/recovered` or `runs/*/*.cpp` (existing occurrences in R1457/R1466 are call sites and declarations only), and unresolved in `build-1855.log`. No 3DNow!, no external handler jump, no indirect calls and no internal branches. `dumpbin /symbols` confirms the exact requested symbol `?startup_vtable_callee_00465770@porsche@@YAHH@Z` in both `/Od` and `/O2` body objects. [Scope evidence](scope-evidence.json) pins all seven instructions, body hash and the single absolute data relocation at `+0x012` (`00627f3c`). [Relocation table](relocation_table.inc) patches the data operand. `gen-body` was run without `--supplement` because the index entry exists and matches the SHA-checked raw PE extent.
+
+## Recovered behavior
+
+A cdecl lookup with one signed `int` argument and plain `ret`. It loads the stack argument `arg` into EAX, computes `ECX = 33*arg` (`shl ecx,5; add ecx,eax`), computes `EDX = arg + 2*ECX = 67*arg` (`lea edx,[eax+ecx*2]`), then sign-extends the 16-bit word at byte address `00627f3c + 4*EDX` (`movsx eax, word ptr [edx*4 + record_00627f3c]`) into EAX and returns it; ECX and EDX retain `33*arg` and `67*arg`. For scenario arguments `0..3` this reads word indices `0`, `134`, `268`, `402` of the `record_00627f3c` table. It writes no memory, makes no calls and does not touch x87 state. The requested `int __cdecl(int)` ABI matches one stack argument, plain `ret` and the EAX return value.
+
+## State ownership
+
+Owner declarations are in [startup_layer_00465770_1871_owner.hpp](startup_layer_00465770_1871_owner.hpp).
+
+- `00627f3c`: reused `record_00627f3c[512]` (int16) from Run1436 (also reused by Run1694) as fixture transport; no canonical production/C++ owner exists. **Owner/identity conflicts recorded:** (1) Run1454 declares the same VA as `application_core_00627f3c`, a uint16 scalar read by consumer `004383c0`; (2) Run179/Run184 excluded `Global::DAT_00627f3c` as `conflicting_global_identity` because Ghidra reports `short` for consumers `00413960`, `004383c0`, `00457e60`, `004a7660`, `004a93c0`, `004a98e0`, `004a9c10`, `004aa050` and `004aa970` versus `undefined2` for consumers `004617c0`, `004618b0`, `00461a30`, `00461d50`, `00461e80`, `004623d0`, `00464bf0`, `00464f80`, `004654a0`, `00465770`, `00465790`, `00465a60` and `004aac00`. Both are 2-byte RAM storage at the same address; this packet does not silently pick a canonical owner.
+- Callees admission would expose: none (no call instructions).
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-layer-00465770-1871/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 5/5 mutations detected** (`stride-shift`, `stride-sub`, `index-scale`, `sign-extend`, `stride-zero`). Four x87 control words `{0x037f,0x007f,0x027f,0x0b7f}` cross 20 scenarios cycling `arg` over `0..3`, varying the sign and value of the addressed word, filling the whole 512-word record table and arena non-periodically, and presenting two live 80-bit x87 registers. Each case resets the arena and the record table between original and C++ invocations, asserts the raw absolute operand is `00627f3c`, patches it, checks the original sign-extended result against the table, and compares the whole arena, the whole record table, the ordered log (empty), EAX/ECX/EDX result registers, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+## Failed attempts and dropped controls
+
+Attempt 001 is preserved and failed during the mutation run: the original `arg-read` control (`mov eax,[esp+4]` changed to `mov eax,[esp+8]`) consumed uninitialized caller stack as an index, escaped the record table and terminated with access violation `3221225477` instead of a bounded differential `divergence`, so no PASS receipt was issued ([execution record](../../../../../local/experiments/v2-layer-00465770-1871/001/mutation-arg-read-native.execution.json)). That control was dropped as a false control and replaced by the bounded material control `stride-zero` (`mov ecx,eax` to `xor ecx,ecx`). Attempt 002 passed all 5 kept controls; no other control was dropped.
+
+## Admission
+
+No unowned direct callees. One data cell (`00627f3c`) already has a prior Run1436 owner spelling with the recorded Run1454 uint16-scalar and Run179/Run184 `short` versus `undefined2` identity conflicts; no production/C++ owner exists. Remaining unprovided function VAs in the `build-1855.log` baseline: 341 before this batch, 337 if only these four packets are applied; the live tree observed at handoff had real definitions for 116 of the 341 (leaving 225), with concurrent workers still active. No startup or gameplay acceptance.
