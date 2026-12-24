@@ -165,7 +165,7 @@ void __cdecl application_sim_boundary_004690f0() {
         load_ptr(load_ptr(render_display_00628130, 0x70u), 0x04u),
         nullptr,
         0u);
-    render_driver_finish_state_00538b20(
+    sim_registry_block_release_00538b20(
         load_ptr(render_display_00628130, 0x70u), nullptr);
     render_display_setstate_006bd97c(0x15u, 0u);
 }

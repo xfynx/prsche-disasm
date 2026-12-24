@@ -25,7 +25,7 @@ __declspec(naked) void __cdecl application_main_function_004152e0() {
         call callee_004689c0
         call callee_004a8dc0
         push ebx
-        call application_main_function_005366e0
+        call timed_callbacks_005366e0
         cmp dword ptr [global_00657424], 2
         sete dl
         push edx
@@ -267,7 +267,7 @@ L_004152e0_388:
         mov eax, dword ptr [application_core_address_00628130]
         add esp, 4
         mov ecx, dword ptr [eax + 0x74]
-        call game_setup_movie_service_end_00536050
+        call startup_lifecycle_end_raw_00536050
         mov dword ptr [data_00606aa4], ebx
         call callee_00427c50
         mov edi, 1
@@ -457,12 +457,12 @@ L_004152e0_5c2:
         push ebx
         push ebx
         push 0xf
-        call callee_00535380
+        call texture_depth_format_00535380
         mov edx, dword ptr [esi + 0x28]
         add esp, 4
         push eax
         push edx
-        call callee_00534d40
+        call render_shape_convert_type_00534d40
         mov edi, eax
         push ebx
         push edi

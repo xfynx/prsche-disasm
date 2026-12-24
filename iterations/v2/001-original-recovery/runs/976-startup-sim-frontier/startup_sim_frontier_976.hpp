@@ -85,7 +85,7 @@ void __cdecl sim_stage_block_release_004553f0();
 void __cdecl sim_resource_block_release_0043eda0();
 void __cdecl sim_scene_block_release_00455ff0();
 void __fastcall sim_render_block_release_0044ba00(void* state, void* unused_edx);
-void __fastcall render_driver_finish_state_00538b20(
+void __fastcall sim_registry_block_release_00538b20(
     void* driver_state, void* unused_edx);
 
 void __cdecl child_004a17f0();

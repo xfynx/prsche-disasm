@@ -19,7 +19,7 @@ std::uint32_t __cdecl network_address_parse_dispatch_005805b0(void*,std::uint32_
 std::uint32_t __cdecl network_address_get_dispatch_005805e0(void*,std::uint32_t,std::uint32_t,std::uint32_t);
 // Unrecovered transport/worker effects. No production substitute supplied.
 void* __cdecl network_client_worker_construct_0055c370(std::uint32_t,std::uint32_t,const void*,const void*,std::uint32_t,std::uint32_t);
-void* __cdecl network_host_worker_construct_0055aaa0(std::uint32_t,std::uint32_t,const void*,const void*,std::uint32_t,std::uint32_t,std::uint32_t);
+void* __cdecl network_host_worker_construct_0055aaa0(std::uint32_t,std::uint32_t,const void*,const void*,std::uint32_t,std::uint32_t,const char*);
 std::uint32_t __cdecl network_address_current_0055d650(void*,void*);
 std::uint32_t __fastcall network_client_connect_0048ac90(void*,void*,const char*,std::uint32_t);
 }
