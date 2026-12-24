@@ -1,0 +1,32 @@
+# Run1773: startup layer 00437360
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 215-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 001: PASS, 23 mutations detected.
+
+One 215-byte body at `00437360..00437437` (body hash `b2542e3dd1c49a6cfdc229f080bb377eed56dbb91cda79a9bdcd2bf7ebc75c01`), the requested `?callee_00437360@porsche@@YIXPAX0@Z` (`void __fastcall porsche::callee_00437360(void*,void*)`). The automatic-index extent (215 bytes) matches the SHA-checked file-backed PE bytes: 71 instructions, one exit plain `ret` at `00437436`, followed by `0x90` padding and the next function; no entry overlap in the index and no interior entry. No 3DNow! and no external handler jump. `dumpbin /symbols` confirms the exact requested symbol in both `/Od` and `/O2` body objects. [Scope evidence](scope-evidence.json) pins all instructions, body hash, 6 data relocations and 7 direct calls (one `0041e160`, one `00536da0`, one `00431400`, four `005a0f98`). The final virtual call through `[edx+0xc]` is indirect and is supplied by the fixture vtable.
+
+## Recovered behavior
+
+A constructor-style layer setup. ECX is the receiver; EDX is ignored and no stack argument is consumed. It sign-extends/halves the signed display width and height (`cdq; sub eax,edx; sar eax,1`) and stores the results at `[self+0x1c]` and `[self+0x20]`. It builds four stack-local float/dword slots via `lea` in the frame, pushes `0x46ef` plus those four pointer slots, calls `callee_0041e160()` (cdecl, no args), then pushes the result and calls `callee_00536da0(first, second)` (cdecl, two stack args; `second` is the still-pending `0x46ef`), cleans both stack arguments with `add esp,8`, loads `[self+0x10]` into ECX, pushes the second call result and calls `sink_00431400` (fastcall receiver + five stack args, `ret 0x14`); the four pointer stack arguments point to the frame locals later read by the x87 sequence. The body then evaluates x87 arithmetic using `[self+0x1c]`, the first local, the scale cell `005b23f0`, and the constant `005b2400`, converting through `audio_stream_ftol_005a0f98` four times (each conversion consumes ST0 and returns EDX:EAX). Stored results: `[self+0x28]`/`[self+0x30]` (first conversion), `[self+0x38]`/`[self+0x40]` (second), `[self+0x2c]`/`[self+0x3c]` = `[self+0x20]-5`, `[self+0x34]`/`[self+0x44]` (third conversion), and `[self+0x1c]` (fourth conversion). Finally it loads `[self+0x10]` into ECX and `[ecx]` into EDX, pushes `[self+0x20]` and `[self+0x1c]` and calls the virtual slot `[edx+0xc]` with ECX as receiver; it restores EDI/ESI, releases `0x18` bytes and returns plain `ret`. The x87 pipeline nets to zero additional stack entries (fixture's two initial values remain for the live-80 comparison).
+
+## State ownership
+
+Owner declarations are in [startup_layer_00437360_1773_owner.hpp](startup_layer_00437360_1773_owner.hpp).
+
+- Canonical `porsche/` declarations reused: `render_display_actual_width_00619784` and `render_display_actual_height_00619788` from `porsche/render_display.hpp`. **Owner conflicts recorded:** Run1568 declares both as `std::uint32_t[0x400]`; Run1580 aliases scalar spellings to the same cells.
+- `005b23f0`: reused existing owner spelling `audio_voice_selector_scale_005b23f0` (`float`, no canonical `porsche/` header). **Owner conflicts recorded:** `render_surface_half_005b23f0`, `data_005b23f0`, `const_005b23f0`, `session_cell_005b23f0`, `startup_const_005b23f0`, `float_005b23f0`, `constant_005b23f0`.
+- `005b2400`: reused existing owner spelling `audio_stream_metric_five_005b2400` (`const float` 5.0f, admitted build provider; no canonical `porsche/` header). **Owner conflicts recorded:** `const_005b2400`, `float_005b2400`, `session_cell_005b2400`, `audio_voice_five_005b2400`.
+- Owned callees reused from earlier packets: `0041e160` `callee_0041e160` (`unsigned int __cdecl()`, Run1583), `00536da0` `callee_00536da0` (`unsigned int __cdecl(void*,void*)`, Run1625), `005a0f98` `audio_stream_ftol_005a0f98` (`std::int64_t __cdecl()`, consumes live ST0, Run522).
+- Unowned direct callee with transport-only declaration: `00431400` `sink_00431400` (`void __fastcall(void*,void*,uint32,uint32,uint32,uint32,uint32)`, `ret 0x14`, 77-byte original; existing boundary name used by Runs1687/1697/1704/1705/1727 and assigned to concurrent Run1767). The fixture stub logs all arguments and writes deterministic float values through the four pointer stack args, matching the later x87 reads.
+- The final virtual slot `[object_vtable+0xc]` is proof-only transport supplied by the fixture fake object/vtable; other vtable slots point to a distinct logging stub so slot-offset changes are observable.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-layer-00437360-1773/001/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 23/23 mutations detected** (`width-load`, `height-load`, `width-div`, `height-div`, `width-store`, `height-store`, `tag-arg`, `callee1-call`, `callee2-arg`, `self-arg`, `sink-arg-push`, `scale-operand`, `fsub-op`, `fadd3-op`, `field28`, `field30`, `field38`, `field40`, `edi-offset`, `field44`, `final-field1c`, `virtual-first-arg`, `virtual-slot`). Four x87 control words `{0x037f, 0x007f, 0x027f, 0x0b7f}` cross 20 scenarios with non-periodic arena fills, positive/negative odd/even width/height values, scenario-varying scale, varying receiver/fake-object placement, and deterministic stub results/locals. Each case resets the arena, data cells and ordered logs, then compares the whole arena (receiver fields, fake object/vtable), all data cells, ordered log with arguments including the x87 conversion results, EAX return, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+## Failed attempts and dropped controls
+
+Attempt 001 passed all 23 material controls. No failed attempts and no dropped controls.
+
+## Admission
+
+Unowned direct callee admission would expose `00431400` (assigned to concurrent Run1767; unprovided in the build-1754 baseline). Owned providers `0041e160`, `00536da0` and `005a0f98` are not unowned. The virtual slot `[vtable+0xc]` is not a fixed direct boundary. Owner conflicts at `00619784`/`00619788`, `005b23f0` and `005b2400` remain recorded. No startup or gameplay acceptance.
