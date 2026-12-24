@@ -2,9 +2,9 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-int __cdecl startup_vtable_callee_0044fe70(int a, int b, int c);
+void* __fastcall startup_vtable_callee_0044fe70(void* self, void* unused_edx, std::uint32_t value, std::uint16_t word);
 int __fastcall startup_vtable_callee_00443250(void* self, void* unused, int arg);
-int __fastcall startup_vtable_callee_00443270(void* self, void* unused, int arg);
+int __fastcall startup_vtable_callee_00443270(void* self, void* unused, int a1, int a2, int a3, int a4);
 int __cdecl startup_vtable_callee_0044fe90(void* arg);
 int __fastcall startup_vtable_callee_004432a0(void* self, void* unused);
 int __fastcall startup_vtable_callee_00466a90(void* self, void* unused);

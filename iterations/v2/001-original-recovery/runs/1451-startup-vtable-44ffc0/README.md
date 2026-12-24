@@ -29,8 +29,15 @@ run-local declarations rather than the compile-only candidate header.
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative
-[attempt 002 receipt](../../../../../local/experiments/v2-startup-vtable-44ffc0-1451/002/receipt.json):
+Attempts 003 and 004 aligned the two corrected callee declarations with their
+proved providers: `0044fe70` is `void* __fastcall(void*, void*, std::uint32_t, std::uint16_t)`
+(Run1937) and `00443270` is `int __fastcall(void*, void*, int, int, int, int)` (Run1906).
+Attempt 003 was a preserved compile failure (fixture parameter `word` shadowed the log helper);
+attempt 004 PASS (80 `/Od` + 80 `/O2`, 2/2 mutations detected). The original short declarations
+mangled to obsolete unresolved spellings in the chain.
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in),
+[attempt 004 receipt](../../../../../local/experiments/v2-startup-vtable-44ffc0-1451/004/receipt.json):
 **80 cases at /Od and 80 at /O2**, both variants PASS; **2/2 mutations detected**.
 Attempt 001 is a preserved failure: the fixture defined the callee stubs with an
 `int` return while the generated header declared them `void`, so the fixture did
