@@ -1,0 +1,207 @@
+// One 24-byte body at 0041e7c0 versus the original PE bytes.
+// Original: mov eax,[0x60c904]; mov edx,[0x60c95c]; mov ecx,[eax];
+// mov eax,[ecx+edx*4]; cmp dword [eax+0x40],3; sete al; ret. The body reads
+// the vector cell and index cell, walks two pointer levels, compares the
+// selected element's field at +0x40 with 3 and writes only AL, preserving the
+// element pointer's upper 24 bits in EAX. No calls, no writes, no stack args.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0041e7c0_1833.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+static B arena[0x2000];
+static U scenario, cases, test_cw, target, g_self, g_edx, in_eax;
+static U log_words[64], log_count;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void word(U v) { if (log_count < 64) log_words[log_count] = v; ++log_count; }
+static void require(bool ok, const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+
+namespace porsche {
+SimVector12_813* sim_lists_vec_0060c818 = nullptr;
+SimVector12_813* sim_lists_vec_0060c904 = nullptr;
+int DAT_0060c95c = 0;
+}
+
+struct State { U v818, v904, idx; };
+static State saved_state, cur_state;
+static B saved_arena[sizeof arena];
+
+static void snap(State& st) {
+    st.v818 = A(porsche::sim_lists_vec_0060c818);
+    st.v904 = A(porsche::sim_lists_vec_0060c904);
+    st.idx = static_cast<U>(porsche::DAT_0060c95c);
+}
+
+static void init() {
+    U s = 0x41e7c0a5u + scenario * 0x9e3779b9u;
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    // Canonical Run813 12-byte vector header for 0060c904 at +0x000, its
+    // 8-entry element table at +0x100; sibling 0060c818 header at +0x200 and
+    // table at +0x300. Elements are 0x100 apart so the element pointer's
+    // upper 24 bits differ between adjacent entries.
+    U vb = 0x0000u, va = 0x0200u, tb = 0x0100u, ta = 0x0300u;
+    wr32(arena + vb + 0, A(arena + tb));
+    wr32(arena + vb + 4, A(arena + tb + 8u * 4u));
+    wr32(arena + vb + 8, A(arena + tb + 8u * 4u));
+    wr32(arena + va + 0, A(arena + ta));
+    wr32(arena + va + 4, A(arena + ta + 8u * 4u));
+    wr32(arena + va + 8, A(arena + ta + 8u * 4u));
+    for (U i = 0; i < 8u; ++i) {
+        U eb = 0x0400u + ((i + scenario) % 8u) * 0x100u;
+        U ea = 0x1000u + ((i + scenario * 3u) % 8u) * 0x100u;
+        wr32(arena + tb + i * 4u, A(arena + eb));
+        wr32(arena + ta + i * 4u, A(arena + ea));
+    }
+    for (U i = 0; i < 8u; ++i) {
+        U eb = 0x0400u + i * 0x100u;
+        U f = (((i + scenario) % 4u) == 0u) ? 3u : (0x100u + scenario * 7u + i * 13u);
+        wr32(arena + eb + 0x00, 0x10000000u + scenario * 0x100u + i * 0x10u + 1u);
+        wr32(arena + eb + 0x04, 0x20000000u + scenario * 0x200u + i * 0x20u + 2u);
+        wr32(arena + eb + 0x3c, 0x11110000u + scenario * 0x11u + i);
+        wr32(arena + eb + 0x40, f);
+        wr32(arena + eb + 0x44, 0x22220000u + scenario * 0x22u + i);
+    }
+    for (U i = 0; i < 8u; ++i) {
+        U ea = 0x1000u + i * 0x100u;
+        U sf = (((i + scenario) % 4u) == 0u) ? 0x77u : 3u;
+        wr32(arena + ea + 0x00, 0x40000000u + scenario * 0x400u + i * 0x40u + 4u);
+        wr32(arena + ea + 0x04, 0x50000000u + scenario * 0x500u + i * 0x50u + 5u);
+        wr32(arena + ea + 0x3c, 0x33330000u + scenario * 0x33u + i);
+        wr32(arena + ea + 0x40, sf);
+        wr32(arena + ea + 0x44, 0x44440000u + scenario * 0x44u + i);
+    }
+    porsche::sim_lists_vec_0060c904 = reinterpret_cast<porsche::SimVector12_813*>(arena + vb);
+    porsche::sim_lists_vec_0060c818 = reinterpret_cast<porsche::SimVector12_813*>(arena + va);
+    porsche::DAT_0060c95c = static_cast<int>(scenario % 8u);
+    g_self = A(arena + 0x1800u);
+    g_edx = 0x22220000u + scenario * 0x19u;
+    in_eax = 0x5a000000u | (scenario * 0x010203u);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, edx, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1, logn;
+    U logs[64];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, g_self
+        mov edx, g_edx
+        mov eax, in_eax
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 && gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1, "nonvolatile registers");
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    snap(saved_state);
+    std::memcpy(saved_arena, arena, sizeof arena);
+    require(log_count <= 64u, "log overflow");
+    init();
+    invoke(cpp);
+    R b = gr;
+    snap(cur_state);
+    require(log_count <= 64u, "log overflow");
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(!std::memcmp(&saved_state, &cur_state, sizeof saved_state), "cell state");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs), "ordered call log");
+    require(a.eax == b.eax && a.edx == b.edx, "used return register pair");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_0041E7C0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x0041e7c0u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_0041e7c0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_0041e7c0_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
