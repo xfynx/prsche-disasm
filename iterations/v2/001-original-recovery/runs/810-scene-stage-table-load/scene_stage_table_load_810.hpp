@@ -25,7 +25,7 @@ void __fastcall scene_mapped_file_close_0059f8a0(void* self, void* unused_edx);
 void* __fastcall scene_mapped_file_data_0059fb90(void* self, void* unused_edx);
 
 // Typed child frontiers reached by 0044d270 and 0059fb90.
-void __fastcall scene_mapped_file_open_0059f8f0(
+unsigned char __fastcall scene_mapped_file_open_0059f8f0(
     void* self, void* unused_edx, const char* path, std::uint32_t flags);
 void* __fastcall scene_stage_entry_register_0044d380(
     void* self, void* unused_edx, const void* entry_ptr,

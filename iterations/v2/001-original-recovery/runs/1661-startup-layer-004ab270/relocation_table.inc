@@ -28,7 +28,7 @@ static const PatchCall kCallPatches[] = {
     {0x03a, 0x004afd30, reinterpret_cast<void*>(porsche::boundary_004afd30)},
     {0x041, 0x005663c0, reinterpret_cast<void*>(porsche::sink_005663c0)},
     {0x048, 0x004ae3c0, reinterpret_cast<void*>(porsche::frame_services_boundary_004ae3c0)},
-    {0x05d, 0x00565d60, reinterpret_cast<void*>(porsche::audio_stop_00565d60)},
+    {0x05d, 0x00565d60, reinterpret_cast<void*>(porsche::audio_channel_stop_00565d60)},
     {0x0c2, 0x00565cd0, reinterpret_cast<void*>(porsche::frame_services_boundary_00565cd0)},
     {0x0db, 0x005663c0, reinterpret_cast<void*>(porsche::sink_005663c0)},
 };

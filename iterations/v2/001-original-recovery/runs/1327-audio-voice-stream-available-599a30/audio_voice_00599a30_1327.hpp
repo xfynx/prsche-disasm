@@ -2,6 +2,6 @@
 #pragma once
 #include <cstdint>
 namespace porsche {
-std::int32_t __cdecl audio_voice_stream_fill_00599b00(std::int32_t count, std::uint32_t handle, std::uint32_t* out1, std::uint32_t* out2);
+std::int32_t __cdecl audio_voice_stream_decode_00599b00(std::int32_t value, float factor, std::uint8_t** byte_position, float* accumulator);
 std::int32_t __cdecl audio_voice_stream_available_00599a30(void* stream, std::int32_t count);
 }

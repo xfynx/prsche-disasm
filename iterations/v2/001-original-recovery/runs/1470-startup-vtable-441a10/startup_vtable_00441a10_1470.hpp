@@ -23,7 +23,7 @@ void* __fastcall startup_vtable_callee_00523b50(void* self, void* unused, void* 
 void __cdecl startup_vtable_callee_00523e20(void* a, void* b);
 void __cdecl startup_vtable_callee_00532360(int a, void* b, void* c, void* d);
 void* __cdecl startup_vtable_callee_0059e720(void* a, void* b);
-void* __cdecl startup_vtable_callee_0059f4c0(void* a, void* b);
+void* __cdecl callee_0059f4c0(void* value);
 void* __fastcall startup_vtable_callee_0059f700(void* self, void* unused, int a, int b, const char* c);
 void* __fastcall startup_vtable_callee_0059f870(void* self, void* unused);
 void __fastcall vtable_method_00441a1f(void* self, void* unused);

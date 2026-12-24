@@ -142,6 +142,6 @@ void* __cdecl render_display_texture_create_00535950(std::uint32_t, std::uint32_
 void __fastcall startup_lifecycle_end_raw_00536050(void*,void*);
 std::uint32_t __cdecl timed_callbacks_005366e0(std::uint32_t);
 std::uint32_t __cdecl render_event_default_callback_005367b0(std::uint32_t);
-std::uint32_t __fastcall application_core_effect_005a0fbf(void*,void*);
+std::int32_t __cdecl formatter_entry_005a0fbf(char*, const char*, ...);
 void __cdecl application_main_function_004152e0();
 }

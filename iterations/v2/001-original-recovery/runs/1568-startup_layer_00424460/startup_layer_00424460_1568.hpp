@@ -102,6 +102,6 @@ void __cdecl application_audio_transition_finish_004ae4d0(std::uint32_t,std::uin
 void* __fastcall context_empty_range_00505810(void*,void*,std::uint32_t);
 std::uint32_t __fastcall callee_00536da0(void*,void*);
 std::uint32_t __fastcall callee_005372a0(void*,void*);
-std::uint32_t __fastcall startup_network_allocate_0059ef90(void*,void*);
+void* __cdecl startup_network_allocate_0059ef90(std::uint32_t bytes);
 void __cdecl startup_sequence_call_00424460();
 }

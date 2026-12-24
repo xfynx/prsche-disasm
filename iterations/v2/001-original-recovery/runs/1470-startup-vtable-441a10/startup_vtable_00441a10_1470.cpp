@@ -310,7 +310,7 @@ L_00441a10_437:
         mov ecx, dword ptr [ebp + 0xf0]
         push 0
         push ecx
-        call startup_vtable_callee_0059f4c0
+        call callee_0059f4c0
         mov ebx, eax
         add esp, 8
         mov ecx, ebx

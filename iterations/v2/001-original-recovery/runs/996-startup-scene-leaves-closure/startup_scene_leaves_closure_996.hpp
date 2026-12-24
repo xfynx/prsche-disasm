@@ -28,7 +28,7 @@ void* __fastcall stream_map_ptr_005a0f30(void* self, void* unused_edx);
 void* __cdecl stream_backend_map_ptr_00568ed0(void* handle);
 void __fastcall stream_vcall_slot1_005a0f40(void* self, void* unused_edx);
 
-void __fastcall scene_mapped_file_open_0059f8f0(
+unsigned char __fastcall scene_mapped_file_open_0059f8f0(
     void* self, void* unused_edx, const char* path, std::uint32_t flags);
 
 // ---------------------------------------------------------------------------

@@ -49,7 +49,7 @@ void* __fastcall child_00455d80(
     void* tree, void* unused_edx, void* out_iter, void* x, void* y,
     const void* entry);
 void __fastcall child_00423620(void* iter, void* unused_edx);
-FormatterOriginalDescriptor32* __cdecl file_fopen_0059e650(
+void* __cdecl child_0059e650(
     const char* path, const char* mode);
 std::int32_t __cdecl child_005a20a1(
     std::int32_t dst, std::int32_t size, std::int32_t count,

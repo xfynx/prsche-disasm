@@ -51,7 +51,7 @@ L_00599a30_053:
         push eax
         push ecx
         push ebx
-        call audio_voice_stream_fill_00599b00
+        call audio_voice_stream_decode_00599b00
         add esp, 0x10
         test eax, eax
         jl L_00599a30_075

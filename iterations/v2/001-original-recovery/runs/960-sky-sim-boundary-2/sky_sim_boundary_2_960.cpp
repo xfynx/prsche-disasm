@@ -70,7 +70,7 @@ __declspec(naked) void __cdecl sky_sim_boundary_004a8a80() {
         cmp eax, edi
         je L_0aa
         push eax
-        call child_00565d60
+        call audio_channel_stop_00565d60
         mov dword ptr [esi], edi
         add esp, 4
         mov dword ptr [esi + 4], edi

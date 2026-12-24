@@ -42,5 +42,5 @@ std::int32_t __cdecl audio_channel_is_inactive_00566380(std::int32_t handle);
 std::uint32_t __cdecl sink_005366e0(std::uint32_t zero);
 std::uint32_t __cdecl sink_005663c0(std::uint32_t zero);
 void __cdecl boundary_004afd30();
-std::int32_t __cdecl audio_stop_00565d60(std::uint32_t handle);
+std::int32_t __cdecl audio_channel_stop_00565d60(std::uint32_t handle);
 }

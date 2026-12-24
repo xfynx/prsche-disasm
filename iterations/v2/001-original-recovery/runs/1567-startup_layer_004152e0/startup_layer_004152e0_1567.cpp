@@ -437,7 +437,7 @@ L_004152e0_5c2:
         lea eax, [esp + 0x3c]
         push 0x5cc7d4
         push eax
-        call application_core_effect_005a0fbf
+        call formatter_entry_005a0fbf
         mov edx, dword ptr [data_005de658]
         mov eax, dword ptr [data_005de654]
         xor ecx, ecx

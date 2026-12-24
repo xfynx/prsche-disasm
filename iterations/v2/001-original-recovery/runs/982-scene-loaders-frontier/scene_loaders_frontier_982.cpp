@@ -212,7 +212,7 @@ B __fastcall scene_mapped_file_open_0059f8f0_core(
 // 0059f8f0..0059fb42 (595B, __fastcall, ret 8).
 // Exported with Run956's void __fastcall signature while tail-jumping to
 // scene_mapped_file_open_0059f8f0_core so AL (0/1) is preserved at /Od and /O2.
-__declspec(naked) void __fastcall scene_mapped_file_open_0059f8f0(
+__declspec(naked) unsigned char __fastcall scene_mapped_file_open_0059f8f0(
     void*, void*, const char*, std::uint32_t) {
     __asm {
         jmp scene_mapped_file_open_0059f8f0_core
@@ -241,7 +241,7 @@ void __fastcall scene_stage_tree_load_00455570(void* slot, void* unused_edx) {
     (void)formatter_entry_005a0fbf(
         path_buf, scene_particle_path_fmt_005cedd0, startup_resource_prefix_0065b30c);
     FormatterOriginalDescriptor32* const fp1 =
-        file_fopen_0059e650(path_buf, scene_file_read_mode_005cedcc);
+        static_cast<FormatterOriginalDescriptor32*>(child_0059e650(path_buf, scene_file_read_mode_005cedcc));
     if (fp1 == nullptr) {
         TreeEntry entry{};
         entry.key = 0u;
@@ -276,7 +276,7 @@ void __fastcall scene_stage_tree_load_00455570(void* slot, void* unused_edx) {
     (void)formatter_entry_005a0fbf(
         path_buf, scene_carpart_path_fmt_005cedbc, startup_resource_prefix_0065b30c);
     FormatterOriginalDescriptor32* const fp2 =
-        file_fopen_0059e650(path_buf, scene_file_read_mode_005cedcc);
+        static_cast<FormatterOriginalDescriptor32*>(child_0059e650(path_buf, scene_file_read_mode_005cedcc));
     if (fp2 == nullptr) {
         return;
     }

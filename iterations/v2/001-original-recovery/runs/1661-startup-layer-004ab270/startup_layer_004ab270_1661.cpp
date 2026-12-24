@@ -38,7 +38,7 @@ L_004ab270_055:
         cmp eax, -1
         je L_004ab270_072
         push eax
-        call audio_stop_00565d60
+        call audio_channel_stop_00565d60
         mov dword ptr [esi], 0xffffffff
         add esp, 4
         mov dword ptr [esi + 4], 0xffffffff

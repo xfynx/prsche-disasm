@@ -22,7 +22,7 @@ void __cdecl child_004afd30(void);
 void __cdecl child_004af760(void);
 std::int32_t __cdecl application_audio_stop_channel_005659f0(std::int32_t);
 std::uint32_t __cdecl free_00531f90(void*);
-void __cdecl child_00565d60(void);
+std::int32_t __cdecl audio_channel_stop_00565d60(std::uint32_t handle);
 void __cdecl child_004a6b80(void);
 void __cdecl frame_services_boundary_00565cd0(std::uint32_t, std::uint32_t);
 

@@ -192,7 +192,7 @@ B __fastcall scene_mapped_file_open_0059f8f0_core(
 } // namespace
 
 // 0059f8f0..0059fb42 (595B, __fastcall, ret 8).
-__declspec(naked) void __fastcall scene_mapped_file_open_0059f8f0(
+__declspec(naked) unsigned char __fastcall scene_mapped_file_open_0059f8f0(
     void*, void*, const char*, std::uint32_t) {
     __asm {
         jmp scene_mapped_file_open_0059f8f0_core
