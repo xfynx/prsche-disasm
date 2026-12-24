@@ -5,7 +5,7 @@
 Measured chain: Run1565 base (474 names / 581 refs) -> Run1574/1575 corrected bulk data pass (339 / 398) -> Run1577/1581 (351 / 364) -> Run1594/1598 -> Run1600 corrected data pass (**349 names / 363 refs**, still no executable). Runs1601-1664 are proved packets not yet consolidated into a measured chain.
 
 - Remaining unprovided FUNCTION VAs: about **48** (47 ordinary + `004dc850`, a 3151-byte body that earlier derivations miscounted because `movie_header_prepare_004dc850` shares its VA suffix). `0048ac90` (221 B, probe-stub-only) was recovered in Run1664; other probe-stub holes (`004152e0`, `00424460`, `0048e1a0`) are recovered in Runs1566-1568. So probe TUs (`*_probe.cpp`) must never count as providers in derivations.
-- ABI reconciliation list: 43 VAs remain out of 115 (`abi-reconciliation-1581.json`); every reconciliation fixes the requester side to the proved provider and re-proves the edited run with mutation controls.
+- ABI reconciliation list: all 115 entries reconciled across sub-batches 1-13 (last commit `dbfad0e2`); six VAs (`0055c370`, `0055d650`, `005607d0`, `00560a90`, `0059f4c0`, `005a20d0`) have no ABI mismatch and only wait for their providers to enter the measured chain (Run960 edits are compile-checked only because its fixed-address harness cannot run on this host).
 - Duplicate-owner backlog: ~24 same-VA duplicates remain (146 LNK4006 + 125 LNK2005 in the last link); canonicalization under the 005e8b58 policy continues in verified batches.
 - User decision 2026-12-24: the 3DNow! bodies are deferred for a later port (emulation on QEMU/SSE2 mapping), and open implementations are the plan for platform subsystems (D3D8 -> DXVK, audio -> OpenAL/FAudio, input -> SDL, Bink -> FFmpeg).
 
