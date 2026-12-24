@@ -1,0 +1,791 @@
+// One 3151-byte body at 004dc850 versus the original PE bytes.
+// Boundary callees, the movie render/queue data cells, the string data cells,
+// the diagnostic handler cell and the THRASH export slots are proof-only
+// transport. The stream argument, stop pointer, arena, chunk sequence and
+// logging endpoints are deterministic per scenario. Ordered log, whole arena,
+// globals, return register, x87 control/status/top, both live 80-bit registers,
+// stack balance and nonvolatile registers are compared for four x87 control
+// words x 20 scenarios.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_004dc850_1733.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+
+static B arena[0x20000];
+static U scenario, cases, log_words[16384], log_count;
+static unsigned short test_cw;
+static U g_stack_ref;
+static U g_arg3, g_arg4, g_arg5;
+static void* g_stream_arg;
+static U* g_stop_arg;
+static U g_codec_handle, g_aux_handle, g_stream_handle;
+static U key_trigger, sel_trigger;
+
+enum Counters {
+    C_ALLOC, C_CODEC, C_B5B0, C_B230, C_B690, C_GET_MAIN, C_GET_AUX,
+    C_RELEASE, C_AVAIL, C_INFO, C_CLOCK, C_TICK, C_KEY, C_SELECT,
+    C_STOP, C_DESTROY, C_FREE, C_DRAW, C_S610, C_9420, C_AFA0,
+    C_C7E0, C_CA00, C_CA20, C_CA50, C_CCE0, C_DIAG, C_DESC, C_BYTES,
+    C_FRAME, C_RELTEX, C_SYNC, C_TRESET, C_STARTUP, C_COUNT
+};
+static U counts[C_COUNT];
+
+static U addr(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static U rd32(const void* p) {
+    U v;
+    std::memcpy(&v, p, 4);
+    return v;
+}
+static void wr32(void* p, U v) {
+    std::memcpy(p, &v, 4);
+}
+static void wr16(void* p, std::uint16_t v) {
+    std::memcpy(p, &v, 2);
+}
+static void wr8(void* p, B v) {
+    *static_cast<B*>(p) = v;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static void word(U v) {
+    require(log_count < 16384u, "log capacity");
+    log_words[log_count++] = v;
+}
+static U aid(const void* p) {
+    const B* q = static_cast<const B*>(p);
+    if (q >= arena && q < arena + sizeof arena)
+        return 0x10000000u + static_cast<U>(q - arena);
+    return 0xffffffffu;
+}
+static U ptr_id(const void* p) {
+    if (!p) return 0;
+    U a = aid(p);
+    if (a != 0xffffffffu) return a;
+    U v = addr(p);
+    if (v < 0x00100000u) return v;
+    if (v >= g_stack_ref - 0x20000u && v <= g_stack_ref + 0x1000u)
+        return 0x20000000u + (v - (g_stack_ref - 0x20000u));
+    return 0xffffffffu;
+}
+static U cstr_word(const char* p) {
+    U text = 0;
+    if (p) {
+        for (U i = 0; i < 4u && p[i]; ++i)
+            text |= static_cast<U>(static_cast<B>(p[i])) << (8u * i);
+    }
+    return text;
+}
+static U name_id(const char* p) {
+    if (p == porsche::movie_stream_buffer_name_005d997c) return 0x005d997cu;
+    if (p == porsche::movie_audio_overhead_name_005d994c) return 0x005d994cu;
+    return ptr_id(p);
+}
+static B* chunk_ptr(U index) {
+    return arena + 0x10000u + (index % 32u) * 0x40u;
+}
+static U qoff_rd(U off) {
+    return rd32(porsche::movie_decode_queue_0065b9c8 + off);
+}
+static void qoff_wr(U off, U v) {
+    wr32(porsche::movie_decode_queue_0065b9c8 + off, v);
+}
+static void roff_wr(U off, U v) {
+    wr32(porsche::movie_render_state_0065e268 + off, v);
+}
+static const U Q_TIME = 0x00u;
+static const U Q_FLAG = 0x04u;
+static const U Q_SLOT_TIME = 0x08u;
+static const U Q_SLOT_PTR = 0x0cu;
+static const U Q_HANDLE = 0x8cu;
+static const U Q_DELTA = 0x94u;
+static const U Q_COUNT = 0x9cu;
+static const U R_PERIOD = 0x000u;
+static const U R_WIDTH = 0x018u;
+static const U R_PATH = 0x020u;
+static const U R_COUNTER = 0x024u;
+static const U R_STOP = 0x16cu;
+static const U R_MAXDELTA = 0x170u;
+static const U R_TEX = 0x178u;
+static const U R_FRAMES = 0x17cu;
+static const U R_HEIGHT = 0x180u;
+static const U R_DRIFT = 0x184u;
+
+static void __cdecl fixture_diagnostic(const char* message) {
+    U i = counts[C_DIAG]++;
+    word(0x005debf0u);
+    word(ptr_id(message));
+    word(cstr_word(message));
+    word(i);
+}
+static void __stdcall thrash_sync_stub(U value) {
+    U i = counts[C_SYNC]++;
+    word(0x006bd978u);
+    word(value);
+    word(i);
+}
+static void __stdcall thrash_treset_stub() {
+    U i = counts[C_TRESET]++;
+    word(0x006bd988u);
+    word(i);
+}
+
+namespace porsche {
+const char movie_diagnostic_file_005d98f0[44] =
+    "d:\\Nfs\\Nfs5\\Frontend\\common\\Src\\FEIntro.cpp";
+const char movie_audio_overhead_name_005d994c[15] = "Audio Overhead";
+const char movie_no_mad_message_005d995c[31] =
+    "showmad - no MAD chunks found\n";
+const char movie_stream_buffer_name_005d997c[14] = "Stream Buffer";
+std::uint32_t render_alloc_flags_005deb60 = 0;
+std::uint8_t data_006573e4 = 0;
+std::uint8_t& frame_pump_byte_006573e4 = data_006573e4;
+std::uint8_t movie_decode_queue_0065b9c8[0xa0] = {};
+std::uint8_t movie_render_state_0065e268[0x188] = {};
+std::uint32_t movie_queue_capacity_006903f0 = 0;
+std::uint32_t render_thrash_exports_006bd910[43] = {};
+std::uint32_t render_display_texture_width_005deac8 = 0;
+std::uint32_t render_display_texture_height_005deacc = 0;
+std::uint32_t shared_runtime_word_005deb74 = 0;
+std::uint32_t shared_runtime_word_005deb78 = 0;
+void (__cdecl* diagnostic_handler_005debf0)(const char*) =
+    reinterpret_cast<void (__cdecl*)(const char*)>(
+        static_cast<std::uintptr_t>(0x00565340u));
+
+void __cdecl startup_sequence_call_004b0fa0() {
+    U i = counts[C_STARTUP]++;
+    word(0x004b0fa0u);
+    word(i);
+}
+void* __cdecl allocate_00531ca0(const char* name, std::int32_t bytes,
+                                std::uint32_t flags) {
+    U i = counts[C_ALLOC]++;
+    word(0x00531ca0u);
+    word(name_id(name));
+    word(cstr_word(name));
+    word(static_cast<U>(bytes));
+    word(flags);
+    word(i);
+    if ((scenario == 7u && i == 0u) || (scenario == 17u && i == 1u)) {
+        word(0u);
+        return nullptr;
+    }
+    B* block = arena + (i == 0u ? 0x2000u : 0x3000u) +
+               (scenario % 5u) * 0x100u;
+    word(aid(block));
+    return block;
+}
+std::uint32_t __cdecl free_00531f90(void* block) {
+    U i = counts[C_FREE]++;
+    word(0x00531f90u);
+    word(ptr_id(block));
+    word(i);
+    return 1u;
+}
+std::uint32_t __cdecl render_resource_release_texture_00533f80(void* texture) {
+    U i = counts[C_RELTEX]++;
+    word(0x00533f80u);
+    word(ptr_id(texture));
+    word(i);
+    if (aid(texture) != 0xffffffffu && aid(texture) + 4u < sizeof arena)
+        wr32(texture, 0x57494e6bu);
+    return 1u;
+}
+std::uint32_t __stdcall get_tick_count_0053bfd0() {
+    U i = counts[C_TICK]++;
+    U value = 0x10000000u + (scenario % 7u) * 0x1000u + i * 0x37u;
+    word(0x0053bfd0u);
+    word(i);
+    word(value);
+    return value;
+}
+std::uint32_t __cdecl frame_pump_boundary_005693e0() {
+    U i = counts[C_FRAME]++;
+    word(0x005693e0u);
+    word(i);
+    return 0u;
+}
+std::uint32_t __cdecl callee_005372a0(int selector) {
+    U i = counts[C_SELECT]++;
+    B* status = arena + 0x7000u + (scenario % 7u) * 0x20u;
+    U stop = (i >= sel_trigger) ? 1u : 0u;
+    for (U k = 0; k < 4u; ++k)
+        status[0x10u + k] = stop ? static_cast<B>(1u + k) : static_cast<B>(0u);
+    word(0x005372a0u);
+    word(static_cast<U>(selector));
+    word(i);
+    word(stop);
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(status));
+}
+std::uint32_t __cdecl startup_input_poll_key_0055ff60() {
+    U i = counts[C_KEY]++;
+    U key = (i >= key_trigger) ? 0x1bu : (0x40u + ((scenario + i) % 0x1au));
+    word(0x0055ff60u);
+    word(i);
+    word(key);
+    return key;
+}
+std::int32_t __cdecl application_audio_stream_descriptor_00561960(
+        std::uint8_t* descriptor) {
+    U i = counts[C_DESC]++;
+    word(0x00561960u);
+    word(ptr_id(descriptor));
+    word(i);
+    if (descriptor) {
+        for (U k = 0; k < 0x1cu; ++k)
+            descriptor[k] = static_cast<B>(0x20u + scenario + k * 3u);
+    }
+    return 0;
+}
+std::int32_t __cdecl audio_service_stream_info_00566910(
+        std::int32_t handle, std::uint32_t* info) {
+    U j = counts[C_INFO]++;
+    U delta = (scenario % 4u) == 0u ? 0x400u : (scenario % 3u) * 0x40u + 0x80u;
+    word(0x00566910u);
+    word(static_cast<U>(handle));
+    word(ptr_id(info));
+    word(j);
+    if (info) {
+        info[0] = 0x11110000u + scenario * 3u + j;
+        info[1] = 0x50000000u + (scenario % 7u) * 0x100u + j * 0x20u + delta;
+        word(info[0]);
+        word(info[1]);
+    } else {
+        word(0u);
+        word(0u);
+    }
+    return 0;
+}
+std::int32_t __cdecl application_audio_stream_stop_00567690(std::uint32_t handle) {
+    U i = counts[C_STOP]++;
+    word(0x00567690u);
+    word(handle);
+    word(i);
+    return 0;
+}
+std::uint32_t __cdecl audio_stream_service_bytes_005678a0(
+        std::uint32_t a, std::uint32_t b) {
+    U i = counts[C_BYTES]++;
+    U value = 0x20u + (scenario % 4u) * 0x10u + (a & 3u) * 4u + (b & 3u);
+    word(0x005678a0u);
+    word(a);
+    word(b);
+    word(i);
+    word(value);
+    return value;
+}
+std::uint32_t __cdecl audio_stream_codec_create_0056aff0(
+        std::uint32_t a, std::uint32_t b, std::uint32_t c,
+        std::uint32_t d, std::uint32_t e) {
+    U i = counts[C_CODEC]++;
+    word(0x0056aff0u);
+    word(ptr_id(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(a))));
+    word(b);
+    word(c);
+    word(d);
+    word(e);
+    word(i);
+    g_codec_handle = 0x51000000u + scenario * 0x100u;
+    return g_codec_handle;
+}
+void __cdecl audio_stream_codec_destroy_0056b3b0(std::uint32_t handle) {
+    U i = counts[C_DESTROY]++;
+    word(0x0056b3b0u);
+    word(handle);
+    word(i);
+}
+std::uint32_t __cdecl audio_stream_codec_queue_file_0056b690(
+        std::uint32_t handle, const char* path, std::uint32_t offset,
+        std::uint32_t tag) {
+    U i = counts[C_B690]++;
+    word(0x0056b690u);
+    word(handle);
+    word(ptr_id(path));
+    word(cstr_word(path));
+    word(offset);
+    word(tag);
+    word(i);
+    B* result = arena + 0x7800u + (scenario % 7u) * 0x40u;
+    word(aid(result));
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(result));
+}
+std::uint32_t __cdecl audio_stream_get_0056c540(std::uint32_t handle) {
+    U idx;
+    U result;
+    if (handle == g_aux_handle) {
+        idx = counts[C_GET_AUX]++;
+        U drain = 1u + (scenario & 1u);
+        result = idx < drain
+            ? static_cast<U>(reinterpret_cast<std::uintptr_t>(chunk_ptr(idx)))
+            : 0u;
+    } else {
+        idx = counts[C_GET_MAIN]++;
+        U width = (scenario % 5u) == 4u ? 16u : 1u + (scenario % 4u);
+        U schedule = scenario % 6u;
+        bool end = (schedule == 5u && idx == width) ||
+                   (schedule == 3u && idx == width + 1u);
+        result = end ? 0u
+            : static_cast<U>(reinterpret_cast<std::uintptr_t>(chunk_ptr(idx)));
+    }
+    word(0x0056c540u);
+    word(handle);
+    word(idx);
+    word(ptr_id(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(result))));
+    return result;
+}
+void __cdecl audio_stream_codec_release_chunk_0056c620(
+        std::uint32_t handle, void* chunk) {
+    U i = counts[C_RELEASE]++;
+    word(0x0056c620u);
+    word(handle);
+    word(ptr_id(chunk));
+    word(i);
+}
+std::uint32_t __cdecl audio_stream_codec_avail_0056c740(std::uint32_t handle) {
+    U i = counts[C_AVAIL]++;
+    U value = (scenario % 7u) == 0u ? 0u : 1u;
+    word(0x0056c740u);
+    word(handle);
+    word(i);
+    word(value);
+    return value;
+}
+std::int32_t __cdecl sink_004dc610(std::uint32_t argument) {
+    U i = counts[C_S610]++;
+    U count = qoff_rd(Q_COUNT);
+    U result = 0u;
+    U consume = 0u;
+    if (count != 0u &&
+        static_cast<std::int32_t>(argument) >=
+            static_cast<std::int32_t>(qoff_rd(Q_SLOT_TIME))) {
+        consume = 1u;
+        while (consume < count &&
+               static_cast<std::int32_t>(argument) >=
+                   static_cast<std::int32_t>(
+                       qoff_rd(Q_SLOT_TIME + 8u * consume)))
+            ++consume;
+        for (U k = consume; k < count; ++k) {
+            qoff_wr(Q_SLOT_TIME + 8u * (k - consume),
+                    qoff_rd(Q_SLOT_TIME + 8u * k));
+            qoff_wr(Q_SLOT_PTR + 8u * (k - consume),
+                    qoff_rd(Q_SLOT_PTR + 8u * k));
+        }
+        qoff_wr(Q_COUNT, count - consume);
+        result = 1u;
+    }
+    word(0x004dc610u);
+    word(argument);
+    word(i);
+    word(result);
+    word(consume);
+    return static_cast<std::int32_t>(result);
+}
+std::uint32_t __cdecl sink_00569420() {
+    U i = counts[C_9420]++;
+    U result = (scenario % 3u) == 0u ? 2u : 1u;
+    word(0x00569420u);
+    word(i);
+    word(result);
+    return result;
+}
+std::uint32_t __cdecl sink_0056afa0() {
+    U i = counts[C_AFA0]++;
+    U result = 0x50000000u + (scenario % 7u) * 0x100u + i * 0x20u;
+    word(0x0056afa0u);
+    word(i);
+    word(result);
+    return result;
+}
+void __cdecl sink_0056b230(std::uint32_t a, std::uint32_t b,
+        std::uint32_t c, std::uint32_t d, std::uint32_t e) {
+    U i = counts[C_B230]++;
+    word(0x0056b230u);
+    word(a);
+    word(b);
+    word(c);
+    word(d);
+    word(e);
+    word(i);
+}
+std::uint32_t __cdecl sink_0056b5b0(std::uint32_t a, std::uint32_t b) {
+    U i = counts[C_B5B0]++;
+    word(0x0056b5b0u);
+    word(a);
+    word(b);
+    word(i);
+    g_aux_handle = 0x52000000u + scenario * 0x100u;
+    word(g_aux_handle);
+    return g_aux_handle;
+}
+std::uint32_t __cdecl sink_0056c7e0(std::uint32_t handle) {
+    U i = counts[C_C7E0]++;
+    word(0x0056c7e0u);
+    word(handle);
+    word(i);
+    word(1u);
+    return 1u;
+}
+std::int32_t __cdecl sink_0056ca00(std::uint32_t a, std::uint32_t b,
+                                   std::uint32_t c) {
+    U i = counts[C_CA00]++;
+    std::int32_t result =
+        static_cast<std::int32_t>(0x100u + (scenario % 5u) * 0x13u + i);
+    word(0x0056ca00u);
+    word(a);
+    word(b);
+    word(ptr_id(reinterpret_cast<const void*>(static_cast<std::uintptr_t>(c))));
+    word(i);
+    word(static_cast<U>(result));
+    return result;
+}
+std::uint32_t __cdecl sink_0056ca20(std::uint32_t handle,
+        const void* descriptor, std::uint32_t a, std::uint32_t b,
+        void* buffer, std::uint32_t size) {
+    U i = counts[C_CA20]++;
+    word(0x0056ca20u);
+    word(handle);
+    word(ptr_id(descriptor));
+    word(descriptor ? rd32(descriptor) : 0u);
+    word(descriptor ? rd32(static_cast<const B*>(descriptor) + 0x18u) : 0u);
+    word(a);
+    word(b);
+    word(ptr_id(buffer));
+    word(size);
+    word(i);
+    g_stream_handle = 0x53000000u + scenario * 0x100u;
+    word(g_stream_handle);
+    return g_stream_handle;
+}
+void __cdecl sink_0056ca50(void* data, std::uint32_t mode, std::int32_t count) {
+    U i = counts[C_CA50]++;
+    word(0x0056ca50u);
+    word(ptr_id(data));
+    word(mode);
+    word(static_cast<U>(count));
+    word(i);
+}
+void __cdecl sink_0056cce0(void* destination, const void* source,
+                           std::uint32_t count) {
+    U i = counts[C_CCE0]++;
+    word(0x0056cce0u);
+    word(ptr_id(destination));
+    word(ptr_id(source));
+    word(count);
+    word(i);
+    if (aid(destination) != 0xffffffffu && count <= 0x100u) {
+        B* dst = static_cast<B*>(destination);
+        for (U k = 0; k < count; ++k)
+            dst[k] = static_cast<B>(0x80u + scenario + k * 5u);
+    }
+}
+void __cdecl movie_header_draw_004dc180(std::int32_t x, std::int32_t y,
+        std::int32_t width, std::int32_t height, std::uint32_t mode,
+        std::uint32_t caller_arg3, std::int32_t caller_arg4,
+        std::uint32_t caller_arg5) {
+    U i = counts[C_DRAW]++;
+    word(0x004dc180u);
+    word(static_cast<U>(x));
+    word(static_cast<U>(y));
+    word(static_cast<U>(width));
+    word(static_cast<U>(height));
+    word(mode);
+    word(caller_arg3);
+    word(static_cast<U>(caller_arg4));
+    word(caller_arg5);
+    word(i);
+    U capacity = width > 0 ? static_cast<U>(width) : 0u;
+    movie_queue_capacity_006903f0 = capacity;
+    qoff_wr(Q_COUNT, 0u);
+    for (U slot = 0; slot < capacity && slot < 64u; ++slot) {
+        qoff_wr(Q_SLOT_TIME + 8u * slot, 0u);
+        qoff_wr(Q_SLOT_PTR + 8u * slot,
+                static_cast<U>(reinterpret_cast<std::uintptr_t>(
+                    arena + 0x8000u + slot * 0x100u)));
+    }
+    roff_wr(R_PATH, caller_arg3);
+    if (caller_arg3 != 0u) {
+        roff_wr(R_TEX, static_cast<U>(reinterpret_cast<std::uintptr_t>(
+            arena + 0x5000u + (scenario % 5u) * 0x40u)));
+    } else {
+        data_006573e4 = 1u;
+    }
+}
+} // namespace porsche
+
+struct R {
+    unsigned short cw, sw, top;
+    U before, after, result;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+
+struct SavedState {
+    B arena[sizeof arena];
+    B queue[0xa0];
+    B render[0x188];
+    U thrash[43];
+    U alloc_flags, texw, texh, shared74, shared78, capacity;
+    U diag;
+    B data6573e4;
+    U counts[C_COUNT];
+};
+static SavedState saved;
+static U saved_logs[16384];
+static U saved_log_count;
+
+static void clear_stack_below() {
+    volatile B pad[0x600];
+    for (U i = 0; i < sizeof pad; ++i) pad[i] = 0;
+}
+
+static void invoke(void* f) {
+    gr = R{};
+    clear_stack_below();
+    std::memset(log_words, 0, sizeof log_words);
+    log_count = 0;
+    using Fn = void (__cdecl*)(void*, U*, U, U, U);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov g_stack_ref, esp
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+    }
+    reinterpret_cast<Fn>(f)(g_stream_arg, g_stop_arg, g_arg3, g_arg4, g_arg5);
+    __asm {
+        mov gr.result, eax
+        fnstcw gr.cw
+        fnstsw gr.sw
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x4dc850a5u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    std::memset(counts, 0, sizeof counts);
+    std::memset(log_words, 0, sizeof log_words);
+    log_count = 0;
+    U width = (scenario % 5u) == 4u ? 16u : 1u + (scenario % 4u);
+    U height = 1u + ((scenario * 7u) % 20u);
+    g_arg3 = (scenario % 4u) == 0u ? 0u : 1u + (scenario % 3u);
+    g_arg4 = scenario % 3u;
+    g_arg5 = 0x15000000u + scenario * 0x101u;
+    B* stream_text = arena + 0x6000u + (scenario % 7u) * 0x40u;
+    stream_text[0] = 'm'; stream_text[1] = 'a'; stream_text[2] = 'd';
+    stream_text[3] = static_cast<B>('0' + (scenario / 10u) % 10u);
+    stream_text[4] = static_cast<B>('0' + (scenario % 10u));
+    stream_text[5] = '.'; stream_text[6] = 'b'; stream_text[7] = 'i';
+    stream_text[8] = 'n'; stream_text[9] = 0;
+    g_stream_arg = stream_text;
+    g_stop_arg = reinterpret_cast<U*>(arena + 0x6400u + (scenario % 5u) * 4u);
+    *g_stop_arg = 0;
+    *(arena + 0x7000u + (scenario % 7u) * 0x20u + 0x10u) = 0;
+    g_codec_handle = 0;
+    g_aux_handle = 0;
+    g_stream_handle = 0;
+    key_trigger = 99u;
+    sel_trigger = 99u;
+    switch (scenario % 6u) {
+        case 0u: key_trigger = 0u; break;
+        case 1u: sel_trigger = 0u; break;
+        case 2u: key_trigger = 1u; break;
+        case 3u: sel_trigger = 1u; break;
+        case 4u: key_trigger = 2u; break;
+        case 5u: key_trigger = 0u; break;
+    }
+    for (U i = 0; i < 32u; ++i) {
+        B* chunk = chunk_ptr(i);
+        for (U k = 0; k < 0x40u; ++k)
+            chunk[k] = static_cast<B>(0x18u + scenario * 3u + i * 5u + k * 7u);
+        U tags[3] = {0x6d44414du, 0x6544414du, 0x6b44414du};
+        wr32(chunk, tags[(i + scenario) % 3u]);
+        wr32(chunk + 0x0cu,
+             0x00400000u + ((scenario * 0x1357u + i * 0x2468u) & 0xffffu));
+        wr16(chunk + 0x10u, static_cast<std::uint16_t>(width));
+        wr16(chunk + 0x12u, static_cast<std::uint16_t>(height));
+        wr8(chunk + 0x15u, static_cast<B>(
+            static_cast<std::int8_t>((scenario + i * 3u) % 9u) - 4));
+    }
+    porsche::render_alloc_flags_005deb60 = 0x5a000000u ^ (scenario * 0x11111111u);
+    porsche::shared_runtime_word_005deb74 = 0;
+    porsche::shared_runtime_word_005deb78 = 0;
+    porsche::diagnostic_handler_005debf0 = &fixture_diagnostic;
+    porsche::render_display_texture_width_005deac8 =
+        static_cast<U>(static_cast<std::int32_t>(scenario) * 17 - 20);
+    porsche::render_display_texture_height_005deacc =
+        static_cast<U>(static_cast<std::int32_t>(scenario) * 11 - 7);
+    porsche::data_006573e4 = static_cast<B>((scenario % 3u) == 0u ? 1u : 0u);
+    std::memset(porsche::movie_decode_queue_0065b9c8, 0, 0xa0u);
+    std::memset(porsche::movie_render_state_0065e268, 0, 0x188u);
+    porsche::movie_queue_capacity_006903f0 = 0u;
+    for (U i = 0; i < 43u; ++i)
+        porsche::render_thrash_exports_006bd910[i] =
+            0xbd910000u + scenario * 0x100u + i;
+    porsche::render_thrash_exports_006bd910[26] =
+        static_cast<U>(reinterpret_cast<std::uintptr_t>(&thrash_sync_stub));
+    porsche::render_thrash_exports_006bd910[30] =
+        static_cast<U>(reinterpret_cast<std::uintptr_t>(&thrash_treset_stub));
+}
+
+static void snapshot() {
+    std::memcpy(saved.arena, arena, sizeof arena);
+    std::memcpy(saved.queue, porsche::movie_decode_queue_0065b9c8, 0xa0u);
+    std::memcpy(saved.render, porsche::movie_render_state_0065e268, 0x188u);
+    std::memcpy(saved.thrash, porsche::render_thrash_exports_006bd910,
+                sizeof saved.thrash);
+    saved.alloc_flags = porsche::render_alloc_flags_005deb60;
+    saved.texw = porsche::render_display_texture_width_005deac8;
+    saved.texh = porsche::render_display_texture_height_005deacc;
+    saved.shared74 = porsche::shared_runtime_word_005deb74;
+    saved.shared78 = porsche::shared_runtime_word_005deb78;
+    saved.capacity = porsche::movie_queue_capacity_006903f0;
+    saved.diag = static_cast<U>(
+        reinterpret_cast<std::uintptr_t>(porsche::diagnostic_handler_005debf0));
+    saved.data6573e4 = porsche::data_006573e4;
+    std::memcpy(saved.counts, counts, sizeof counts);
+    saved_log_count = log_count;
+    std::memcpy(saved_logs, log_words, sizeof saved_logs);
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    snapshot();
+
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(saved_log_count == log_count, "log length");
+    require(!std::memcmp(saved_logs, log_words, sizeof saved_logs),
+            "ordered call log");
+    require(!std::memcmp(saved.arena, arena, sizeof arena), "whole arena");
+    require(!std::memcmp(saved.queue, porsche::movie_decode_queue_0065b9c8, 0xa0u),
+            "movie queue state");
+    require(!std::memcmp(saved.render, porsche::movie_render_state_0065e268, 0x188u),
+            "movie render state");
+    require(!std::memcmp(saved.thrash, porsche::render_thrash_exports_006bd910,
+                         sizeof saved.thrash),
+            "thrash export slots");
+    require(saved.alloc_flags == porsche::render_alloc_flags_005deb60 &&
+            saved.texw == porsche::render_display_texture_width_005deac8 &&
+            saved.texh == porsche::render_display_texture_height_005deacc &&
+            saved.shared74 == porsche::shared_runtime_word_005deb74 &&
+            saved.shared78 == porsche::shared_runtime_word_005deb78 &&
+            saved.capacity == porsche::movie_queue_capacity_006903f0 &&
+            saved.diag == static_cast<U>(reinterpret_cast<std::uintptr_t>(
+                porsche::diagnostic_handler_005debf0)) &&
+            saved.data6573e4 == porsche::data_006573e4,
+            "global cells");
+    require(!std::memcmp(saved.counts, counts, sizeof counts),
+            "stub counters");
+    require(a.result == b.result, "return register");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    require(porsche::render_alloc_flags_005deb60 == 0, "PE alloc flags initial");
+    require(porsche::shared_runtime_word_005deb74 == 0 &&
+            porsche::shared_runtime_word_005deb78 == 0,
+            "PE shared runtime words initial");
+    require(porsche::render_display_texture_width_005deac8 == 0 &&
+            porsche::render_display_texture_height_005deacc == 0,
+            "PE texture dimensions initial");
+    require(porsche::data_006573e4 == 0, "PE frame byte initial");
+    require(static_cast<U>(reinterpret_cast<std::uintptr_t>(
+                porsche::diagnostic_handler_005debf0)) == 0x00565340u,
+            "PE diagnostic handler initial");
+    require(std::strcmp(porsche::movie_stream_buffer_name_005d997c,
+                        "Stream Buffer") == 0,
+            "PE stream buffer string");
+    require(std::strcmp(porsche::movie_audio_overhead_name_005d994c,
+                        "Audio Overhead") == 0,
+            "PE audio overhead string");
+    require(std::strcmp(porsche::movie_no_mad_message_005d995c,
+                        "showmad - no MAD chunks found\n") == 0,
+            "PE no MAD message string");
+    require(std::strcmp(porsche::movie_diagnostic_file_005d98f0,
+                        "d:\\Nfs\\Nfs5\\Frontend\\common\\Src\\FEIntro.cpp") == 0,
+            "PE diagnostic file string");
+    static B original[] = { @BODY_004DC850@ };
+    require(sizeof original == 3151u, "3151-byte original body");
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x2000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = addr(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x004dc850u + p.off + 5u + disp == p.va,
+                "raw call identity");
+        U rel = addr(p.to) - (addr(pages) + p.off + 5u);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages,
+                                  sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4u; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20u; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::game_setup_movie_004dc850));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_004dc850_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
