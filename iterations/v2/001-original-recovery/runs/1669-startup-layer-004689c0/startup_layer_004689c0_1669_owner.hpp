@@ -32,7 +32,7 @@ unsigned int __fastcall sink_004680d0(void* self, void* unused_edx);
 void __cdecl sink_0053c3f0();
 void __cdecl sink_0053c410();
 void __fastcall sink_004551e0(void* self, void* unused_edx);
-float __stdcall sink_0044fcb0(std::int32_t arg);
+float __fastcall sink_0044fcb0(void* self, void* unused, std::int32_t arg);
 float __cdecl sink_0044f1a0(float value);
 void __cdecl sink_0044ec80();
 void __fastcall sink_00468ba0(void* self, void* unused_edx);

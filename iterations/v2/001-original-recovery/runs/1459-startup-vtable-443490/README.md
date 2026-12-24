@@ -37,9 +37,14 @@ Data cells bound by the fixture: `00628130`, `006115e4`, `006115cc`, `005bb2b0`.
 ## Native proof
 
 [Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative
-[attempt 007 receipt](../../../../../local/experiments/v2-startup-vtable-434490-1459/007/receipt.json):
+[attempt 009 receipt](../../../../../local/experiments/v2-startup-vtable-434490-1459/009/receipt.json):
 **80 cases at /Od and 80 at /O2**, both variants PASS; **3/3 mutations detected**
-(`4490-first-slot`, `4490-inner-offset`, `4490-transform-base`). Earlier attempts
-are preserved: 001/003 crashed before call binding and helper definitions were
+(`4490-first-slot`, `4490-inner-offset`, `4490-transform-base`). Attempts 008-009
+aligned the callee ABIs with their proved bodies: `00539ad0` is
+`int __fastcall(void*, void*, void*)` with `ret 4` (Run1963) and `00539f40` is
+`int __fastcall(void*, void*)` with plain `ret` (15-byte original body; its call
+site leaves the push for `00539ad0`). Attempt 008 is a preserved failure from the
+half-aligned pair (stub stack cleanup mismatch).
+Earlier attempts are preserved: 001/003 crashed before call binding and helper definitions were
 complete, 002 failed to compile, 004 failed to compile, 005 had a faulting first
-mutation, 006 kept a non-material mutation.
+mutation, 006 kept a non-material mutation, 007 passed before ABI alignment.

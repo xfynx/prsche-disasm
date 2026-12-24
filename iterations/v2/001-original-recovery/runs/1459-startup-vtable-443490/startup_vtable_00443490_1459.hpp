@@ -5,8 +5,8 @@ namespace porsche {
 int __fastcall startup_vtable_callee_00467f90(void* self, void* unused);
 int __fastcall startup_vtable_callee_00539ec0(void* self, void* unused);
 int __fastcall startup_vtable_callee_00539b30(void* self, void* unused, int a, int b, int c, int d);
-int __fastcall startup_vtable_callee_00539f40(void* self, void* unused, int a);
-int __fastcall startup_vtable_callee_00539ad0(void* self, void* unused);
+int __fastcall startup_vtable_callee_00539f40(void* self, void* unused);
+int __fastcall startup_vtable_callee_00539ad0(void* self, void* unused, void* arg);
 int __fastcall startup_vtable_callee_00539cd0(void* self, void* unused, int a, int b);
 int __fastcall startup_vtable_callee_00539b80(void* self, void* unused, int a, int b, int c);
 int __fastcall startup_vtable_callee_00539f00(void* self, void* unused);
