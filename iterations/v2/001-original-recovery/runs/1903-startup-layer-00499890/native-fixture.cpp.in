@@ -1,0 +1,207 @@
+// One 38-byte body at 00499890 versus the original PE bytes.
+// Original: float __cdecl startup_vtable_callee_00499890(void* a, void* b,
+// void* c). It reads the three stack pointers, performs x87 single-precision
+// arithmetic and returns through a plain ret with the result in st(0).
+// There are no calls and no data cells. The fixture fills a non-periodic
+// arena, places deterministic three-float arrays at varied arena offsets,
+// resets the arena between original and C++ invocations and compares the
+// whole arena, EAX/EDX/ECX, x87 control/status/top, both live 80-bit
+// registers, stack balance and nonvolatile registers across 20 scenarios and
+// four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00499890_1903.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+static B arena[0x2000];
+static U scenario, cases, test_cw, target, g_a, g_b, g_c;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static U slot_bits(U slot) {
+    if (scenario < 16u) {
+        const U idx = scenario * 9u + slot;
+        const U sign = (idx & 1u) ? 0x80000000u : 0u;
+        const U exp = (0x7eu + (idx % 5u)) << 23;
+        const U mant = (idx * 0x00013579u + 0x00123456u) & 0x007fffffu;
+        return sign | exp | mant;
+    }
+    if (scenario == 16u) {
+        static const U sp[] = {
+            0x00000000u, 0x80000000u, 0x3f800000u, 0xbf800000u,
+            0x00000000u, 0x80000000u, 0x40490fdbu, 0xc0490fdbu, 0x00000000u
+        };
+        return sp[slot];
+    }
+    if (scenario == 17u) {
+        static const U sp[] = {
+            0x7f800000u, 0xff800000u, 0x3f800000u, 0xbf800000u,
+            0x7f800000u, 0x3f800000u, 0x40490fdbu, 0xbf800000u, 0x7f800000u
+        };
+        return sp[slot];
+    }
+    if (scenario == 18u) {
+        static const U sp[] = {
+            0x7fc00000u, 0x7f800001u, 0x3f800000u, 0xffc00001u,
+            0xbf800000u, 0x40490fdbu, 0x7fc00000u, 0x3f800000u, 0xc0490fdbu
+        };
+        return sp[slot];
+    }
+    static const U sp[] = {
+        0x00000001u, 0x007fffffu, 0x3f800000u, 0x7f7fffffu,
+        0x00800000u, 0xbf800000u, 0x00000001u, 0x3f800000u, 0x7f7fffffu
+    };
+    return sp[slot];
+}
+
+static void init() {
+    U s = 0x499890a5u + scenario * 0x9e3779b9u;
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    const U a_off = 0x0200u + (scenario % 5u) * 0x0020u;
+    const U b_off = 0x0600u + (scenario % 4u) * 0x0020u;
+    const U c_off = 0x0a00u + (scenario % 3u) * 0x0020u;
+    U* pa = reinterpret_cast<U*>(arena + a_off);
+    U* pb = reinterpret_cast<U*>(arena + b_off);
+    U* pc = reinterpret_cast<U*>(arena + c_off);
+    for (U i = 0; i < 3u; ++i) {
+        pa[i] = slot_bits(i);
+        pb[i] = slot_bits(3u + i);
+        pc[i] = slot_bits(6u + i);
+    }
+    g_a = A(arena + a_off);
+    g_b = A(arena + b_off);
+    g_c = A(arena + c_off);
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, edx, ecx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, 0x31313131
+        mov edx, 0x22222222
+        mov eax, 0x5a5a5a5a
+        push g_c
+        push g_b
+        push g_a
+        call dword ptr [target]
+        add esp, 12
+        mov gr.after, esp
+        mov gr.eax, eax
+        mov gr.edx, edx
+        mov gr.ecx, ecx
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    B saved_arena[sizeof arena];
+    std::memcpy(saved_arena, arena, sizeof arena);
+
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(a.eax == b.eax && a.edx == b.edx && a.ecx == b.ecx,
+            "return registers");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top,
+            "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10),
+            "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_00499890@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x00499890u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const unsigned short modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::startup_vtable_callee_00499890));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00499890_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}

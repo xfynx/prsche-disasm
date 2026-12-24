@@ -1,0 +1,27 @@
+# Run1903: startup layer 00499890
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 38-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 001: PASS, 6 mutations detected.
+
+**Batch substitution:** the assigned VA `00537f60` (37 B, requested as `startup_vtable_callee_00537f60`) is already provided by committed Run810 (`source/recovered/functions.json` entry `00537f60` -> `runs/810-scene-stage-table-load/scene_stage_table_load_810.cpp` defines `scene_shape_table_tag_00537f60`, 37-byte body `00537f60..00537f84`, native-differential-verified), so it is not unprovided. Per instructions this packet recovers the next smallest unprovided function VA in `build-1855.log`: `00499890` (38 bytes). The target is absent from `source/recovered/functions.json`, has no real definition in non-probe `source/recovered` or `runs/*/*.cpp` (only Run1465/Run1467 caller declarations/call sites), and is unresolved in `build-1855.log`.
+
+One 38-byte body at `00499890..004998b5` (automatic-index extent `body_bytes=38`, checked against the SHA-checked file-backed PE bytes `8b 54 24 04 8b 44 24 0c 8b 4c 24 08 d9 02 d8 20 d8 09 d9 e0 d9 42 08 d8 60 08 d8 49 08 de e9 d8 71 04 d8 40 04 c3`, body hash `672d60114c2aabe9816c81373ee9181bf7a6355c212cc440b373f4fd055d5343`), the requested `?startup_vtable_callee_00499890@porsche@@YAMPAX00@Z` (`float __cdecl porsche::startup_vtable_callee_00499890(void*, void*, void*)`). Fourteen instructions ending at the plain `ret` at `004998b5`; NOP padding follows to the next indexed body at `004998c0`. No index entry overlaps or lies inside the body. `gen-body` needed no supplement because the automatic-index extent matches the SHA-checked raw PE bytes. The generated x87 spelling `fsubp st(1)` was corrected to MSVC's two-operand `fsubp st(1), st`; both `/Od` and `/O2` objects assemble the exact original byte `de e9`. No 3DNow!, no external handler jump, no indirect calls, no internal branches, no relocations and no data cells. [Scope evidence](scope-evidence.json) pins all fourteen instructions, the body hash and the `ret` exit at `004998b5`; [relocation table](relocation_table.inc) is empty. `dumpbin /symbols` confirms the exact symbol `?startup_vtable_callee_00499890@porsche@@YAMPAX00@Z` in both `/Od` and `/O2` body objects.
+
+## Recovered behavior
+
+A cdecl scalar routine taking three stack pointer arguments and leaving its float result in x87 `st(0)` (no explicit EAX return; the body sets EAX/EDX/ECX while loading the three pointers). With `a=[esp+4]`, `b=[esp+8]`, `c=[esp+0xc]`, it loads `a[0]`, subtracts `c[0]`, multiplies by `b[0]` (`[ecx]`), negates it (`fchs`), loads `a[2]` (`[edx+8]`), subtracts `c[2]`, multiplies by `b[2]`, subtracts `st(0)` from `st(1)` and pops (`fsubp st(1), st`), divides by `b[1]` (`[ecx+4]`), and adds `c[1]` (`[eax+4]`). It writes no memory, makes no calls and leaves the result in `st(0)` for the caller. Ghidra `prototypes.h` spells the result `float10`; the admitted object symbol is `float` return (`YAM`), and both conventions return through x87 `st(0)`, so the requested exact mangling is preserved. No SSE/64-bit operations.
+
+## State ownership
+
+Owner declarations are in [startup_layer_00499890_1903_owner.hpp](startup_layer_00499890_1903_owner.hpp). No canonical `porsche/` declaration exists for this VA; the requested run-local spelling is retained. The three pointer arguments reference caller-supplied arena memory, not standalone globals, so there is no data cell, no data-cell owner conflict and no callee admission would expose.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-layer-00499890-1903/001/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 6/6 mutations detected** (`first-sub-add`, `first-mul-sub`, `fchs-double`, `second-load-offset`, `div-mul`, `add-sub`). Four x87 control words `{0x037f,0x007f,0x027f,0x0b7f}` cross 20 scenarios with a non-periodic arena, scenario-driven three-float arrays at rotating offsets (finite normals for scenarios 0-15 plus zero, infinity, NaN and denormal/max-finite patterns for 16-19), varied incoming EAX/EDX/ECX and two live 80-bit x87 registers. Each case resets the arena between original and C++ invocations and compares the whole arena, EAX/EDX/ECX, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers; no calls and no data patches.
+
+## Failed attempts and dropped controls
+
+None: attempt 001 passed with all six material controls; no failed attempts and no dropped controls.
+
+## Admission
+
+No unowned direct callees and no data cells. `build-1855.log` baseline: 372 unresolved names / 505 references (366 function-named symbols including four without VAs, 6 data names); `providers-1845.txt` records 267 unprovided automatic-index function VAs (277 NO-PROVIDER lines including 10 not in the automatic index) before these four packets, 263 automatic-index VAs if only these four are applied. One baseline line (`00537f60`) is a stale NO-PROVIDER entry because committed Run810 already defines `scene_shape_table_tag_00537f60` at that VA (37 bytes, native-verified), so the effective automatic-index count is 262; an observed live-tree scan after this batch recorded 186 remaining unprovided function VAs while concurrent workers are still adding providers. No startup or gameplay acceptance.

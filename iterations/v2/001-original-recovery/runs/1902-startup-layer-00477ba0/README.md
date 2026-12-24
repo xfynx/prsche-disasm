@@ -1,0 +1,30 @@
+# Run1902: startup layer 00477ba0
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 37-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 001: PASS, 6 mutations detected.
+
+One 37-byte body at `00477ba0..00477bc4` (automatic-index extent `body_bytes=37`, checked against the SHA-checked file-backed PE bytes `8b 44 24 04 56 50 8b f1 68 69 74 72 41 e8 ae 15 01 00 c7 46 30 00 00 00 00 c7 06 e8 46 5b 00 8b c6 5e c2 04 00`, body hash `50744809447f296ffa08e8458ccecbad9fb8c420933325f3b242b0d8b2a4bdb6`), the requested `?sink_00477ba0@porsche@@YIPAXPAX0I@Z` (`void * __fastcall porsche::sink_00477ba0(void*, void*, unsigned int)`). Eleven instructions ending at the `ret 4` at `00477bc2..00477bc4`, followed by NOP padding. No index entry overlaps or lies inside the body. The target was unprovided: absent as an owner in `source/recovered/functions.json`, no real definition in `source/recovered` or non-probe `runs/*/*.cpp` (existing occurrences are caller declarations/call sites only), and unresolved in `build-1855.log`. `gen-body` needed no supplement because the automatic-index extent matches the SHA-checked raw PE bytes. No 3DNow!, no external handler jump, no indirect calls and no internal branches. [Scope evidence](scope-evidence.json) pins all eleven instructions, the body hash, the `ret 4` exit at `00477bc2` and one direct-call relocation `00489160` at offset `0x00e` (call opcode `0x00d`) with no data relocations. `dumpbin /symbols` confirms the exact symbol `?sink_00477ba0@porsche@@YIPAXPAX0I@Z` in both `/Od` and `/O2` body objects, plus the exact undefined callee symbol `?child_00489160@porsche@@YIXPAX0II@Z`. [Relocation table](relocation_table.inc) patches the call.
+
+## Recovered behavior
+
+A fastcall constructor-shaped body with the receiver in ECX, EDX ignored, one stack argument and callee-cleanup `ret 4`. It loads the stack argument from `[esp+4]`, pushes ESI, pushes the argument, moves ECX into ESI, pushes `0x41727469`, and calls `child_00489160` with ECX=receiver, EDX=incoming unused value and stack arguments `a=0x41727469`, `b=arg` (the callee cleans 8 bytes, `ret 8`, and returns void). After the call it stores zero at `[esi+0x30]`, stores the vtable address literal `0x5b46e8` at `[esi]`, returns ESI in EAX, restores ESI and exits with `ret 4`. It does not read the callee's EAX result and does not touch x87 state.
+
+## State ownership
+
+Owner declarations are in [startup_layer_00477ba0_1902_owner.hpp](startup_layer_00477ba0_1902_owner.hpp). No canonical `porsche/` declaration exists for this VA. No data cells are referenced and there is no data-cell owner conflict.
+
+- `005b46e8`: literal-only stored vtable address, no data owner and no conflicting C++ owner. Ghidra `symbols.jsonl` names it `PTR_FUN_005b46e8` (an original `.rdata` vtable pointing to `00477bd0`, also referenced by `00477bd0` and `00477c10`); no C++ declaration or definition exists anywhere. Kept as an immediate literal (same convention as Run1758/Run1759).
+- `00489160`: callee `child_00489160` is already provided by committed Run1265 (`startup_callee_489160.cpp`/`startup_callee_489160.hpp`, admitted object `startup_callee_489160.obj` defines `?child_00489160@porsche@@YIXPAX0II@Z`, fastcall ECX receiver + two stack args, `ret 8`, void). Note: `source/recovered/functions.json` still has no entry for `00489160` (Run1265 recorded the same registry gap), but the source definition exists and is linked in the admitted build, and `build-1855.log` does not list `00489160` as unresolved. The packet declares the callee with that exact observed ABI.
+
+Unowned callees admission would expose: none. No new data-cell owner or competing C++ provider/definition exists in the registry or any run/source.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-layer-00477ba0-1902/001/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 6/6 mutations detected** (`vtable-literal`, `zero-offset`, `call-first-arg`, `call-second-arg`, `receiver-source`, `return-value`). Four x87 control words `{0x037f,0x007f,0x027f,0x0b7f}` cross 20 scenarios with a non-periodic arena, rotating receiver and decoy offsets, scenario-varying argument and EDX, varied incoming EAX and two live 80-bit x87 registers. The `child_00489160` stub logs `(tag, self, unused_edx, a, b)` through the ordered `word()` log and writes a deterministic byte pattern over `self+0x04..self+0x2f`; each case verifies the raw call opcode and displacement to `00489160` before patching, resets the arena and log between original and C++ invocations, and compares the whole arena, ordered log with arguments, EAX/EDX, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+## Failed attempts and dropped controls
+
+None: attempt 001 passed with all six material controls; no failed attempts and no dropped controls.
+
+## Admission
+
+No unowned direct callees (`00489160` is defined by committed Run1265 source and admitted object; the registry gap is recorded above). `005b46e8` is a vtable address stored as an immediate and gets no data owner; no data-cell owner conflict. `build-1855.log` baseline: 372 unresolved names / 505 references (366 function-named symbols including four without VAs, 6 data names); `providers-1845.txt` records 267 unprovided automatic-index function VAs (277 NO-PROVIDER lines including 10 not in the automatic index) before these four packets, 263 automatic-index VAs if only these four are applied. One baseline line (`00537f60`) is a stale NO-PROVIDER entry because committed Run810 already defines `scene_shape_table_tag_00537f60` at that VA (37 bytes, native-verified), so the effective automatic-index count is 262; an observed live-tree scan after this batch recorded 186 remaining unprovided function VAs while concurrent workers are still adding providers. No startup or gameplay acceptance.
