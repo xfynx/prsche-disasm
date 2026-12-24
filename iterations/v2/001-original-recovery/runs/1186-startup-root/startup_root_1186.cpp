@@ -4,7 +4,9 @@
 #error Original instruction ABI requires MSVC x86
 #endif
 namespace porsche {
-__declspec(naked) void __cdecl startup_sequence_call_00414db0() {
+// Canonical owner: Run976 (startup_sim_frontier_976.cpp). This packet keeps an
+// independent proof-only copy under a distinct symbol for its native proof.
+__declspec(naked) void __cdecl startup_sequence_call_00414db0_proof_1186() {
     __asm {
         push esi
         push edi

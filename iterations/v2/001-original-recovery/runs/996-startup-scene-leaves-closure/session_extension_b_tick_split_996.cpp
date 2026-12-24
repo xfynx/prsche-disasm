@@ -43,7 +43,9 @@ void store_ptr(void* base, std::size_t offset, const void* ptr) {
 } // namespace
 
 // 004058a0..00405900 (97B, __fastcall, ret 0).
-void __fastcall session_extension_b_tick_004058a0(void* self, void* unused_edx) {
+// Canonical owner: Run976 (startup_sim_frontier_976.cpp). This split TU keeps
+// an independent proof-only copy under a distinct symbol for its native proof.
+void __fastcall session_extension_b_tick_004058a0_proof_996(void* self, void* unused_edx) {
     (void)unused_edx;
     const U state = load_u32(self, 0x0cu);
     if (state == 0u) {
