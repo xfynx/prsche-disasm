@@ -1,0 +1,29 @@
+# Run1963: startup layer 00539ad0
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 45-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: PASS, 5 mutations detected.
+
+One 45-byte body at `00539ad0..00539afc` (automatic-index extent `body_bytes=45`, checked against the SHA-checked file-backed PE bytes; body hash `fd9a8509085f395552061850bd0f503c72f23ae1be4abbe3fe37d3289977af28`), requested in `build-1932.log` as `?startup_vtable_callee_00539ad0@porsche@@YIHPAX0@Z` (`int __fastcall porsche::startup_vtable_callee_00539ad0(void*, void*)`). The target was unprovided: absent from `source/recovered/functions.json`, no real definition in non-probe `source/recovered` or `runs/*/*.cpp` (Run1459 only declares/calls it), and unresolved in `build-1932.log` and `providers-1932.txt` (`NO-PROVIDER`). No 3DNow!, no external handler jump, no mid-function entry, no indirect call, no internal branch. `gen-body` needed no supplement because the automatic-index extent matches the SHA-checked raw PE bytes. [Scope evidence](scope-evidence.json) pins all eighteen instructions, the body hash, the `ret 4` exit at `00539afa` and the single direct-call relocation to `005398b0`; [relocation table](relocation_table.inc) patches the call opcode at `+0x012`.
+
+## Requested ABI correction
+
+The requested two-formal-argument symbol `?startup_vtable_callee_00539ad0@porsche@@YIHPAX0@Z` is **disproved by the body**: it reads a stack dword at entry `[esp+4]` (as `[esp+0x50]` after `sub esp,0x40` plus `push esi`, `push edi`, `push eax`) and exits with `ret 4`, popping that argument. The packet therefore corrects only the disproved parameter/cleanup ABI, keeping the requested `int` return and ECX receiver, to `int __fastcall startup_vtable_callee_00539ad0(void*, void*, void*)`. `dumpbin /symbols` confirms the corrected symbol `?startup_vtable_callee_00539ad0@porsche@@YIHPAX00@Z` in both `/Od` and `/O2` body objects. Run1459 `startup_vtable_00443490_1459.hpp` still declares the disproved two-argument symbol and its call sites push no explicit stack argument; that caller declaration/ABI pair must be corrected before admission can pair it with this body. Ghidra's provisional prototype is `undefined FUN_00539ad0(void)`.
+
+## Recovered behavior
+
+`int __fastcall startup_vtable_callee_00539ad0(void* self, void* unused_edx, void* arg)`: ECX is the receiver `self`, EDX is ignored, and one stack argument `arg` is read at `[esp+4]`. It allocates a 0x40-byte local buffer (`sub esp,0x40; lea eax,[esp]`), saves ESI/EDI with `edi = self`, pushes `eax` (output), `ecx = arg` (right matrix) and `edi` (left matrix) and calls `render_matrix_multiply_005398b0(left=self, right=arg, output=buffer)`. It then sets `ecx = 0x10`, `esi = [esp+0x14]` while ESP is still below the three pushed call arguments (`[esp+0x14]` is the start of the 0x40-byte buffer), adds `0xc` to ESP, copies 16 dwords (64 bytes) from the buffer over `[self]` with `rep movsd`, restores EDI/ESI, adds `0x40` and returns with `ret 4`. EAX is left holding the callee's return value (the right/arg pointer in the proved Run506 ABI); ECX ends as 0 from the `rep movsd` count. It reads no absolute data cells and makes no x87 use of its own beyond the endpoint call's x87 behavior.
+
+## State ownership
+
+Owner declarations are in [startup_layer_00539ad0_1963_owner.hpp](startup_layer_00539ad0_1963_owner.hpp). No canonical `porsche/` declaration exists for this VA. The direct callee `005398b0` reuses the proved Run506 declaration `render_matrix_multiply_005398b0(const void*, const void*, void*)` (`runs/506-render-matrix-config/render_matrix_506.hpp`, real definition in `render_matrix_506.cpp`), so no new callee owner is created. The body reads only receiver-relative memory and the stack matrix pointer; there are no absolute data cells, no new data owners and no data-cell owner conflicts. Unowned direct callees admission would expose: none.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-layer-00539ad0-1963/002/receipt.json): **80 cases at `/Od` + 80 at `/O2` = 160 comparisons; 5/5 mutations detected** (`arg-stack-offset`, `multiply-right-arg`, `copy-count`, `copy-source-offset`, `stack-unwind`). Four x87 control words `{0x037f, 0x007f, 0x027f, 0x0b7f}` cross 20 scenarios with a non-periodic arena, rotating self/arg/decoy matrix offsets, distinct 64-byte matrices at self/arg/decoy, and a deterministic logging `render_matrix_multiply_005398b0` endpoint that writes 64 derived bytes to its stack output and returns `right`. Each case resets the whole arena, log and inputs between original and C++ invocations, pushes a decoy word above the matrix argument, asserts the raw call opcode and target, and compares the whole arena, ordered call log with arguments, return EAX/ECX, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+## Failed attempts and dropped controls
+
+Attempt 001 passed with all five material controls. After that pass the owner-header comment was corrected to the exact dumpbin-corrected symbol (`?startup_vtable_callee_00539ad0@porsche@@YIHPAX00@Z`); because the header is pinned by the receipt, attempt 002 was run against the corrected header and passed identically. No failed attempts and no dropped controls; attempt 001 is preserved.
+
+## Admission
+
+No unowned direct callees and no data-cell owner conflicts. This packet provides the corrected symbol `?startup_vtable_callee_00539ad0@porsche@@YIHPAX00@Z` and leaves the disproved requested symbol `?startup_vtable_callee_00539ad0@porsche@@YIHPAX0@Z` (still used by Run1459) to be corrected in that caller. No startup or gameplay acceptance.
