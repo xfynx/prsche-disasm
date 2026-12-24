@@ -1,0 +1,45 @@
+# Run1791: startup layer 00417800
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 537-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 003: PASS, 22 mutations detected.
+
+One 537-byte body at `00417800..00417a18` (body hash `89a7d3766bb00d1f147ba6bd7fef6660277266ebb755901a13eac69fb68aa4da`), the requested `?sink_00417800@porsche@@YAIXZ` (`unsigned int __cdecl porsche::sink_00417800(void)`). The automatic-index extent (537 bytes) matches the SHA-checked file-backed PE bytes: 152 instructions, the single exit plain `ret` at `00417a18`; it is followed by seven `0x90` padding bytes, an unindexed 20-byte helper at `00417a20..00417a33`, and the next automatic-index entry `00417a60`. No index overlap and no interior index entry. No 3DNow! and no external handler jump. `dumpbin /symbols` confirms the exact requested symbol in both `/Od` and `/O2` body objects. [Scope evidence](scope-evidence.json) pins every instruction, body hash, 15 data relocations and the 10 direct-call sites; the body has no indirect calls. [Relocation table](relocation_table.inc) lists all patch offsets.
+
+## Recovered behavior
+
+A cdecl startup layer with no stack arguments that returns the final `0040b390` value in EAX. It loads the signed player/object count `application_active_player_count_005e8b58` and returns early when it is non-positive. For each outer index `edi < count`, it reads an object pointer from `application_player_object_table_005e8b34[edi]`; when byte `[object+0x7f]` is zero it skips the object.
+
+For a non-skipped object it calls `callee_00417680(object)` (float in ST0), stores the returned float at `[object+0x538]`, then uses signed word `[object+8]` as a record index: `record = (word * 5 << 4) + [[track_road_data_00628bc0]+0xc] + 4`. It copies three dwords from `record[0..2]` to stack locals, three dwords from `object+0x330..+0x338` to another stack local, and calls `vec3_sub_batch_00532330(1, object+0x330, record_copy, stack_out)`. It then calls `vec3_dot_00532910(object+0x3b8, stack_out)` and stores the float at `[object+0xed0]`, calls `callee_0040ebb0(object)`, calls `sink_00408810(object)` (EAX flag), and cleans `0x24` bytes of accumulated cdecl stack arguments. If the flag is non-zero it computes the dot of `[object+0x3d0..+0x3d8]` with `[object+0x33c..+0x344]` and stores `[object+0xec0]`.
+
+Next, when bit 2 of byte `[object+0x52c]` is set, it calls `vec3_length_00532b20(object+0x33c)` and stores the result at `[object+0xec4]`. It compares `-3.0f` (`data_005b23fc`) with `[object+0xec0]` and then double `3.0` (`audio_resampler_scalar_005b27b8`) to select a path: one path calls `vec3_dot_00532910(object+0x37c, record+0x1c)` and compares with zero `rectangle_zero_005b23f8`, storing `1` or `-1` in `[object+0xeb0]`; the alternate path compares `[object+0xec0]` with zero and stores `1` or `-1` in `[object+0xeb0]`. When bit 0 of `[object+0x52c]` is clear it calls `sink_00417440(object)`. After the loop it calls `sink_00417710()`, then if `data_005e8e28` is non-zero reads `[[route_object_registry_005e8c00]+0xd94]`, divides by 16 with signed rounding, and for a positive quotient iterates that many times multiplying `session_random_multiplier_005d102c * session_random_state_005d1028`, storing the product at `session_random_product_00655a0c`, masking to 16 bits and feeding it back as the next state; the final state is stored back to `session_random_state_005d1028`. It calls `sink_0040b390()` and returns its EAX value after restoring the stack and nonvolatiles.
+
+## State ownership
+
+Owner declarations are in [startup_layer_00417800_1791_owner.hpp](startup_layer_00417800_1791_owner.hpp). Reused admitted a1780 data owners:
+
+- `005e8b58` `application_active_player_count_005e8b58` (`std::int32_t`). **Conflicts:** `startup_scene_count_005e8b58` in `startup_data_1188`, Ghidra int/undefined variants.
+- `005e8b34` `application_player_object_table_005e8b34` (`std::uint32_t[]`). **Conflicts:** `data_005e8b34`, `list_005e8b34`, `table_005e8b34`, `startup_object_list_005e8b34`.
+- `00628bc0` `track_road_data_00628bc0` (`void*`). **Conflicts:** `data_00628bc0`, `table_00628bc0`, `object_table_00628bc0`, `startup_render_context_00628bc0`.
+- `005b27b8` `audio_resampler_scalar_005b27b8` (`const std::uint64_t`; raw PE bytes `0x4008000000000000` = double `3.0`). **Conflict:** Ghidra `DAT_005b27b8`.
+- `005b23f8` `rectangle_zero_005b23f8` (`const float` `0.0f`). **Conflicts:** `audio_voice_zero_005b23f8`, `const_005b23f8`, `constant_005b23f8`, `data_005b23f8`, `float_005b23f8`, `float_zero_005b23f8`, `mix_zero_005b23f8`, `session_cell_005b23f8`, `startup_frame_zero_005b23f8`, `startup_vtable_float_005b23f8`.
+- `005e8e28` `data_005e8e28` (`std::uint32_t`; no conflicting owner found).
+- `005e8c00` `route_object_registry_005e8c00` (`void**` pointer variable). **Conflicts:** `route_object_registry_005e8c00[16]` array spelling in Run1488/Run1695, `startup_view_table_005e8c00`, `array_005e8c00`.
+- `005d1028` `session_random_state_005d1028` (`std::uint32_t`). **Conflicts:** `random_seed_005d1028`, `seed_005d1028`, `session_cell_005d1028`, `startup_random_lo_005d1028`, `word_005d1028`, `DAT_005d1028`.
+- `005d102c` `session_random_multiplier_005d102c` (`std::uint32_t`). **Conflicts:** `random_state_005d102c`, `seed_005d102c`, `session_cell_005d102c`, `startup_random_hi_005d102c`, `word_005d102c`.
+- `00655a0c` `session_random_product_00655a0c` (`std::uint32_t`). **Conflicts:** `random_value_00655a0c`, `session_cell_00655a0c`, `startup_random_result_00655a0c`, `value_00655a0c`, `word_00655a0c`, `DAT_00655a0c`.
+- New cell with no prior owner found: `005b23fc` `data_005b23fc` (`const float` `-3.0f`, raw PE bytes `0x000040c0`; Ghidra `DAT_005b23fc`).
+
+Provided/owned callees reused: `00417680` `callee_00417680` (`float __cdecl(void*)`, Run1497), `00532330` `vec3_sub_batch_00532330` (`void __cdecl(int,const float*,const float*,float*)`, Run1009), `00532910` `vec3_dot_00532910` (`float __cdecl(const float*,const float*)`, Run1011), `0040ebb0` `callee_0040ebb0` (`void __cdecl(void*)`, Run1522), `00532b20` `vec3_length_00532b20` (`float __cdecl(const float*)`, Run671).
+
+New unowned callees with transport-only declarations (the fixture defines deterministic logging stubs): `00408810` `sink_00408810` (`unsigned int __cdecl(void*)`; returns 0/1 from object flags), `00417440` `sink_00417440` (`void __cdecl(void*)`), `00417710` `sink_00417710` (`void __cdecl()`), `0040b390` `sink_0040b390` (`unsigned int __cdecl()`; its EAX value is returned through this packet).
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 003 receipt](../../../../../local/experiments/v2-layer-00417800-1791/003/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 22/22 mutations detected** (`count-test`, `object-flag-test`, `record-stride-shift`, `record-copy-first`, `object-vector-slot`, `sub-arg-order`, `dot-arg-vector`, `dot-store-offset`, `ebb0-call-target`, `sink-result-branch`, `multiplication-offset`, `length-flag-bit`, `length-store-offset`, `double-compare-branch`, `eb0-branch`, `tail-flag-branch`, `loop-count-reload`, `post-loop-call`, `random-gate`, `route-divisor-shift`, `random-mask`, `epilogue-stack`). Four x87 control words `{0x037f,0x007f,0x027f,0x0b7f}` cross 20 scenarios with signed/zero counts, skipped and processed objects, varied record indices, finite float vectors, all flag-bit combinations, both dot-result branches and positive/negative/zero route quotients. Each case resets the arena, all data cells and ordered logs, then compares the whole arena, all data cells, ordered call log with arguments/floats/results, EAX return, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+## Failed attempts and dropped controls
+
+Attempt 001 was a launch error (`WinError740`) when running the mutation executable named `mutation-update-flag-branch.exe`; the Windows installer heuristic treated the name containing `update` as an elevation request. The same control was renamed `sink-result-branch` without changing its source mutation. Attempt 002 passed both base variants but the `epilogue-stack` control (`add esp, 0x20; ret`) crashed (access violation) instead of reporting a differential exit; the control was changed to `add esp, 0x24; ret 4`, which preserves the return target and is caught as a wrapper stack-balance divergence. Attempt 003 passed all 22/22 material controls. No controls were dropped for non-uniqueness or non-materiality.
+
+## Admission
+
+Unowned direct callees admission would expose four distinct names: `00408810`, `00417440`, `00417710`, `0040b390` (`00417680`, `00532330`, `00532910`, `0040ebb0`, `00532b20` are already provided). No indirect call boundary. No data-cell new owners outside `005b23fc`; all owner conflicts above remain recorded. No startup or gameplay acceptance.

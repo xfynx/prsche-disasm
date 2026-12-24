@@ -1,0 +1,30 @@
+// Generated relocation table from scope-evidence.json. Do not edit.
+static const PatchData kDataPatches[] = {
+    {0x001, 0x005e8b58, reinterpret_cast<const void*>(&porsche::application_active_player_count_005e8b58)},
+    {0x017, 0x005e8b34, reinterpret_cast<const void*>(&porsche::application_player_object_table_005e8b34)},
+    {0x040, 0x00628bc0, reinterpret_cast<const void*>(&porsche::track_road_data_00628bc0)},
+    {0x10d, 0x005b23fc, reinterpret_cast<const void*>(&porsche::data_005b23fc)},
+    {0x129, 0x005b27b8, reinterpret_cast<const void*>(&porsche::audio_resampler_scalar_005b27b8)},
+    {0x13c, 0x00628bc0, reinterpret_cast<const void*>(&porsche::track_road_data_00628bc0)},
+    {0x159, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},
+    {0x183, 0x005b23f8, reinterpret_cast<const void*>(&porsche::rectangle_zero_005b23f8)},
+    {0x1ad, 0x005e8b58, reinterpret_cast<const void*>(&porsche::application_active_player_count_005e8b58)},
+    {0x1c5, 0x005e8e28, reinterpret_cast<const void*>(&porsche::data_005e8e28)},
+    {0x1cf, 0x005e8c00, reinterpret_cast<const void*>(&porsche::route_object_registry_005e8c00)},
+    {0x1e8, 0x005d102c, reinterpret_cast<const void*>(&porsche::session_random_multiplier_005d102c)},
+    {0x1ee, 0x005d1028, reinterpret_cast<const void*>(&porsche::session_random_state_005d1028)},
+    {0x1fa, 0x00655a0c, reinterpret_cast<const void*>(&porsche::session_random_product_00655a0c)},
+    {0x20a, 0x005d1028, reinterpret_cast<const void*>(&porsche::session_random_state_005d1028)},
+};
+static const PatchCall kCallPatches[] = {
+    {0x02f, 0x00417680, reinterpret_cast<void*>(porsche::callee_00417680)},
+    {0x08f, 0x00532330, reinterpret_cast<void*>(porsche::vec3_sub_batch_00532330)},
+    {0x0a0, 0x00532910, reinterpret_cast<void*>(porsche::vec3_dot_00532910)},
+    {0x0ac, 0x0040ebb0, reinterpret_cast<void*>(porsche::callee_0040ebb0)},
+    {0x0b2, 0x00408810, reinterpret_cast<void*>(porsche::sink_00408810)},
+    {0x100, 0x00532b20, reinterpret_cast<void*>(porsche::vec3_length_00532b20)},
+    {0x152, 0x00532910, reinterpret_cast<void*>(porsche::vec3_dot_00532910)},
+    {0x1a4, 0x00417440, reinterpret_cast<void*>(porsche::sink_00417440)},
+    {0x1bf, 0x00417710, reinterpret_cast<void*>(porsche::sink_00417710)},
+    {0x20e, 0x0040b390, reinterpret_cast<void*>(porsche::sink_0040b390)},
+};
