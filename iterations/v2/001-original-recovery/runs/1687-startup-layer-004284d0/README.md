@@ -1,0 +1,33 @@
+# Run1687: startup layer 004284d0
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 456-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: PASS, 36 mutations detected.
+
+One 456-byte body at `004284d0..00428697`, requested as `?callee_004284d0@porsche@@YIIPAX0@Z` (`unsigned int __fastcall callee_004284d0(void*, void*)`). [Scope evidence](scope-evidence.json) pins all 162 instructions, body hash `b50008dd1a5ed473e9485deef86ee93eb995965c2dd8debef60e0ed219ab66c4`, 30 relocations (29 direct call sites and one absolute-data operand, the pushed `data_005ccce0` string) and the sole `ret` at `00428697`.
+
+## Recovered behavior
+
+ECX is the receiver and is returned in EAX; EDX is ignored and no stack argument is consumed. The body calls the `00420a50`/`00420c00`/`00420c90` EDX:EAX pair producers, invokes `00433f90` with the receiver and nine stack words, stores vtable literal `0x5b2c34` into `[receiver]`, records four local pairs, computes an intermediate index (halves the difference of two 32-bit pair lows and adds a pair low), calls `004205c0`, and allocates `0x10c` bytes through `startup_network_allocate_0059ef90`. On success it calls `callee_00422df0` with receiver (the allocation), EDX from a saved local and ten stack words including the read-only string `data_005ccce0` (`"pic16"`), and stores the result at `receiver+0xc4`; on allocation failure it stores zero. It then allocates `0x34` bytes: on success it stages six stack words while calling the no-argument producers `sink_00420490`, `sink_004204b0` and `sink_004205e0`, calls `sink_00430ed0` with the allocation in ECX and stores its return at `receiver+0xc8`. It then reads another `00420c00` pair, passes it to `sink_00420780`, reads another pair, calls `sink_004342e0` with the receiver and that pair, calls `sink_00423af0` with `receiver+0xc4` in ECX and three stack words, calls `sink_00420a50`, resolves tag `0x4710` through `callee_0041e160`/`callee_00536da0`, calls `sink_00431400` with `receiver+0xc8` and five stack words, computes two `004205a0`/`004205c0` values, performs the x87 `fild`/`fsub`/`fiadd`/`audio_stream_ftol_005a0f98` sequence, and finally performs the receiver's indirect `[vtable+0xc]` call with the two computed words. It returns the receiver. The fixture supplies a fake object/vtable for the indirect slot (`sink_virtual_004284d0`) and has `sink_00431400` write deterministic values through its four pointer stack arguments (the original callee writes those stack locals read by the later x87 step).
+
+## ABI
+
+The requested `unsigned int __fastcall callee_004284d0(void*, void*)` matches the body: ECX is the receiver, EDX is ignored, no stack argument is read, and the only exit is plain `ret`. `dumpbin /symbols` of `002/od-0.obj` shows `?callee_004284d0@porsche@@YIIPAX0@Z`; the requested mangling is kept exactly.
+
+## State ownership
+
+- Canonical `porsche/` declaration reused: `porsche/application_alloc.hpp` `startup_network_allocate_0059ef90` (same VA also declared as `render_allocate_0059ef90` and `render_display_allocate_0059ef90`; the admitted original library defines the `startup_network_allocate_0059ef90` spelling).
+- Owned/provided callees reused: `callee_0041e160` (Run1583, cdecl no args), `callee_00536da0` (Run1625, cdecl two arguments), `audio_stream_ftol_005a0f98` (Run522, cdecl consuming live ST0). `callee_00422df0` is an existing unresolved boundary name (Run1568/Run1690) with its requested fastcall signature and no proved provider.
+- Existing unowned boundary names reused: `sink_00420490`, `sink_004204b0`, `sink_004205e0` (cdecl no stack arguments, plain `ret`; pending words belong to the later `00430ed0` call), `sink_00430ed0` and `sink_00433f90` (ECX receiver + 9 stack words, `ret 0x24`), `sink_004342e0` (ECX receiver + 2 stack words, `ret 8`).
+- New unowned callees with transport-only declarations in [owner header](startup_layer_004284d0_1687_owner.hpp): `004205a0`, `004205c0` (cdecl no args, plain `ret`), `00420780` (cdecl 2 stack words), `00420a50`, `00420c00`, `00420c90` (cdecl no args, EDX:EAX return), `00423af0` (ECX receiver + 3 stack words, `ret 0xc`), `00431400` (ECX receiver + 5 stack words, `ret 0x14`).
+- Data cells: `005ccce0` is a new 6-byte NUL-terminated read-only string `"pic16"` (Ghidra target `s_pic16_005ccce0`), bound as `const char data_005ccce0[6]`; no prior owner found. `005b2c34` is a literal-only vtable address stored to `[receiver]` (Ghidra defines its first pointer as `004286a0`), left as the original literal with no data owner claimed.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-layer-004284d0-1687/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 36/36 mutations detected** (`vtable-literal`, `first-a50-low`, `first-a50-high`, `push-33f-edi`, `c90-local1`, `c90-local2`, `c00-ebx`, `c00-ebp`, `sar-one`, `add-edi`, `push-alloc-size`, `alloc-first-test`, `ccce0-arg-ecx`, `22df0-push-ecx`, `store-c4`, `490-zero-arg`, `490-push-ebx`, `call-490-target`, `call-4b0-target`, `call-5e0-target`, `30ed0-push-eax`, `780-order`, `c00-ebx2`, `342e0-order`, `lea-edi-3`, `add-eax-3`, `23af0-c4`, `4710-arg`, `31400-arg`, `205a0-target`, `205c0-sub`, `local30-store`, `fsub-op`, `fiadd-op`, `virtual-args`, `final-eax`). Four x87 control words cross 20 scenarios varying all stub pair values, both allocation paths (`0x10c` success/failure; `0x34` always succeeds), the `00430ed0` and `00433f90` arguments, `00422df0`/`00431400` arguments, and the indirect vtable call. Each case compares the whole 0x10000-byte arena (self object, allocations, fake object/vtable), the ordered log with arguments, return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+## Failed attempts and dropped controls
+
+- Attempt 001 failed at `od-native` with exit `0xC0000005`: the fixture stored the arena offset `0x8000` instead of the host address in `g_self`, so the receiver was dereferenced at an unmapped address. Attempt 002 stores `A(arena + self_off)` and passed. No control was dropped; all 36 configured anchors were unique and detected.
+
+## Admission
+
+Unowned direct callees admission would expose: `00422df0`, `00420490`, `004204b0`, `004205a0`, `004205c0`, `004205e0`, `00420780`, `00420a50`, `00420c00`, `00420c90`, `00423af0`, `00430ed0`, `00431400`, `00433f90`, `004342e0` (15 distinct). New data cell `005ccce0` (`data_005ccce0`), plus literal-only `005b2c34`; no other owner conflicts. No startup or gameplay acceptance.
