@@ -129,7 +129,6 @@ target_sources(porsche_game_entry_bridges PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../553-audio-resampler-kernel/audio_resampler_kernel_553.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../664-road-ribbon-sampler/road_ribbon_sampler_664.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../851-session-reset/session_reset_851.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/../911-sky-map-parameters/canonical-trig-fixture.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../911-sky-map-parameters/sky_map_parameters_911.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../962-tiny-leaves-2/tiny_leaves_2_962.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../973-tiny-leaves-13/tiny_leaves_13_973.cpp"

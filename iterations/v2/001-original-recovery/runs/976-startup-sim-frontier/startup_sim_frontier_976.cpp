@@ -2,7 +2,7 @@
 // Run976: startup-path frontier cluster:
 // - 004058a0..00405900 (97B): session_extension_b_tick_004058a0
 // - 00471b70..00471c35 (198B): startup_sequence_call_00471b70
-// - 004690f0..004691b7 (200B): application_sim_boundary_004690f0
+// - 004690f0..004691b7 (200B): application_sim_boundary_004690f0_proof_976
 // - 00414db0..00414ea1 (242B): startup_sequence_call_00414db0
 #include "startup_sim_frontier_976.hpp"
 
@@ -131,7 +131,7 @@ void __cdecl startup_sequence_call_00471b70() {
 }
 
 // 004690f0..004691b7 (200B, __cdecl, ret 0).
-void __cdecl application_sim_boundary_004690f0() {
+void __cdecl application_sim_boundary_004690f0_proof_976() {
     startup_sequence_service_00536080(
         load_ptr(render_display_00628130, 0x74u), nullptr);
 

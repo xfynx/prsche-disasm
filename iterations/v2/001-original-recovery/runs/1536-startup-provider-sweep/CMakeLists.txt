@@ -96,7 +96,6 @@ target_sources(porsche_game_entry_bridges PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../861-frame-reset-service/frame_reset_service_861.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../896-session-extension-tick-leaves/session_extension_tick_896.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../915-sky-view-visibility/sky_view_915.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/../916-sky-block-update/canonical-rand-fixture.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../916-sky-block-update/sky_block_916.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../923-sky-noise-source/sky_noise_source_923.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../971-tiny-leaves-11/tiny_leaves_11_971.cpp"

@@ -47,7 +47,7 @@ void __cdecl startup_sorted_table_insert_00414c30(
     void* table, std::uint32_t value0, std::uint32_t value1, std::int32_t key);
 void __cdecl application_sim_boundary_004a8660();
 void __cdecl view_route_finish_00463c30();
-void __cdecl application_sim_boundary_004690f0();
+void __cdecl application_sim_boundary_004690f0_proof_976();
 
 // Newly owned .bss / .data storage for 00471b70 and 00414db0.
 // Bounded domain note (Run296/Run301): 00471b70's original copy from 00657444
@@ -101,7 +101,7 @@ void __fastcall session_extension_b_tick_004058a0(void* self, void* unused_edx);
 // 2. 00471b70..00471c35 (198B)
 void __cdecl startup_sequence_call_00471b70();
 // 3. 004690f0..004691b7 (200B)
-void __cdecl application_sim_boundary_004690f0();
+void __cdecl application_sim_boundary_004690f0_proof_976();
 // 4. 00414db0..00414ea1 (242B)
 void __cdecl startup_sequence_call_00414db0();
 

@@ -19,7 +19,7 @@ I priority(U address){std::int16_t x;std::memcpy(&x,reinterpret_cast<const void*
 template<class F>U address(F function){return reinterpret_cast<U>(function);}
 U lanes(){return audio_release_channel_count_006b16a5;}
 }
-void __cdecl audio_mixer_insert_node_00596cd0(U* head,U node){
+void __cdecl audio_mixer_insert_node_00596cd0_proof_512(U* head,U node){
     U previous=0,current=*head;
     if(current!=0){
         const I incoming=priority(node);
@@ -97,7 +97,7 @@ void __cdecl audio_mixer_initialize_pcm8_table_0059c1b0_proof(){
         }
     }
 }
-void __cdecl audio_ds_mixer_initialize_00598230(const AudioMixerConfig462* config){
+void __cdecl audio_ds_mixer_initialize_00598230_proof_512(const AudioMixerConfig462* config){
     audio_mixer_rate_006b16a0=config->rate;
     std::memcpy(&audio_release_format_006b16a4,&config->bits,4); // Includes material opaque byte+7.
     audio_mixer_stopped_hook_006b16a8=address(config->callback);
@@ -126,7 +126,7 @@ void __cdecl audio_ds_mixer_initialize_00598230(const AudioMixerConfig462* confi
         const U object=reinterpret_cast<U>(state.opaque_006b17a0)+lane*12;
         audio_mixer_initialize_output_0059a3d0_proof(object);
         const std::uint16_t zero=0;std::memcpy(reinterpret_cast<void*>(object+8),&zero,2);
-        audio_mixer_insert_node_00596cd0(&state.channel_word[lane],object);
+        audio_mixer_insert_node_00596cd0_proof_512(&state.channel_word[lane],object);
         for(U offset=0;offset<0x400;offset+=4)store(state.channel_aligned[lane]+offset,0);
     }
 }

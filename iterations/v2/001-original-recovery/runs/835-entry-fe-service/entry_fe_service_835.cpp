@@ -1,5 +1,5 @@
 // Porsche.exe ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39
-// Run835: recovered bodies for entry_fe_service_00465790 and its closed
+// Run835: recovered bodies for entry_fe_service_00465790_proof_835 and its closed
 // view-slot / sector / quadtree / track-portal dependencies (17 functions, 4,563B).
 
 #include "entry_fe_service_835.hpp"
@@ -252,12 +252,12 @@ float __cdecl vec3_dot_inner_0056e8d1(const float* a, const float* b) {
 }
 
 // 00532910..00532922 (19B)
-float __cdecl vec3_dot_00532910(const float* a, const float* b) {
+float __cdecl vec3_dot_00532910_proof_835(const float* a, const float* b) {
     return vec3_dot_inner_0056e8d1(a, b);
 }
 
 // 0048a060..0048a095 (54B)
-float __cdecl ray_plane_param_0048a060(
+float __cdecl ray_plane_param_0048a060_proof_835(
     const float* normal, const float* plane_pt, const float* ray_origin) {
     const float plane_dot =
         (plane_pt[1] * normal[1] + plane_pt[2] * normal[2]) + normal[0] * plane_pt[0];
@@ -267,7 +267,7 @@ float __cdecl ray_plane_param_0048a060(
 }
 
 // 00484450..004844f2 (163B)
-B __fastcall quadtree_node_contains_xz_00484450(void* self, void*, const float* pos) {
+B __fastcall quadtree_node_contains_xz_00484450_proof_835(void* self, void*, const float* pos) {
     const U tag = load_u32(self, 0u);
     const float sz = quadtree_cell_sizes_00628be8[tag >> 28u];
     const float x_min =
@@ -284,7 +284,7 @@ B __fastcall quadtree_node_contains_xz_00484450(void* self, void*, const float* 
 }
 
 // 00484500..00484627 (296B)
-void* __fastcall quadtree_lookup_leaf_00484500(void* self, void*, const float* pos) {
+void* __fastcall quadtree_lookup_leaf_00484500_proof_835(void* self, void*, const float* pos) {
     if (!quadtree_is_internal(self)) {
         return self;
     }
@@ -324,7 +324,7 @@ void* __fastcall quadtree_lookup_leaf_00484500(void* self, void*, const float* p
 }
 
 // 00484630..004848af (640B)
-void __fastcall quadtree_collect_leaves_00484630(
+void __fastcall quadtree_collect_leaves_00484630_proof_835(
     void* self, void*, const float* pos, float radius, void* out_vec) {
     void* cur = self;
     while (quadtree_is_internal(cur)) {
@@ -337,13 +337,13 @@ void __fastcall quadtree_collect_leaves_00484630(
             if (pos[2] - radius < cz) {
                 void* const sw = ptr_from32(load_u32(cur, 0x0cu));
                 if (sw != nullptr) {
-                    quadtree_collect_leaves_00484630(sw, nullptr, pos, radius, out_vec);
+                    quadtree_collect_leaves_00484630_proof_835(sw, nullptr, pos, radius, out_vec);
                 }
             }
             if (cz <= radius + pos[2]) {
                 void* const nw = ptr_from32(load_u32(cur, 0x04u));
                 if (nw != nullptr) {
-                    quadtree_collect_leaves_00484630(nw, nullptr, pos, radius, out_vec);
+                    quadtree_collect_leaves_00484630_proof_835(nw, nullptr, pos, radius, out_vec);
                 }
             }
         }
@@ -353,7 +353,7 @@ void __fastcall quadtree_collect_leaves_00484630(
         if (pos[2] - radius < cz) {
             void* const se = ptr_from32(load_u32(cur, 0x10u));
             if (se != nullptr) {
-                quadtree_collect_leaves_00484630(se, nullptr, pos, radius, out_vec);
+                quadtree_collect_leaves_00484630_proof_835(se, nullptr, pos, radius, out_vec);
             }
         }
         if (radius + pos[2] < cz) {
@@ -400,7 +400,7 @@ void __fastcall quadtree_collect_leaves_00484630(
 }
 
 // 004816f0..00481791 (162B)
-void* __fastcall track_portal_query_004816f0(void* self, void*, I seg, I delta) {
+void* __fastcall track_portal_query_004816f0_proof_835(void* self, void*, I seg, I delta) {
     const void* const region_vec = ptr_from32(load_u32(self, 0x18u));
     const U r_idx = find_track_region_index(region_vec, seg);
     const void* const entry = ptr_from32(load_u32(region_vec, 0u) + r_idx * 0x28u);
@@ -419,7 +419,7 @@ void* __fastcall track_portal_query_004816f0(void* self, void*, I seg, I delta) 
 }
 
 // 004817d0..0048190e (319B)
-std::int16_t __fastcall track_segment_advance_004817d0(
+std::int16_t __fastcall track_segment_advance_004817d0_proof_835(
     void* self, void*, I seg, I delta, I portal_hint) {
     const void* const region_vec = ptr_from32(load_u32(self, 0x18u));
     U r_idx = find_track_region_index(region_vec, seg);
@@ -479,9 +479,9 @@ void* __fastcall sector_find_surface_00473240(void* self, void*, const float* po
     ++sector_query_count_006289ec;
     void* leaf = ptr_from32(load_u32(self, 0x2cu));
     if (leaf == nullptr ||
-        quadtree_node_contains_xz_00484450(leaf, nullptr, pos) == 0u ||
+        quadtree_node_contains_xz_00484450_proof_835(leaf, nullptr, pos) == 0u ||
         load_u32(leaf, 0x14u) == 0u) {
-        leaf = quadtree_lookup_leaf_00484500(quadtree_root_from_frame_service(), nullptr, pos);
+        leaf = quadtree_lookup_leaf_00484500_proof_835(quadtree_root_from_frame_service(), nullptr, pos);
         store_u32(self, 0x2cu, addr32(leaf));
     } else {
         ++sector_cache_hits_006289f0;
@@ -521,7 +521,7 @@ void* __fastcall sector_find_surface_00473240(void* self, void*, const float* po
 }
 
 // 00473420..00473648 (553B)
-void* __fastcall sector_collect_surfaces_00473420(
+void* __fastcall sector_collect_surfaces_00473420_proof_835(
     void* self, void*, const float* pos, float radius) {
     (void)self;
     B dummy = 0u;
@@ -531,7 +531,7 @@ void* __fastcall sector_collect_surfaces_00473420(
     }
     DwordVector12 leaves{};
     context_empty_range_00505810(&leaves, nullptr, addr32(&dummy));
-    quadtree_collect_leaves_00484630(
+    quadtree_collect_leaves_00484630_proof_835(
         quadtree_root_from_frame_service(), nullptr, pos, radius, &leaves);
 
     const U leaf_count =
@@ -589,7 +589,7 @@ void* __fastcall sector_collect_surfaces_00473420(
 }
 
 // 00474060..004740cb (108B)
-void __fastcall sector_track_step_00474060(
+void __fastcall sector_track_step_00474060_proof_835(
     void* self, void*, const float* pos, B reuse_cached) {
     void* const prev = ptr_from32(load_u32(self, 0x28u));
     if (prev != nullptr && surface_contains(prev, pos) != 0u && reuse_cached != 0u) {
@@ -611,7 +611,7 @@ void __fastcall sector_track_step_00474060(
 }
 
 // 00461370..00461582 (531B)
-B __cdecl view_slot_height_query_00461370(
+B __cdecl view_slot_height_query_00461370_proof_835(
     I slot_index, const float* origin, float* out_height) {
     B found = 0u;
     B* const slot = view_slot_table_00627e80 + static_cast<U>(slot_index) * 0x10cu;
@@ -621,7 +621,7 @@ B __cdecl view_slot_height_query_00461370(
 
     const float query_pos[3] = {origin[0], car_y, origin[2]};
     auto* const surfaces = static_cast<DwordVector12*>(
-        sector_collect_surfaces_00473420(slot + 0xdcu, nullptr, query_pos, 1.0f));
+        sector_collect_surfaces_00473420_proof_835(slot + 0xdcu, nullptr, query_pos, 1.0f));
 
     for (U it = surfaces->begin; it != surfaces->end; it += 4u) {
         void* const surf = ptr_from32(load_u32(ptr_from32(it), 0u));
@@ -652,7 +652,7 @@ B __cdecl view_slot_height_query_00461370(
         float normal[3]{};
         surface_get_normal(surf, normal);
         const float* const v0 = surface_get_vertex(surf, 0);
-        const float plane_y = ray_plane_param_0048a060(normal, v0, origin);
+        const float plane_y = ray_plane_param_0048a060_proof_835(normal, v0, origin);
         if (plane_y - 1.0f < target_y) {
             float adjusted = (plane_y - car_y) - 1.0f;
             if (adjusted <= 1.0f) {
@@ -671,7 +671,7 @@ B __cdecl view_slot_height_query_00461370(
 }
 
 // 004618b0..00461a29 (378B)
-void __cdecl view_slot_camera_transform_004618b0(I slot_index) {
+void __cdecl view_slot_camera_transform_004618b0_proof_835(I slot_index) {
     B* const slot = view_slot_table_00627e80 + static_cast<U>(slot_index) * 0x10cu;
     const I mode = load_i16(slot, 0xbcu);
     const auto& preset = view_mode_camera_presets_005cf610[mode];
@@ -687,9 +687,9 @@ void __cdecl view_slot_camera_transform_004618b0(I slot_index) {
     float h_car = world_offset[1];
     float h_cam = world_offset[1];
     const B* const car1 = static_cast<const B*>(ptr_from32(load_u32(slot, 0u)));
-    (void)view_slot_height_query_00461370(
+    (void)view_slot_height_query_00461370_proof_835(
         slot_index, reinterpret_cast<const float*>(car1 + 0x330u), &h_car);
-    (void)view_slot_height_query_00461370(
+    (void)view_slot_height_query_00461370_proof_835(
         slot_index, reinterpret_cast<const float*>(slot + 0x24u), &h_cam);
     if (h_cam < h_car) {
         world_offset[1] = h_cam;
@@ -721,13 +721,13 @@ void __cdecl view_slot_camera_transform_004618b0(I slot_index) {
 }
 
 // 00463260..00463402 (419B)
-void __cdecl view_route_select_00463260(I slot_index) {
+void __cdecl view_route_select_00463260_proof_835(I slot_index) {
     B* const slot = view_slot_table_00627e80 + static_cast<U>(slot_index) * 0x10cu;
     const I base_step = static_cast<I>((1.0f - load_f32(slot, 0xccu)) * 15.0f);
     const B* const car = static_cast<const B*>(ptr_from32(load_u32(slot, 0u)));
     const I car_seg = load_i16(car, 0x08u);
     const B* const road_base = static_cast<const B*>(ptr_from32(load_u32(track_road_data_00628bc0, 0x0cu)));
-    float dot = vec3_dot_00532910(
+    float dot = vec3_dot_00532910_proof_835(
         reinterpret_cast<const float*>(car + 0x37cu),
         reinterpret_cast<const float*>(road_base + car_seg * 0x50 + 0x1c));
     if (application_state_006573e8.word(0x00657430u) != 0u) {
@@ -748,14 +748,14 @@ void __cdecl view_route_select_00463260(I slot_index) {
         }
         I step = (limit > 0) ? 0 : limit;
         while ((limit > 0) ? (step < limit) : (step <= 0)) {
-            if (track_portal_query_004816f0(
+            if (track_portal_query_004816f0_proof_835(
                     track_road_data_00628bc0, nullptr, load_i16(car, 0x08u), step) != nullptr) {
                 limit = step;
                 break;
             }
             ++step;
         }
-        const std::int16_t target_seg = track_segment_advance_004817d0(
+        const std::int16_t target_seg = track_segment_advance_004817d0_proof_835(
             track_road_data_00628bc0, nullptr, load_i16(car, 0x08u), limit - dir, -1);
         store_i16(slot, 0xdcu, target_seg);
         const B* const seg_rec =
@@ -772,12 +772,12 @@ void __cdecl view_route_select_00463260(I slot_index) {
         store_u32(slot, 0x68u, 0u);
     }
 
-    sector_track_step_00474060(
+    sector_track_step_00474060_proof_835(
         slot + 0xdcu, nullptr, reinterpret_cast<const float*>(slot + 0x24u), 1u);
 }
 
 // 00465790..004659df (592B)
-void __cdecl entry_fe_service_00465790(U first, U second) {
+void __cdecl entry_fe_service_00465790_proof_835(U first, U second) {
     frame_reset_word_006280f0 = 0u;
     frame_reset_word_006280ec = 0u;
     frame_reset_word_006280e8 = 0u;
@@ -802,7 +802,7 @@ void __cdecl entry_fe_service_00465790(U first, U second) {
     }
 
     if (load_i16(slot, 0xbcu) == 11) {
-        view_route_select_00463260(static_cast<I>(first));
+        view_route_select_00463260_proof_835(static_cast<I>(first));
     }
 
     store_u8(slot, 0xc1u, 0x32u);
@@ -837,10 +837,10 @@ void __cdecl entry_fe_service_00465790(U first, U second) {
         const B* const net = static_cast<const B*>(startup_network_00628c70);
         if (net != nullptr && load_u32(net, 8u) != 0u && load_u8(net, 0xbfu) == 0u) {
             if (load_u8(net, 0xbdu) == 0u) {
-                view_slot_camera_transform_004618b0(static_cast<I>(first));
+                view_slot_camera_transform_004618b0_proof_835(static_cast<I>(first));
             }
         } else if (static_cast<I>(global_005e99f4) < 2) {
-            view_slot_camera_transform_004618b0(static_cast<I>(first));
+            view_slot_camera_transform_004618b0_proof_835(static_cast<I>(first));
         }
     }
 }
