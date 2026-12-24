@@ -12,7 +12,7 @@ The body consumes ECX as the receiver (`mov edi, ecx`) and ignores EDX. It saves
 2. If the difference is less than 2 it skips the loop; otherwise it sets the count to `difference >> 1`.
 3. Each loop iteration adds 2 to `00628148` and calls `004551e0(00627df0)`, repeating `count` times.
 
-The common tail sign-extends the signed word `00627f5c`, loads `0061bc38` into ECX, calls `0044fcb0(argument)` (stdcall, returns ST0), stores its ST0 result into the pushed stack slot and calls `0044f1a0(value)` (cdecl), cleans the stack, discards the returned ST0, and calls `0044ec80`. It then walks `00468ba0(receiver)`, `00467230(render_display, [receiver+8])`, `004672a0(render_display)`, `00425950([receiver+8])`, `00468ca0(receiver)`, `00425810([receiver+8])`, a second `00467230`/`004672a0` pair, and finally `004680f0(render_display)`. That last EAX is the returned unsigned value; the body ends in a plain `ret`.
+The common tail sign-extends the signed word `00627f5c`, loads `0061bc38` into ECX, calls `0044fcb0(receiver, argument)` (fastcall receiver + one stack arg, `ret 4`, returns ST0), stores its ST0 result into the pushed stack slot and calls `0044f1a0(value)` (cdecl), cleans the stack, discards the returned ST0, and calls `0044ec80`. It then walks `00468ba0(receiver)`, `00467230(render_display, [receiver+8])`, `004672a0(render_display)`, `00425950([receiver+8])`, `00468ca0(receiver)`, `00425810([receiver+8])`, a second `00467230`/`004672a0` pair, and finally `004680f0(render_display)`. That last EAX is the returned unsigned value; the body ends in a plain `ret`.
 
 ## ABI
 

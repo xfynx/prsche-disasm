@@ -26,4 +26,4 @@ Attempt 001 passed with all five material controls. After that pass the owner-he
 
 ## Admission
 
-No unowned direct callees and no data-cell owner conflicts. This packet provides the corrected symbol `?startup_vtable_callee_00539ad0@porsche@@YIHPAX00@Z` and leaves the disproved requested symbol `?startup_vtable_callee_00539ad0@porsche@@YIHPAX0@Z` (still used by Run1459) to be corrected in that caller. No startup or gameplay acceptance.
+No unowned direct callees and no data-cell owner conflicts. This packet provides the corrected symbol `?startup_vtable_callee_00539ad0@porsche@@YIHPAX00@Z`. Run1459 was subsequently aligned to this ABI (and its `00539f40` caller declaration to the 15-byte body's plain `ret`) and re-proved PASS at attempt 009 (`local/experiments/v2-startup-vtable-434490-1459/009/receipt.json`). No startup or gameplay acceptance.

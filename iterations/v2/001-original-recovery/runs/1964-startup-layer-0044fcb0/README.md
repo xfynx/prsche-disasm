@@ -34,4 +34,4 @@ Data-cell owner conflicts recorded for `00657430`: admitted canonical `porsche/a
 
 ## Admission
 
-No unowned direct callees and no new data owner. This packet provides the corrected symbol `?sink_0044fcb0@porsche@@YIMPAX0H@Z`, references proved `0044fc30` and existing `global_00657430`, and leaves the disproved requested symbol `?sink_0044fcb0@porsche@@YGMH@Z` (still declared by Run1669) to be corrected in that caller before pairing. No startup or gameplay acceptance.
+No unowned direct callees and no new data owner. This packet provides the corrected symbol `?sink_0044fcb0@porsche@@YIMPAX0H@Z`, references proved `0044fc30` and existing `global_00657430`. Run1669 was subsequently aligned to this ABI and re-proved PASS at attempt 003 (`local/experiments/v2-layer-004689c0-1669/003/receipt.json`). No startup or gameplay acceptance.
