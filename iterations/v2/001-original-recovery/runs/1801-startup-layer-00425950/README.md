@@ -1,0 +1,58 @@
+# Run1801: startup layer 00425950
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 1223-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 012: PASS, 31 mutations detected.
+
+One 1223-byte body at `00425950..00425e16` (body hash `e690cc2bafc68a958f20cc099ad271d2a71b071b1b5d3290d7a6dd22a96671e2`), the requested `?sink_00425950@porsche@@YAXI@Z` (`void __cdecl porsche::sink_00425950(unsigned int)`). The automatic-index extent (1223 bytes) matches the SHA-checked file-backed PE bytes: 380 instructions, one plain `ret` exit at `00425e16`, followed by `0x90` padding and the next function at `00425e20`; no entry overlap in the index and no interior entry. No 3DNow! and no external handler jump. `dumpbin /symbols` confirms the exact requested symbol in both `/Od` and `/O2` body objects. [Scope evidence](scope-evidence.json) pins all instructions, body hash, 102 relocations (85 data operands across 22 distinct cells, 30 direct calls across 17 targets) and the single ret exit.
+
+## Recovered behavior
+
+A startup frame/callback/object refresh routine taking one cdecl stack word (read into EBX at `00425984`); ECX/EDX are not body arguments and the epilogue is a plain `ret`:
+
+1. If `data_0060ca00` is non-zero it returns immediately. Otherwise it reads `render_display_00628130->[+0x70]->[+4]` state's `+4`/`+0x18` dwords into two stack locals, calls `render_driver_set_state15_00537900(state, 0)`, then calls `sink_00467230(render, arg)`, `render_driver_set_state28_00537830(state, 7)`, `sink_00467180(render)`, conditionally `sink_00427b00()` when `data_00657d5c!=0`, `sink_0041a330()`, `sink_004672a0(render)`, a second `sink_00467230(render, arg)`, `render_driver_set_state28_00537830(state, 7)` and `sink_00467180(render)`.
+2. It walks the callback `FrameVector_400*` (`frame_callback_vector_0060c9f4`, 8-byte entries); for entries with byte `+5==0` and byte `+4!=0`, when `startup_sequence_word_00606ac4 > 0x1c0`, it tests `sink_0041e840()` and the entry object's virtual slot `+0x18` (return 2), and when `data_00657424` is 0 or 1 calls virtual slot `+4`.
+3. When `data_00657424==2` and `data_006573e8==9` it dispatches the two simulation objects (`sim_obj_0060ca1c`, `sim_obj_0060ca40`) through virtual slots `+0x18`, conditionally calls slot `+0x14` with argument 1, and calls slot `+4` on both.
+4. It indexes `data_005e8e2c[data_0065741c]`, reads `+0xd30`, and when non-zero, `data_006573e8!=9`, `data_00657424!=2` and `startup_sequence_word_00606ac4 > 0x1c0` calls virtual slot `+4` on `sim_obj_0060ca0c`.
+5. It repeats the render call sequence, walks the callback vector again (calling virtual slot `+0x18`, checking return 3 and the `data_00657424`/`data_006573e8` condition, then slot `+0x14` with argument 2), walks the compact `FrameVector_400*` (`frame_compact_vector_0060c9c4`): if its count is non-zero and the first object's virtual slot `+0x18` is non-zero, tests virtual slot `+0x0c` (AL) and on false shifts the 8-byte entries down one slot, decrements the descriptor end pointer by 8, and calls slot `+0x14` with argument 1 on the new first entry. When the compact list is empty it may call `sink_00425e20(0)`.
+6. It calls `sink_0042d490`/`sink_0042d4b0`/`sink_0042d4a0` on `sim_obj_0060ca58` according to the compact count, dispatches `sim_obj_0060ca54` slot `+0x18` and `sim_obj_0060ca68` slot `+0x14`, feeds the two saved state locals to `render_driver_set_state28_00537830`/`render_driver_set_state15_00537900`, then when the gates allow walks `application_player_table_005e8c24` (count `data_0065807c`) counting objects whose `+0x42c` is non-zero, compares with `data_0060ca04`, and on mismatch calls `sink_004aae50`, updates `data_0060ca04`, and calls `sink_00429820(sim_obj_0060ca50)`, `sink_00431830(sim_obj_0060ca1c)` and `sink_00431840(sim_obj_0060ca1c)`. When `data_006573e8==3` it finishes with `sink_00427c70()`.
+
+## ABI and state ownership
+
+The requested mangling matches the body; no ABI correction was needed. Owner declarations are in [startup_layer_00425950_1801_owner.hpp](startup_layer_00425950_1801_owner.hpp).
+
+Canonical `porsche/` declarations reused: `render_display_00628130` (`porsche/render_startup.hpp`, `RenderDisplay*`) and `startup_sequence_word_00606ac4` (`porsche/startup_sequence.hpp`, `std::uint32_t`). Provided/owned callees reused: `render_driver_set_state15_00537900` and `render_driver_set_state28_00537830` (admitted bridges, Run797/1052/1775), `sink_00467230` (Run1769), `sink_00467180`/`sink_004672a0` (Run1669/1775).
+
+- `0060c9c4` / `0060c9f4`: reused admitted `frame_compact_vector_0060c9c4` / `frame_callback_vector_0060c9f4` (`FrameVector_400*`). **Owner conflicts recorded:** Run1568 `data_0060c9c4[0x400]` and `data_0060c9f4[0x400]`.
+- `0060ca00`: new exact byte cell `data_0060ca00` (body reads `byte ptr`). **Owner conflicts recorded:** admitted bridge pointer `data_0060ca00` (`3PAIA`), Run1568 `data_0060ca00[0x400]`.
+- `0060ca04`: new exact dword cell `data_0060ca04` (body reads/writes dword). **Owner conflicts recorded:** admitted bridge pointer `data_0060ca04` (`3PAIA`), Run1568/Run1688 `data_0060ca04[0x400]`.
+- `0060ca0c`, `0060ca1c`, `0060ca40`, `0060ca50`, `0060ca54`, `0060ca58`, `0060ca68`: reused admitted bridge `sim_obj_0060...` (`VirtualDeleteSlot0_400*`). **Owner conflicts recorded:** Run1568 `data_0060... [0x400]` arrays for the same addresses.
+- `005e8c24`: reused `application_player_table_005e8c24[16]` (`void*[]`; Run1501/Run1703). **Owner conflicts recorded:** Run1570/Run1574 pointer binding `void** application_player_table_005e8c24`.
+- `005e8e2c`: reused neutral table `data_005e8e2c[64]` (`std::uint32_t`; Run1688 shape). **Owner conflicts recorded:** admitted bridge `session_ext_primary_list_005e8e2c` (`void**`), Run1287 `session_ext_primary_list_005e8e2c[64]`, Run1429 `startup_object_list_005e8e2c[4]`, Run1568 `data_005e8e2c[0x400]`, Run1678 pointer-array binding.
+- `006573e8`: reused neutral exact dword `data_006573e8` (Run1668/1686/1695). **Owner conflicts recorded:** `application_state_006573e8` arena, `global_006573e8` reference alias, `application_core_address_006573e8` view.
+- `0065741c`: reused neutral exact dword `data_0065741c` (Run1678/1688). **Owner conflicts recorded:** `global_0065741c` reference alias, Run1645 `startup_0065741c`, Run1567/Run1645 arrays, int32/pointer spellings.
+- `00657424`: reused neutral exact dword `data_00657424` (Run1668/1686/1695/Run1726). **Owner conflicts recorded:** `global_00657424` reference alias, Run1568 arrays, int32/pointer spellings.
+- `0065782c` / `00657830`: new exact dword cells `data_0065782c` / `data_00657830`; Ghidra provisional `DAT_0065782c` / `DAT_00657830` int only; no prior owner or conflicting spelling found.
+- `00657d5c`: reused exact dword `data_00657d5c` (Run1658). **Owner conflicts recorded:** canonical `porsche/render_mode.hpp` reference `render_mode_setting_00657d5c`, Run1567 `data_00657d5c[0x400]`.
+- `0065807c`: reused `data_0065807c` (`std::int32_t`; Run1501/Run1703). **Owner conflicts recorded:** admitted original `global_0065807c` reference, admitted bridge `data_0065807c` uint32, Run1085/1138/1139/1186 uint32 spellings.
+- `00628130`: reused canonical `render_display_00628130` (`RenderDisplay*`). **Owner conflicts recorded:** Run1573 `void* nullptr`, Run1556 `void*`, Run1459 `application_core_00628130`, Run1466 `data_00628130`, Run1712 aliases.
+- `00606ac4`: reused canonical `startup_sequence_word_00606ac4` (`std::uint32_t`). **Owner conflicts recorded:** Run1414 `startup_time_00606ac4`, Run1286 `session_cell_00606ac4[4]`, Run1567 `[0x400]`, Run1680 `global_00606ac4` reference.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 012 receipt](../../../../../local/experiments/v2-layer-00425950-1801/012/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 31/31 mutations detected** (`early-branch`, `render-arg1`, `state15-arg`, `state28-arg`, `d7d5c-branch`, `callback-skip`, `threshold-branch`, `1e840-branch`, `virtual-cmp2`, `data7424-branch`, `data73e8-branch`, `sim1c-branch`, `sim40-arg`, `table-field-offset`, `b1ca-branch`, `compact-empty-branch`, `compact-end-step`, `compact-slot14-arg`, `third-skip-branch`, `third-cmp3`, `third-data7424`, `third-data73e8`, `third-slot14-arg`, `call25e20-arg`, `sim58-select`, `data782c-branch`, `ca04-store`, `sim50-select`, `data73e8-3-branch`, `state28-end-arg`, `state15-end-arg`). Four x87 control words `{0x037f, 0x007f, 0x027f, 0x0b7f}` cross 20 scenarios varying the early flag, frame-vector entry flags and lengths (including an empty compact vector at scenarios 1 and 9), proof-only virtual return values (slots `+0x04/+0x0c/+0x14/+0x18` over object ids 10/11/13/20/31/34/35/37), threshold/state gates (`00606ac4`, `006573e8`, `00657424`, `0065782c/30`), table/player fields, and update/skip gates. Each case resets the arena, all global cells, the proof vtables, the fake `RenderDisplay` chain and ordered log, then compares the whole 0x10000-byte arena, global cells, ordered log with arguments and object ids, EAX return, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers. All 30 direct call sites and 85 data-operand occurrences are patched at the pinned relocation offsets; indirect calls go through fixture-initialized vtables.
+
+## Failed attempts and dropped controls
+
+- 001: verify setup failed before compilation (relocation table include had not been generated); directory preserved with no receipt.
+- 002: fixture compile failed because `RenderDisplay`/`FrameVector_400` needed the `porsche::` qualification outside the namespace.
+- 003: link failed with undefined `render_display_00628130` and `startup_sequence_word_00606ac4`; the fixture definitions were added.
+- 004: baseline `od-native` reported `divergence stack balance case=1 scenario=0` because the cdecl caller did not adjust for the pushed argument; added `add esp, 4`.
+- 005: mutation `sim40-arg` was not detected because the `data_00657424==2 && data_006573e8==9` block was never entered; scenario state and sim object ids were adjusted.
+- 006/007: mutation `third-data7424` was not detected because the third callback loop was skipped under the state/compact-vector settings; scenario 5 was given `6573e8=9` and compact emptiness was moved to scenarios 1/9.
+- 008: mutation `third-data73e8` was not detected because callback object ids did not produce virtual return 3 for the `00657424==2` scenarios; entry 2 id was changed to 13.
+- 009: mutation `data782c-branch` required `0065782c==00657830==-1` under the `00657424==1`/`006573e8==9` gate; scenario 5 state was added.
+- 010/011: mutation `ca04-store` was not detected because no scenario reached the player-table update with a different EDI; the player field pattern and scenario 13 gate state were adjusted.
+- Attempt 012 passed all 31 retained mutations. No final controls were dropped (the initial `data782c-branch` anchor was rewritten before proof; it remains in the config).
+
+## Admission
+
+Unowned direct callees admission would expose (12 distinct): `0041a330`, `0041e840`, `00425e20`, `00427b00`, `00427c70`, `00429820`, `0042d490`, `0042d4a0`, `0042d4b0`, `00431830`, `00431840`, `004aae50` (all declared in the owner header). Owner conflicts at `0060c9c4`, `0060c9f4`, `0060ca00`, `0060ca04`, the seven `0060ca...` sim cells, `005e8c24`, `005e8e2c`, `006573e8`, `0065741c`, `00657424`, `00657d5c`, `0065807c`, `00628130` and `00606ac4` remain recorded; `0065782c` and `00657830` had no prior owner conflict. No startup or gameplay acceptance.
