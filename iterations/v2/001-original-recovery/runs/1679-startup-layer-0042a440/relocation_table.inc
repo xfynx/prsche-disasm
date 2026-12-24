@@ -1,0 +1,41 @@
+// Generated relocation table from scope-evidence.json. Do not edit.
+// Call offsets are opcode offsets (scope relocation offset - 1); data offsets
+// are immediate offsets. Every data and call relocation is listed.
+static const PatchData kDataPatches[] = {
+    {0x021, 0x005b2d40, reinterpret_cast<const void*>(&porsche::data_005b2d40)},
+    {0x02a, 0x005b2d44, reinterpret_cast<const void*>(&porsche::data_005b2d44)},
+    {0x02f, 0x005e8e50, reinterpret_cast<const void*>(&porsche::application_object_heap_name_005e8e50)},
+    {0x043, 0x00619784, reinterpret_cast<const void*>(&porsche::render_display_actual_width_00619784)},
+    {0x04a, 0x005b2d4c, reinterpret_cast<const void*>(&porsche::data_005b2d4c)},
+    {0x053, 0x005b2d48, reinterpret_cast<const void*>(&porsche::data_005b2d48)},
+    {0x05a, 0x005b2b00, reinterpret_cast<const void*>(&porsche::data_005b2b00)},
+    {0x067, 0x00619788, reinterpret_cast<const void*>(&porsche::render_display_actual_height_00619788)},
+    {0x082, 0x005b2600, reinterpret_cast<const void*>(&porsche::sky_select_three_005b2600)},
+    {0x088, 0x005b23f0, reinterpret_cast<const void*>(&porsche::audio_voice_selector_scale_005b23f0)},
+    {0x0c0, 0x005b2d4c, reinterpret_cast<const void*>(&porsche::data_005b2d4c)},
+    {0x0cb, 0x005b2d48, reinterpret_cast<const void*>(&porsche::data_005b2d48)},
+    {0x11c, 0x005b2d4c, reinterpret_cast<const void*>(&porsche::data_005b2d4c)},
+    {0x122, 0x005b2d48, reinterpret_cast<const void*>(&porsche::data_005b2d48)},
+    {0x175, 0x005b2d48, reinterpret_cast<const void*>(&porsche::data_005b2d48)},
+    {0x17e, 0x005b2d4c, reinterpret_cast<const void*>(&porsche::data_005b2d4c)},
+};
+static const PatchCall kCallPatches[] = {
+    {0x014, 0x0041e160, reinterpret_cast<void*>(porsche::callee_0041e160)},
+    {0x01a, 0x00536da0, reinterpret_cast<void*>(porsche::callee_00536da0)},
+    {0x037, 0x0041a510, reinterpret_cast<void*>(porsche::sink_0041a510)},
+    {0x08e, 0x005a0f98, reinterpret_cast<void*>(porsche::audio_stream_ftol_005a0f98)},
+    {0x09e, 0x0059ef90, reinterpret_cast<void*>(porsche::startup_network_allocate_0059ef90)},
+    {0x0b3, 0x0041e160, reinterpret_cast<void*>(porsche::callee_0041e160)},
+    {0x0b9, 0x00536da0, reinterpret_cast<void*>(porsche::callee_00536da0)},
+    {0x0d3, 0x0041b140, reinterpret_cast<void*>(porsche::sink_0041b140)},
+    {0x0ea, 0x005a0f98, reinterpret_cast<void*>(porsche::audio_stream_ftol_005a0f98)},
+    {0x0fa, 0x0059ef90, reinterpret_cast<void*>(porsche::startup_network_allocate_0059ef90)},
+    {0x10f, 0x0041e160, reinterpret_cast<void*>(porsche::callee_0041e160)},
+    {0x115, 0x00536da0, reinterpret_cast<void*>(porsche::callee_00536da0)},
+    {0x130, 0x0041b140, reinterpret_cast<void*>(porsche::sink_0041b140)},
+    {0x147, 0x005a0f98, reinterpret_cast<void*>(porsche::audio_stream_ftol_005a0f98)},
+    {0x153, 0x0059ef90, reinterpret_cast<void*>(porsche::startup_network_allocate_0059ef90)},
+    {0x168, 0x0041e160, reinterpret_cast<void*>(porsche::callee_0041e160)},
+    {0x16e, 0x00536da0, reinterpret_cast<void*>(porsche::callee_00536da0)},
+    {0x188, 0x0041b140, reinterpret_cast<void*>(porsche::sink_0041b140)},
+};

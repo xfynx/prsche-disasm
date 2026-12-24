@@ -1,0 +1,247 @@
+// One 451-byte body at 00431860 versus the original PE bytes.
+// Original: ECX is the receiver pointer (returned in EAX), EDX is ignored and
+// no stack argument is consumed. The body resolves seven IDs through
+// 0041e160/00536da0, calls 0041a510 with the receiver and seven stack words,
+// stamps vtable literals 0x5b3210/0x5b3208 into receiver/vtable fields,
+// stores five resolved words in receiver fields, obtains a pair through
+// 0041b100, adds data cells 005b31e0/005b31e4, selects either of two branches
+// around a 0x7b0-byte allocation selected by 006577e4, calls 0042e8b0 with
+// the allocated block and eight stack words, allocates a 0x6c-byte block,
+// calls 00436860 with that block as receiver, stores the result in
+// receiver+0x1e8 and returns the receiver. Every cell and call is patched;
+// arena, cells, ordered log, used registers, x87 state and live stack are
+// compared.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00431860_1680.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+static B arena[0x10000];
+static U scenario, cases, test_cw, target, g_self;
+static U log_words[1024], log_count;
+static U idx1e160, idx536d, idxb100, idxalloc, idx36860;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static void word(U v) { if (log_count < 1024) log_words[log_count] = v; ++log_count; }
+static void require(bool ok, const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+
+namespace porsche {
+std::uint32_t data_005b31e0;
+std::uint32_t data_005b31e4;
+std::uint32_t data_005b31e8[16];
+std::uint32_t data_005b31f8[16];
+std::uint32_t data_006577e4;
+char application_object_heap_name_005e8e50[32];
+
+unsigned int __cdecl callee_0041e160() {
+    U i = idx1e160++;
+    U r = 0x431e0000u + scenario * 0x101u + i * 0x1111u;
+    word(0x0041e160u); word(i); word(r);
+    return r;
+}
+unsigned int __cdecl callee_00536da0(void* first, void* second) {
+    U i = idx536d++;
+    U r = 0x536d0000u + scenario * 0x77u + i * 0x2222u + (A(first) & 0xffffu) + (A(second) & 0x1fu);
+    word(0x00536da0u); word(A(first)); word(A(second)); word(i); word(r);
+    return r;
+}
+void __fastcall sink_0041a510(void* self, void* unused_edx,
+        std::uint32_t a1, std::uint32_t a2, std::uint32_t a3, std::uint32_t a4,
+        std::uint32_t a5, std::uint32_t a6, std::uint32_t a7) {
+    word(0x0041a510u); word(A(self)); word(A(unused_edx));
+    word(a1); word(a2); word(a3); word(a4); word(a5); word(a6); word(a7);
+}
+void* __fastcall sink_0041b100(void* self, void* unused_edx, std::uint32_t* out) {
+    U i = idxb100++;
+    word(0x0041b100u); word(A(self)); word(A(unused_edx)); word(A(out));
+    require(out != nullptr, "sink_0041b100 out");
+    out[0] = 0x11000000u + scenario * 7u + log_count;
+    out[1] = 0x22000000u + scenario * 11u + log_count * 3u + i;
+    word(out[0]); word(out[1]);
+    return out;
+}
+void* __cdecl startup_network_allocate_0059ef90(std::uint32_t bytes) {
+    U idx = idxalloc++;
+    word(0x0059ef90u); word(bytes); word(idx);
+    if ((scenario % 5u == 0u && idx == 0u) || (scenario % 5u == 1u && idx == 1u)) return nullptr;
+    return arena + 0x2000u + idx * 0x140u + (scenario % 4u) * 0x40u;
+}
+unsigned int __fastcall sink_0042e8b0(void* self, void* unused_edx,
+        std::uint32_t a1, std::uint32_t a2, std::uint32_t a3, std::uint32_t a4,
+        std::uint32_t a5, std::uint32_t a6, std::uint32_t a7, std::uint32_t a8) {
+    word(0x0042e8b0u); word(A(self)); word(A(unused_edx));
+    word(a1); word(a2); word(a3); word(a4); word(a5); word(a6); word(a7); word(a8);
+    if (unused_edx) {
+        const U* p = static_cast<const U*>(unused_edx);
+        word(p[0]); word(p[1]); word(p[2]); word(p[3]);
+    } else {
+        word(0); word(0); word(0); word(0);
+    }
+    return 0x42e80000u + scenario * 13u + log_count;
+}
+void* __fastcall sink_00436860(void* self, void* unused_edx) {
+    U i = idx36860++;
+    void* r = arena + 0x3000u + scenario * 0x20u + i * 0x10u;
+    word(0x00436860u); word(A(self)); word(A(r));
+    return r;
+}
+}
+
+struct State {
+    U c31e0, c31e4, c577e4;
+    U a31e8[16], a31f8[16];
+    B name[32];
+};
+struct R {
+    US cw, sw, top;
+    U before, after, result, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1, logn;
+    U logs[1024];
+    B live0[10], live1[10];
+};
+static R gr;
+static B saved_arena[sizeof arena];
+static State saved_cells;
+static U saved_logn;
+
+static void snapshot_state(State& st) {
+    std::memset(&st, 0, sizeof st);
+    st.c31e0 = porsche::data_005b31e0;
+    st.c31e4 = porsche::data_005b31e4;
+    st.c577e4 = porsche::data_006577e4;
+    for (U i = 0; i < 16u; ++i) {
+        st.a31e8[i] = porsche::data_005b31e8[i];
+        st.a31f8[i] = porsche::data_005b31f8[i];
+    }
+    std::memcpy(st.name, porsche::application_object_heap_name_005e8e50, 32);
+}
+
+static void init() {
+    U s = 0x9e3779b9u * scenario + 0x431860a5u;
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    porsche::data_005b31e0 = 0x31000000u + scenario * 0x101u;
+    porsche::data_005b31e4 = 0x32000000u + scenario * 0x203u;
+    for (U i = 0; i < 16u; ++i) {
+        porsche::data_005b31e8[i] = 0x31e80000u + scenario * 0x100u + i * 3u;
+        porsche::data_005b31f8[i] = 0x31f80000u + scenario * 0x100u + i * 5u;
+    }
+    porsche::data_006577e4 = (scenario & 1u) ? 0u : (1u + scenario);
+    for (U i = 0; i < 32u; ++i)
+        porsche::application_object_heap_name_005e8e50[i] = static_cast<char>('A' + ((scenario + i) % 26u));
+    porsche::application_object_heap_name_005e8e50[31] = 0;
+    g_self = A(arena + 0x7000u + scenario * 0x200u);
+    idx1e160 = 0;
+    idx536d = 0;
+    idxb100 = 0;
+    idxalloc = 0;
+    idx36860 = 0;
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, g_self
+        mov edx, 0x22222222
+        mov eax, 0x5a5a5a5a
+        call dword ptr [target]
+        mov gr.result, eax
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 && gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1, "nonvolatile registers");
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init(); invoke(original); R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    snapshot_state(saved_cells);
+    saved_logn = gr.logn;
+    init(); invoke(cpp); R b = gr;
+    State cur;
+    snapshot_state(cur);
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(!std::memcmp(&saved_cells, &cur, sizeof cur), "cell state");
+    require(a.logn == saved_logn && b.logn == saved_logn, "log count");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs), "ordered call log");
+    require(a.result == b.result, "return register");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after && a.ebx0 == b.ebx0
+        && a.esi0 == b.esi0 && a.edi0 == b.edi0 && a.ebp0 == b.ebp0, "entry state");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+static U rd(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_00431860@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        require(rd(pages + p.off) == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8 && 0x00431860u + p.off + 5 + rd(pages + p.off + 1) == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario) run(pages, reinterpret_cast<void*>(&porsche::callee_00431860));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00431860_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
