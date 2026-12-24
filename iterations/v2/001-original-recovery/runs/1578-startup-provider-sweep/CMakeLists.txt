@@ -65,5 +65,5 @@ target_sources(porsche_game_entry_bridges PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../1556-startup_layer_004876e0/startup_layer_004876e0_1556.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../1557-startup_layer_004706c0/startup_layer_004706c0_1557.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../1558-startup_layer_00407290/startup_layer_00407290_1558.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/../1574-startup-data-owners-corrected/startup_data_corrected.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../1855-startup-data-canonical-owners/startup_data_corrected.cpp"
 )
