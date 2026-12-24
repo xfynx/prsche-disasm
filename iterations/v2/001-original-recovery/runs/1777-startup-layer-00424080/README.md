@@ -1,0 +1,27 @@
+# Run1777: startup layer 00424080
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 402-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: PASS, 13 mutations detected.
+
+One 402-byte body at `00424080..00424211` (index extent `body_bytes=402`, checked against the SHA-checked file-backed PE bytes, ends with `ret 0x10` at `0042420f..00424211`), the requested `?sink_00424080@porsche@@YIPAXPAX0IIII@Z` (`void* __fastcall porsche::sink_00424080(void*, void*, unsigned int, unsigned int, unsigned int, unsigned int)`). `dumpbin /symbols` confirms the exact requested symbol in both the `/Od` and `/O2` body objects. No index overlap, no interior entry, no 3DNow!, no absolute data operands, and no external jumps beyond the nine listed direct calls. [Scope evidence](scope-evidence.json) pins all instructions, body hash and nine call relocations.
+
+## Recovered behavior
+
+A red-black-tree leaf insertion/fixup helper. ECX (`self`) points to a tree header whose first dword is the sentinel node; EDX is ignored; stack words are `a1` (output-slot pointer), `a2` (allocate-left flag), `a3` (existing parent/node or sentinel), `a4` (value source pointer). It either enters the existing-node path (`a3 == *self` or `a2 != 0` allocate branch) or compares `[a4]`/`[a4+4]` with `[a3+0x10]`/`[a3+0x14]` through `sink_00424330` (negative result also takes the allocate branch). It allocates `0x2c` bytes via `application_context_member_storage_004211d0(0x2c, 0)`, constructs the value at `block+0x10` via `sink_00424390`, links the new leaf into either `a3+0xc` (right) or `a3+8` (left), updates the sentinel root/leftmost/rightmost links, and initializes the new node's parent/zero links and red color. It then runs the red-black fixup loop over parent/uncle/grandparent colors, recoloring or calling `scene_rb_tree_rotate_left_00424220`/`scene_rb_tree_rotate_right_00424270` at the four zig/line cases. Finally it sets the root color byte to black via the sentinel root slot, increments `[self+4]`, stores the new node pointer at `[a1]`, and returns `a1` in EAX with `ret 0x10`. The full instruction stream is preserved verbatim in [the source](startup_layer_00424080_1777.cpp).
+
+## State ownership
+
+Owner declarations are in [startup_layer_00424080_1777_owner.hpp](startup_layer_00424080_1777_owner.hpp). Canonical `porsche/` declaration reused: `004211d0` `application_context_member_storage_004211d0(uint32 bytes, uint32 mode)` (`porsche/application_context_base.hpp`, admitted `porsche_original.lib` definition). Recorded conflict: `004211d0` is also defined as `scene_slot_object_004211d0` at the same VA in the admitted bridge library and Run702/Run706.
+
+Owned callees reused: `00424220` `scene_rb_tree_rotate_left_00424220(void* node, void** root)` (concurrent Run1765 packet spelling) and `00424270` `scene_rb_tree_rotate_right_00424270(void* node, void** root)` (concurrent Run1766 packet spelling), both cdecl `YAXPAXPAPAX@Z` and currently unresolved in the a1754 bridge library. New unowned transport callees: `00424330` `sink_00424330(four uint32)` cdecl returning signed int; `00424390` `sink_00424390(void* receiver, void* unused_edx, const void* parent)` fastcall with plain `ret 4`. No data cells are referenced; all state lives through the caller-supplied tree/node/value pointers and the fixture arena.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-layer-00424080-1777/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 13/13 mutations detected** (`a2-load`, `compare-arg2`, `compare-arg3`, `compare-branch`, `pathA-link-offset`, `pathB-link-offset`, `leftmost-write`, `zero-seed`, `new-right-zero`, `new-color`, `count-step`, `root-color`, `output-store`). Four x87 control words `{0x037f,0x007f,0x027f,0x0b7f}` cross 20 scenarios spanning 14 tree/insertion shapes: empty/sentinel insertion, black-parent immediate exit, path A right-link with/without rightmost update, path B left-link with/without leftmost update, compare-negative path B, red parent with red uncle recolor, both left/right zig and line rotation cases with black or null uncle, parent-right mirror rotations, and depth-2/depth-3 recolor loop continuation. The fixture clears stack-below before each invocation, resets the whole arena tree/sentinel/output/source state and counters, patches all nine calls, and compares the whole arena, ordered call log with arguments, EAX/ECX/EDX, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+## Failed attempts and dropped controls
+
+Attempt 001 failed the `root-branch` mutation (`jne L_00424080_094` -> `je`) with an access violation (`0xC0000005`) on a rotated sentinel/root state; the control was dropped. Attempt 002 passed all 13 retained material controls. Config dropped no non-unique anchors.
+
+## Admission
+
+Unowned callees admission would expose: `00424330`, `00424390` (2). `00424220` and `00424270` have concurrent Run1765/Run1766 provider packets but are not yet in the a1754 bridge library; `004211d0` resolves to the canonical admitted `application_context_member_storage_004211d0` definition (conflict with `scene_slot_object_004211d0` recorded). No data cells. No startup or gameplay acceptance.

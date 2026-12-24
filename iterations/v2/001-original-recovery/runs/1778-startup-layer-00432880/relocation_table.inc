@@ -1,0 +1,32 @@
+// Generated relocation table from scope-evidence.json. Do not edit.
+static const PatchData kDataPatches[] = {
+    {0x09a, 0x00628130, reinterpret_cast<const void*>(&porsche::render_display_00628130)},
+    {0x0db, 0x0060d4d4, reinterpret_cast<const void*>(&porsche::data_0060d4d4)},
+    {0x0ed, 0x00619784, reinterpret_cast<const void*>(&porsche::render_display_actual_width_00619784)},
+    {0x0f3, 0x00619788, reinterpret_cast<const void*>(&porsche::render_display_actual_height_00619788)},
+};
+static const PatchCall kCallPatches[] = {
+    {0x013, 0x004207e0, reinterpret_cast<void*>(porsche::sink_004207e0)},
+    {0x01b, 0x00420bf0, reinterpret_cast<void*>(porsche::sink_00420bf0)},
+    {0x028, 0x004342e0, reinterpret_cast<void*>(porsche::sink_004342e0)},
+    {0x046, 0x00466e90, reinterpret_cast<void*>(porsche::callee_00466e90)},
+    {0x04c, 0x0059f050, reinterpret_cast<void*>(porsche::application_release_0059f050)},
+    {0x054, 0x00420c20, reinterpret_cast<void*>(porsche::sink_00420c20)},
+    {0x061, 0x00420990, reinterpret_cast<void*>(porsche::sink_00420990)},
+    {0x06e, 0x00420c20, reinterpret_cast<void*>(porsche::sink_00420c20)},
+    {0x07b, 0x00420990, reinterpret_cast<void*>(porsche::sink_00420990)},
+    {0x088, 0x00420c20, reinterpret_cast<void*>(porsche::sink_00420c20)},
+    {0x093, 0x00420c20, reinterpret_cast<void*>(porsche::sink_00420c20)},
+    {0x0ce, 0x004672f0, reinterpret_cast<void*>(porsche::sink_004672f0)},
+    {0x115, 0x0041e160, reinterpret_cast<void*>(porsche::callee_0041e160)},
+    {0x11b, 0x00536da0, reinterpret_cast<void*>(porsche::callee_00536da0)},
+    {0x12a, 0x00431400, reinterpret_cast<void*>(porsche::sink_00431400)},
+    {0x12f, 0x004205a0, reinterpret_cast<void*>(porsche::sink_004205a0)},
+    {0x136, 0x00420990, reinterpret_cast<void*>(porsche::sink_00420990)},
+    {0x143, 0x00420990, reinterpret_cast<void*>(porsche::sink_00420990)},
+    {0x158, 0x004205c0, reinterpret_cast<void*>(porsche::sink_004205c0)},
+    {0x177, 0x005a0f98, reinterpret_cast<void*>(porsche::audio_stream_ftol_005a0f98)},
+    {0x18b, 0x00420990, reinterpret_cast<void*>(porsche::sink_00420990)},
+    {0x1a0, 0x004205a0, reinterpret_cast<void*>(porsche::sink_004205a0)},
+    {0x1b5, 0x005a0f98, reinterpret_cast<void*>(porsche::audio_stream_ftol_005a0f98)},
+};

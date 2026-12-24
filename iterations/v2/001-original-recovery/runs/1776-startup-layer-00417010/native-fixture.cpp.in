@@ -1,0 +1,302 @@
+// One 320-byte body at 00417010 versus the original PE bytes.
+// Original: unsigned int __cdecl sink_00417010(void); cdecl no stack args.
+// All direct calls and absolute data operands are patched; arena road/list/
+// registry objects and all admitted global cells are initialized per scenario.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00417010_1776.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+static B arena[0x10000];
+static U scenario, cases, test_cw, target;
+static U g_ecx, g_edx;
+static U log_words[4096], log_count;
+static U idx6ac0;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void wrf32(void* p, float f) { std::memcpy(p, &f, 4); }
+static void word(U v) { if (log_count < 4096) log_words[log_count] = v; ++log_count; }
+static void require(bool ok, const char* why) {
+    if (!ok) { std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario); std::fflush(stdout); ExitProcess(10); }
+}
+
+namespace porsche {
+void* track_road_data_00628bc0 = nullptr;
+std::int32_t session_ext_primary_count_005e8ae8 = 0;
+const float session_tick_scalar_005b2460 = 2.0f;
+std::int32_t session_ext_speed_mode_006573f0 = 0;
+void* session_ext_primary_list_005e8e2c[16] = {};
+std::uint32_t frame_reset_word_00606a8c = 0;
+std::uint32_t audio_queue_tail_00657300 = 0;
+void* route_object_registry_005e8c00[16] = {};
+std::uint32_t audio_queue_head_00656ae4 = 0;
+std::int32_t frame_audio_primary_handle_006573a8 = 0;
+std::int32_t frame_audio_secondary_handle_006573ac = 0;
+std::uint32_t startup_sequence_word_00606ac4 = 0;
+std::uint32_t application_audio_source_storage_005e8bfc[16] = {};
+ApplicationStateArena application_state_006573e8;
+
+unsigned int __cdecl callee_00416ac0(std::uint32_t arg) {
+    U i = idx6ac0++;
+    U r = 0x416ac000u + scenario * 0x101u + i * 0x13u;
+    word(0x00416ac0u); word(arg); word(r); word(i);
+    return r;
+}
+} // namespace porsche
+
+struct State {
+    U road; int count; U scalarbits; int speed; U list[16]; U freset; U tail;
+    U registry[16]; U head; int hA; int hB; U seq; U aud[16]; U state0;
+};
+static State saved_state, cur_state;
+static B saved_arena[sizeof arena];
+
+static void snap(State& st) {
+    st.road = rd32(&porsche::track_road_data_00628bc0);
+    st.count = porsche::session_ext_primary_count_005e8ae8;
+    st.scalarbits = rd32(&porsche::session_tick_scalar_005b2460);
+    st.speed = porsche::session_ext_speed_mode_006573f0;
+    for (U i = 0; i < 16u; ++i) st.list[i] = rd32(&porsche::session_ext_primary_list_005e8e2c[i]);
+    st.freset = porsche::frame_reset_word_00606a8c;
+    st.tail = porsche::audio_queue_tail_00657300;
+    for (U i = 0; i < 16u; ++i) st.registry[i] = rd32(&porsche::route_object_registry_005e8c00[i]);
+    st.head = porsche::audio_queue_head_00656ae4;
+    st.hA = porsche::frame_audio_primary_handle_006573a8;
+    st.hB = porsche::frame_audio_secondary_handle_006573ac;
+    st.seq = porsche::startup_sequence_word_00606ac4;
+    for (U i = 0; i < 16u; ++i) st.aud[i] = porsche::application_audio_source_storage_005e8bfc[i];
+    st.state0 = porsche::application_state_006573e8.words_[0];
+}
+
+static void clear_stack_below() {
+    volatile B pad[0x400];
+    for (U i = 0; i < sizeof pad; ++i) pad[i] = 0;
+}
+
+static const U sc_roadx[20] = {
+    0x00000100u, 0xffffff80u, 0x00000320u, 0u, 0xfffffc00u,
+    17u, 0x00001000u, 0xffffff00u, 0x00000021u, 0xfffff000u,
+    0x00000005u, 0x00000400u, 0xfffff800u, 10u, 99u,
+    0x00002000u, 0xffffffc0u, 0x00000123u, 7u, 0x00000800u
+};
+static const U sc_count[20] = {
+    0u, 1u, 2u, 3u, 4u, 0xffffffffu, 2u, 2u, 2u, 3u,
+    4u, 1u, 0u, 2u, 3u, 4u, 0xffffffffu, 0u, 1u, 2u
+};
+static const U sc_seq[20] = {
+    1u, 65u, 1u, 65u, 1u, 2u, 0u, 0xffffffc1u, 1u, 65u,
+    1u, 65u, 1u, 1u, 65u, 1u, 0xffffffc1u, 65u, 1u, 2u
+};
+static const U sc_freset[20] = {
+    0u, 0u, 0u, 0u, 1u, 0u, 0u, 0u, 0u, 0u,
+    2u, 0u, 0u, 0u, 0u, 5u, 0u, 0u, 0u, 0u
+};
+static const U sc_route[20] = {
+    0u, 0xffffffffu, 1u, 2u, 3u, 0u, 4u, 2u, 0u, 3u,
+    4u, 0u, 0u, 2u, 1u, 3u, 0u, 2u, 0u, 4u
+};
+static const U sc_state[20] = {
+    0u, 3u, 1u, 3u, 0u, 2u, 3u, 0u, 1u, 3u,
+    2u, 0u, 3u, 1u, 0u, 3u, 2u, 0u, 1u, 3u
+};
+static const U sc_head[20] = {
+    0u, 5u, 0u, 7u, 0u, 0u, 9u, 0u, 3u, 4u,
+    7u, 0u, 0u, 4u, 0u, 0u, 6u, 0u, 2u, 0u
+};
+static const U sc_tail[20] = {
+    0u, 5u, 0u, 2u, 0u, 3u, 9u, 0u, 4u, 0u,
+    7u, 0u, 0u, 4u, 0u, 0u, 6u, 0u, 2u, 0u
+};
+static const int sc_hA[20] = {
+    -1, -1, -1, 0, -1, -1, -1, 3, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+};
+static const int sc_hB[20] = {
+    -1, -1, 0, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+};
+static const int sc_speed[20] = {
+    4, -2, 10, 0, 3, 5, -1, 2, 7, 1,
+    6, -3, 0, 4, 8, 2, 9, 5, 3, 1
+};
+
+static void init() {
+    U s = 0x417010a5u + scenario * 0x9e3779b9u;
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    U roadx = sc_roadx[scenario];
+    porsche::track_road_data_00628bc0 = arena + 0x0000u;
+    wr32(arena + 0x0000u + 4u, roadx);
+    porsche::session_ext_primary_count_005e8ae8 = static_cast<int>(sc_count[scenario]);
+    int speed = sc_speed[scenario];
+    porsche::session_ext_speed_mode_006573f0 = speed;
+    porsche::startup_sequence_word_00606ac4 = sc_seq[scenario];
+    porsche::frame_reset_word_00606a8c = sc_freset[scenario];
+    porsche::audio_queue_tail_00657300 = sc_tail[scenario];
+    porsche::audio_queue_head_00656ae4 = sc_head[scenario];
+    porsche::frame_audio_primary_handle_006573a8 = sc_hA[scenario];
+    porsche::frame_audio_secondary_handle_006573ac = sc_hB[scenario];
+    for (U i = 0; i < 16u; ++i) {
+        porsche::session_ext_primary_list_005e8e2c[i] = nullptr;
+        porsche::route_object_registry_005e8c00[i] = nullptr;
+        porsche::application_audio_source_storage_005e8bfc[i] = 0u;
+    }
+    porsche::application_audio_source_storage_005e8bfc[0] = sc_route[scenario];
+    porsche::application_state_006573e8.words_[0] = sc_state[scenario];
+
+    for (U i = 0; i < 6u; ++i) {
+        B* node = arena + 0x1000u + i * 0x1000u;
+        porsche::session_ext_primary_list_005e8e2c[i] = node;
+        float threshold = static_cast<float>(speed);
+        float delta = static_cast<float>((static_cast<int>(i + scenario) % 3) - 1) * 0.75f;
+        if ((scenario + i) % 4u == 0u) delta = -1.5f;
+        wrf32(node + 0xaf8u, threshold + delta);
+        wr32(node + 0xb54u, 0x54540000u + scenario);
+        wr32(node + 0xb58u, 0x58580000u + scenario);
+    }
+    for (U i = 0; i < 6u; ++i) {
+        B* node = arena + 0x6000u + i * 0x1000u;
+        porsche::route_object_registry_005e8c00[i] = node;
+        U low = ((scenario + i) % 4u == 0u) ? 1u : (2u + ((scenario + i) % 3u));
+        wr32(node + 0xb50u, low);
+        U mode = (scenario + i) % 5u;
+        U base = 0x00000200u;
+        if (mode == 1u) base = 0xffffff00u;
+        else if (mode == 2u) base = 0xfffffd00u;
+        else if (mode == 3u) base = 0xfffffe80u;
+        else if (mode == 4u) base = 0xffffff80u;
+        wr32(node + 0xb14u, base);
+    }
+
+    g_ecx = 0x33330000u + scenario * 0x17u;
+    g_edx = 0x55550000u + scenario * 0x1du;
+    idx6ac0 = 0;
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx, ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1, logn;
+    U logs[4096];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    clear_stack_below();
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, g_ecx
+        mov edx, g_edx
+        mov eax, 0x5a5a5a5a
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+        mov esp, gr.before
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 && gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1, "nonvolatile registers");
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    snap(saved_state);
+    std::memcpy(saved_arena, arena, sizeof arena);
+    require(log_count <= 4096u, "log overflow");
+    init();
+    invoke(cpp);
+    R b = gr;
+    snap(cur_state);
+    require(log_count <= 4096u, "log overflow");
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(!std::memcmp(&saved_state, &cur_state, sizeof saved_state), "cell state");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs), "ordered call log");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx, "return/register state");
+    require(a.cw == b.cw && (a.sw & 0x383f) == (b.sw & 0x383f) && a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_00417010@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x00417010u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0, "cache flush");
+    const unsigned short modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_00417010));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00417010_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
