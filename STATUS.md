@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The canonical flat working project is **[game/](game/README.md)** (`game/CMakeLists.txt`, `game/manifest.json`, `game/dinput.def`, `game/src/`, `game/proofs/`), built incrementally in `local/builds/v2/game`; no new per-run/consolidation CMake chains are created. Its current shared build measures **111 unresolved names / 150 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Runs2232-2235 are integrated (`004430a0`, `00468ca0`, `004a0110`, `004a8120`) with new BSS cell `startup_audio_state_00655d60[0x1f0]`: 4 closed, 9 exposed dependency bodies (`00443730`, `00539480`, `004275a0`, `004654a0`, `0049fe60`, `004a7080`, `004a7660`, `004a7dc0`, `004a8380`). Runs2228-2231, 2236-2251 proof workers remain in progress.
+Updated 2026-12-25. The canonical flat working project is **[game/](game/README.md)** (`game/CMakeLists.txt`, `game/manifest.json`, `game/dinput.def`, `game/src/`, `game/proofs/`), built incrementally in `local/builds/v2/game`; no new per-run/consolidation CMake chains are created. Its current shared build measures **112 unresolved names / 152 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Runs2236-2239 are integrated (`00419f90`, `005aed60`, `0044bbe0`, `00456310`) with supporting data cells (`0060c7f4`, `005b2838..005b2854`, `005e663c`, shape-loader strings): 4 closed, 5 exposed (`0044bf40`, `0044c5d0`, `0056e3e0`, `0059f3a0`, `0059f440`). Runs2228-2231, 2240-2251 proof workers remain in progress.
 
 ## Original binary analysis
 

@@ -1,0 +1,413 @@
+// One 387-byte body at 00456310 versus the original PE bytes.
+// Original: void* __fastcall sink_00456310(void* self, void* unused_edx,
+//   void* out, void* hint, void* node, const void* key): ECX tree wrapper
+//   ([self]=header sentinel, [self+4]=count), EDX ignored, four stack dwords
+//   (out, hint, node, key) consumed by RET 0x10, returns out pointer in EAX.
+// Inserts an allocated 0x18-byte node left or right of node (or as root when
+// node==header, hint!=0, or key<node key), copies the key pair, links the new
+// node into the sentinel/root pointers, rebalances parent/uncle colours through
+// 00424220/00424270 rotations, blackens the root, increments the count and
+// stores the new node at *out. Every direct call is asserted and patched.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00456310_2239.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x4000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U g_self, g_out, g_hint, g_node, g_key, g_in_edx, g_in_eax;
+static U g_alloc_ptr;
+static U g_stack_base;
+static U log_words[512], log_count;
+
+static U A(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static void wr32(U off, U v) {
+    std::memcpy(arena + off, &v, 4);
+}
+static U rd32(const void* p) {
+    U v;
+    std::memcpy(&v, p, 4);
+    return v;
+}
+static U stack_delta(U v) {
+    return (v >= g_stack_base - 0x4000u && v <= g_stack_base + 0x4000u)
+        ? (v - g_stack_base) : 0xfffffff0u;
+}
+static U arena_delta(U v) {
+    const U base = A(arena);
+    return (v >= base && v < base + sizeof arena) ? (v - base) : 0xfffffff0u;
+}
+static bool in_arena(U v, U n) {
+    const U base = A(arena);
+    return v >= base && v + n >= v && v + n <= base + sizeof arena;
+}
+static void word(U v) {
+    if (log_count < 512u) log_words[log_count] = v;
+    ++log_count;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info) {
+    std::printf("fault at %08x code=%08x case=%u scenario=%u\n",
+        A(reinterpret_cast<const void*>(info->ExceptionRecord->ExceptionAddress)),
+        info->ExceptionRecord->ExceptionCode, cases, scenario);
+    std::fflush(stdout);
+    ExitProcess(11);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+namespace porsche {
+void* __cdecl application_context_member_storage_004211d0(
+    std::uint32_t bytes, std::uint32_t mode) {
+    word(0x004211d0u);
+    word(bytes);
+    word(mode);
+    word(arena_delta(g_alloc_ptr));
+    return reinterpret_cast<void*>(static_cast<std::uintptr_t>(g_alloc_ptr));
+}
+void __cdecl scene_rb_tree_rotate_left_00424220(void* node, void** root) {
+    word(0x00424220u);
+    word(arena_delta(A(node)));
+    word(arena_delta(A(root)));
+    word(in_arena(A(root), 4u) ? rd32(root) : 0xdeadbeefu);
+}
+void __cdecl scene_rb_tree_rotate_right_00424270(void* node, void** root) {
+    word(0x00424270u);
+    word(arena_delta(A(node)));
+    word(arena_delta(A(root)));
+    word(in_arena(A(root), 4u) ? rd32(root) : 0xdeadbeefu);
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn;
+    U logs[512];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov g_stack_base, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        push dword ptr [g_key]
+        push dword ptr [g_node]
+        push dword ptr [g_hint]
+        push dword ptr [g_out]
+        mov ecx, dword ptr [g_self]
+        mov edx, dword ptr [g_in_edx]
+        mov eax, dword ptr [g_in_eax]
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static const U kSelfOff = 0x0700u;
+static const U kHeadOff = 0x0800u;
+static const U kN0 = 0x0900u; // primary parent/search node
+static const U kN1 = 0x0a00u; // grandparent
+static const U kN2 = 0x0b00u; // uncle
+static const U kN3 = 0x0c00u; // great-grandparent
+static const U kN4 = 0x0d00u; // root / other node
+
+static void set_node(U off, U color, U parent_off, U left_off, U right_off,
+    U key0, U key1) {
+    wr32(off + 0x00u, color);
+    wr32(off + 0x04u, parent_off ? A(arena + parent_off) : 0u);
+    wr32(off + 0x08u, left_off ? A(arena + left_off) : 0u);
+    wr32(off + 0x0cu, right_off ? A(arena + right_off) : 0u);
+    wr32(off + 0x10u, key0);
+    wr32(off + 0x14u, key1);
+}
+static void set_header(U root_off, U left_off, U right_off, U color) {
+    wr32(kHeadOff + 0x00u, color);
+    wr32(kHeadOff + 0x04u, root_off ? A(arena + root_off) : 0u);
+    wr32(kHeadOff + 0x08u, left_off ? A(arena + left_off) : 0u);
+    wr32(kHeadOff + 0x0cu, right_off ? A(arena + right_off) : 0u);
+    wr32(kHeadOff + 0x10u, 0u);
+    wr32(kHeadOff + 0x14u, 0u);
+}
+
+static void init() {
+    U s = 0x00456310u ^ ((scenario + 1u) * 0x9e3779b9u) ^ (test_cw << 11);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    const U n = scenario % 20u;
+    const U alloc_off = 0x2000u + (n % 4u) * 0x100u;
+    const U out_off = 0x3000u + (n % 4u) * 4u;
+    const U key_off = 0x3100u + (n % 4u) * 8u;
+    // Clear a safe prefix of the working area so unused links are null.
+    for (U off = 0x0700u; off < 0x0e00u; off += 4u) wr32(off, 0u);
+    wr32(kSelfOff + 0x00u, A(arena + kHeadOff));
+    wr32(kSelfOff + 0x04u, 0x10u + n);
+    wr32(kHeadOff, 0u);
+    g_alloc_ptr = A(arena + alloc_off);
+    g_out = A(arena + out_off);
+    g_key = A(arena + key_off);
+    wr32(out_off, 0xdeadbeefu);
+    U key0 = 0x100u + n, key1 = 0x2000u + n * 3u;
+    U hint = 0u;
+    U node_off = kN0;
+    node_off = kN0; // default existing node
+    set_node(kN0, 1u, kN4, 0u, 0u, 0x500u, 0x5000u);
+    set_node(kN1, 1u, kN3, kN0, 0u, 0x400u, 0x4000u);
+    set_node(kN2, 1u, kN1, 0u, 0u, 0x450u, 0x4500u);
+    set_node(kN3, 1u, 0u, kN1, kN2, 0x300u, 0x3000u);
+    set_node(kN4, 1u, kHeadOff, kN0, kN0, 0x600u, 0x6000u);
+    switch (n) {
+    case 0: // root insertion when node==header (valid sentinel for broken paths)
+        key0 = 0x11110000u; key1 = 0x22220000u; node_off = kHeadOff;
+        set_header(kN4, kN4, kN4, 1u);
+        break;
+    case 1: // left insert under black node that is leftmost
+        key0 = 0x100u; key1 = 0x1111u;
+        set_node(kN0, 1u, kN4, 0u, 0u, 0x500u, 0x5000u);
+        set_header(kN4, kN0, kN4, 0u);
+        break;
+    case 2: // left insert under black node, parent is not leftmost
+        key0 = 0x0100u; key1 = 0x1212u;
+        set_node(kN2, 1u, kN4, 0u, 0u, 0x450u, 0x4500u);
+        set_node(kN0, 1u, kN4, 0u, 0u, 0x500u, 0x5000u);
+        set_header(kN4, kN2, kN4, 0u);
+        break;
+    case 3: // right insert (key >= node) under black rightmost node
+        key0 = 0x500u; key1 = 0x5555u;
+        set_node(kN0, 1u, kN4, 0u, 0u, 0x500u, 0x5000u);
+        set_header(kN4, kN2, kN0, 0u);
+        break;
+    case 4: // right insert under black node, not rightmost
+        key0 = 0x700u; key1 = 0x7777u;
+        set_node(kN0, 1u, kN4, 0u, 0u, 0x500u, 0x5000u);
+        set_header(kN4, kN2, kN4, 0u);
+        break;
+    case 5: // hint!=0 forces left insert despite key>=node key
+        key0 = 0x900u; key1 = 0x9999u; hint = 1u;
+        set_node(kN0, 1u, kN4, 0u, 0u, 0x500u, 0x5000u);
+        set_header(kN4, kN2, kN4, 0u);
+        break;
+    case 6: // left-parent branch, black/null uncle, new is left child: right rotate only
+        key0 = 0x100u; key1 = 0x6666u;
+        set_node(kN1, 0u, kN3, kN0, 0u, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        set_node(kN3, 1u, 0u, kN1, 0u, 0x300u, 0x3000u);
+        set_header(kN4, kN0, kN4, 0u);
+        break;
+    case 7: // left-parent branch, twist: new==parent->right, left+right rotate
+        key0 = 0x700u; key1 = 0x7777u;
+        set_node(kN1, 0u, kN3, kN0, 0u, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        wr32(kN0 + 0x0cu, g_alloc_ptr); // new will be N0.right
+        set_node(kN3, 1u, 0u, kN1, kN0, 0x300u, 0x3000u);
+        set_header(kN3, kN0, kN3, 0u);
+        break;
+    case 8: // left-parent branch, red uncle: recolor and climb to grandparent
+        key0 = 0x100u; key1 = 0x8888u;
+        set_node(kN1, 0u, kN3, kN0, kN2, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        set_node(kN2, 0u, kN1, 0u, 0u, 0x450u, 0x4500u);
+        set_node(kN3, 1u, 0u, kN1, kN4, 0x300u, 0x3000u);
+        set_header(kN4, kN0, kN4, 0u);
+        break;
+    case 9: // left-parent branch, non-null black uncle: rotate right only
+        key0 = 0x100u; key1 = 0x9999u;
+        set_node(kN1, 0u, kN3, kN0, kN2, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        set_node(kN2, 1u, kN1, 0u, 0u, 0x450u, 0x4500u);
+        set_node(kN3, 1u, 0u, kN1, kN4, 0x300u, 0x3000u);
+        set_header(kN4, kN0, kN4, 0u);
+        break;
+    case 10: // right-parent branch, twist: new==parent->left, right+left rotate
+        key0 = 0x100u; key1 = 0xaaaaa;
+        set_node(kN1, 0u, kN3, 0u, kN0, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        set_node(kN3, 1u, 0u, kN1, kN4, 0x300u, 0x3000u);
+        set_header(kN3, kN2, kN0, 0u);
+        break;
+    case 11: // right-parent branch, black/null uncle, new is right child: left rotate only
+        key0 = 0x700u; key1 = 0xbbbbu;
+        set_node(kN1, 0u, kN3, 0u, kN0, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        set_node(kN3, 1u, 0u, kN1, kN4, 0x300u, 0x3000u);
+        set_header(kN4, kN2, kN0, 0u);
+        break;
+    case 12: // right-parent branch, red uncle: recolor and climb
+        key0 = 0x700u; key1 = 0xccccu;
+        set_node(kN1, 0u, kN3, kN2, kN0, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        set_node(kN2, 0u, kN1, 0u, 0u, 0x450u, 0x4500u);
+        set_node(kN3, 1u, 0u, kN1, kN4, 0x300u, 0x3000u);
+        set_header(kN4, kN2, kN0, 0u);
+        break;
+    case 13: // right-parent branch, non-null black uncle: rotate left only
+        key0 = 0x700u; key1 = 0xdddcu;
+        set_node(kN1, 0u, kN3, kN2, kN0, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        set_node(kN2, 1u, kN1, 0u, 0u, 0x450u, 0x4500u);
+        set_node(kN3, 1u, 0u, kN1, kN4, 0x300u, 0x3000u);
+        set_header(kN4, kN2, kN0, 0u);
+        break;
+    case 14: // equal key takes right branch and left<new? checks rightmost update
+        key0 = 0x500u; key1 = 0xeeeeu;
+        set_node(kN0, 1u, kN4, 0u, 0u, 0x500u, 0x5000u);
+        set_header(kN4, kN2, kN0, 0u);
+        break;
+    case 15: // key 0xffffffff vs node key 0 takes right branch
+        key0 = 0xffffffffu; key1 = 0xfffffff0u;
+        set_node(kN0, 1u, kN4, 0u, 0u, 0x00000000u, 0x5000u);
+        set_header(kN4, kN2, kN4, 0u);
+        break;
+    case 16: // key 0 vs node key 0xffffffff takes left branch
+        key0 = 0x00000000u; key1 = 0x80000000u;
+        set_node(kN0, 1u, kN4, 0u, 0u, 0xffffffffu, 0x5000u);
+        set_header(kN4, kN0, kN4, 0u);
+        break;
+    case 17: // root insertion with old root present; branch overwrites sentinel
+        key0 = 0x12345678u; key1 = 0x9abcdef0u; node_off = kHeadOff;
+        set_header(kN4, kN0, kN0, 1u);
+        break;
+    case 18: // red parent left branch, high key with hint forcing left
+        key0 = 0x80000000u; key1 = 0x18181818u; hint = 3u;
+        set_node(kN1, 0u, kN3, kN0, 0u, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        set_node(kN3, 1u, 0u, kN1, kN4, 0x300u, 0x3000u);
+        set_header(kN4, kN0, kN4, 0u);
+        break;
+    case 19: // right-parent branch, null uncle, new left child toggled by key
+        key0 = 0x100u; key1 = 0x19191919u;
+        set_node(kN1, 0u, kN3, kN2, kN0, 0x400u, 0x4000u);
+        set_node(kN0, 0u, kN1, 0u, 0u, 0x500u, 0x5000u);
+        set_node(kN2, 1u, kN1, 0u, 0u, 0x450u, 0x4500u);
+        set_node(kN3, 1u, 0u, kN1, kN4, 0x300u, 0x3000u);
+        set_header(kN4, kN2, kN0, 1u);
+        break;
+    }
+    wr32(key_off + 0u, key0);
+    wr32(key_off + 4u, key1);
+    g_self = A(arena + kSelfOff);
+    g_node = A(arena + node_off);
+    g_hint = hint;
+    g_in_edx = 0x6d000000u ^ (n * 0x01010101u) ^ (test_cw << 4);
+    g_in_eax = 0x5c000000u ^ (n * 0x01020305u) ^ test_cw;
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(a.logn == b.logn && a.logn <= 512u &&
+            !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered log and arguments");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "return and scratch registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+static void patch_call(B* p, U base, U off, U expected, U target) {
+    require(p[off] == 0xe8u, "raw call opcode");
+    U disp;
+    std::memcpy(&disp, p + off + 1, 4);
+    require(base + off + 5 + disp == expected, "raw call identity");
+    U rel = target - (reinterpret_cast<U>(p) + off + 5);
+    std::memcpy(p + off + 1, &rel, 4);
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(fault_report);
+    static B original[] = { @BODY_00456310@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    patch_call(pages, 0x00456310u, 0x29u, 0x004211d0u,
+               A(reinterpret_cast<void*>(&porsche::application_context_member_storage_004211d0)));
+    patch_call(pages, 0x00456310u, 0x57u, 0x004211d0u,
+               A(reinterpret_cast<void*>(&porsche::application_context_member_storage_004211d0)));
+    patch_call(pages, 0x00456310u, 0xecu, 0x00424220u,
+               A(reinterpret_cast<void*>(&porsche::scene_rb_tree_rotate_left_00424220)));
+    patch_call(pages, 0x00456310u, 0x10bu, 0x00424270u,
+               A(reinterpret_cast<void*>(&porsche::scene_rb_tree_rotate_right_00424270)));
+    patch_call(pages, 0x00456310u, 0x13bu, 0x00424270u,
+               A(reinterpret_cast<void*>(&porsche::scene_rb_tree_rotate_right_00424270)));
+    patch_call(pages, 0x00456310u, 0x15au, 0x00424220u,
+               A(reinterpret_cast<void*>(&porsche::scene_rb_tree_rotate_left_00424220)));
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const US modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_00456310));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00456310_2239_original_x86_vs_cpp=PASS cases=%u\n",
+        cases);
+    return 0;
+}

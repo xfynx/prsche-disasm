@@ -95,6 +95,25 @@ float data_0061bcbc = 0.0f;
 
 // 00655d60..00655f4f BSS startup audio state (Run2235 004a8120).
 std::uint8_t startup_audio_state_00655d60[0x1f0] = {};
+// 0060c7f4 BSS counter and 005b2838..005b2854 read-only float constants (Run2236).
+std::uint32_t data_0060c7f4 = 0;
+extern const std::uint32_t data_005b2838 = 0x00000000u;
+extern const std::uint32_t data_005b283c = 0x00000000u;
+extern const std::uint32_t data_005b2840 = 0x3f800000u;
+extern const std::uint32_t data_005b2844 = 0x00000000u;
+extern const std::uint32_t data_005b2848 = 0x3f800000u;
+extern const std::uint32_t data_005b284c = 0x3f800000u;
+extern const std::uint32_t data_005b2850 = 0x00000000u;
+extern const std::uint32_t data_005b2854 = 0x3f800000u;
+
+// 005e663c pointer cell and shape-loader diagnostic strings (Run2237).
+extern const char string_005c2448[] = ".fsh";
+extern const char string_005c2450[] = "SHAPE_loadfile - UNABLE TO LOAD FILE %s\n";
+extern const char string_005c247c[] = "\\real\\cmn\\loadshp.c";
+extern const char string_005c2490[] =
+    "SHAPE_loadfile - '%s' UNRECOGNIZED SHAPEFILE SIGNATURE.\n"
+    "FOUND '%4.4s'. REQUIRES '%s'.  USE GX TO CONVERT?  ie GX %s -fsh\n";
+const char* data_005e663c = string_005c2448;
 
 // 005e5094 file-backed .data dword 0x42617365 (Run2225 004772f0).
 std::uint32_t data_005e5094 = 0x42617365u;
