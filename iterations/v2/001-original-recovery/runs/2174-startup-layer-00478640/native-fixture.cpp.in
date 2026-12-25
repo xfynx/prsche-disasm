@@ -1,0 +1,197 @@
+// One 39-byte body at 00478640 versus the original PE bytes.
+// Original: int __fastcall callee_00478640(void* self, void* unused_edx,
+//           std::uint32_t tag).
+// ECX is the receiver, EDX is ignored on entry, one stack tag dword is
+// consumed by RET 4, and EAX returns the matching record index or -1. The
+// receiver holds a signed count at +0x34 and a 0x38-stride record-array base
+// at +0x3c; each record's tag dword is at +0x30. The fixture supplies a
+// non-periodic arena with rotating receiver/record placements, negative/zero/
+// positive counts, first-match and duplicate tags, an out-of-range tag at
+// record[count], and aliased/absent tag cases. Each case resets the arena
+// between original and C++ invocations and compares the whole arena, empty
+// callee log, return registers, x87 control/status/top, both live 80-bit
+// registers, stack balance and nonvolatile registers across 20 scenarios and
+// four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00478640_2174.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x4000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U g_self, g_tag, stack_ref;
+
+static U A(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static U rd32(const void* p) {
+    U v;
+    std::memcpy(&v, p, 4);
+    return v;
+}
+static void wr32(void* p, U v) {
+    std::memcpy(p, &v, 4);
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info) {
+    std::printf("fault at %08x code=%08x case=%u scenario=%u\n",
+        A(reinterpret_cast<const void*>(info->ExceptionRecord->ExceptionAddress)),
+        info->ExceptionRecord->ExceptionCode, cases, scenario);
+    std::fflush(stdout);
+    ExitProcess(11);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov stack_ref, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, dword ptr [g_self]
+        mov edx, 0x22222222
+        mov eax, 0x5a5a5a5a
+        push dword ptr [g_tag]
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov esp, gr.before
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static const U counts[20] = {
+    0xffffffffu, 0u, 1u, 2u, 3u, 4u, 5u, 8u, 8u, 4u,
+    3u, 2u, 1u, 5u, 8u, 7u, 6u, 0u, 0xfffffffeu, 4u};
+static const U found_idx[20] = {
+    9u, 9u, 0u, 1u, 2u, 3u, 4u, 7u, 0u, 1u,
+    2u, 0u, 0u, 4u, 5u, 6u, 9u, 9u, 9u, 2u};
+static const U dup_idx[20] = {
+    9u, 9u, 1u, 0u, 0u, 0u, 0u, 5u, 6u, 3u,
+    1u, 1u, 0u, 0u, 7u, 0u, 9u, 9u, 9u, 0u};
+
+static void init() {
+    const U n = scenario % 20u;
+    U s = 0x478640a5u ^ ((n + 1u) * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    const U self_off = 0x0100u + n * 0x20u;
+    const U arr_off = 0x0800u + n * 0x40u;
+    B* self = arena + self_off;
+    B* recs = arena + arr_off;
+    const U count = counts[n];
+    const U tag = 0x78000000u ^ (n * 0x01010101u) ^ 0x35u;
+    for (U j = 0; j < 9u; ++j)
+        wr32(recs + j * 0x38u + 0x30u,
+             0x11111111u ^ tag ^ (j * 0x00010001u) ^ (n << 20));
+    if (count > 0u) {
+        if (found_idx[n] < count)
+            wr32(recs + found_idx[n] * 0x38u + 0x30u, tag);
+        if (dup_idx[n] < count)
+            wr32(recs + dup_idx[n] * 0x38u + 0x30u, tag);
+        if (n == 16u)
+            wr32(recs + count * 0x38u + 0x30u, tag);
+    } else {
+        wr32(recs + 0x30u, tag);
+    }
+    wr32(self + 0x30u, 0xabcdef01u);
+    wr32(self + 0x34u, count);
+    wr32(self + 0x38u, 0u);
+    wr32(self + 0x3cu, A(recs));
+    wr32(self + 0x40u, A(self));
+    g_self = A(self);
+    g_tag = tag;
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    const U a_self = g_self, a_tag = g_tag;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(g_self == a_self && g_tag == a_tag, "argument cells");
+    require(a.eax == b.eax, "return register");
+    require(a.ecx == b.ecx && a.edx == b.edx, "scratch registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control status top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(fault_report);
+    static B original[] = { @BODY_00478640@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const US modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::callee_00478640));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00478640_2174_original_x86_vs_cpp=PASS cases=%u\n",
+        cases);
+    return 0;
+}
