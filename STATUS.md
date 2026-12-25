@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The latest measured shared build is **Run2022** ([README](iterations/v2/001-original-recovery/runs/2022-startup-data-owners-22/README.md)): **224 unresolved names / 296 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2035 is building to consolidate 47 committed body packets (Runs1970-2026) on top of Run2022; Run1969 added previously omitted committed bodies (1582-1585, 1789-1792) and network-options Run977.
+Updated 2026-12-25. The latest measured shared build is **Run2036** ([README](iterations/v2/001-original-recovery/runs/2036-startup-data-owners-23/README.md)): **168 unresolved names / 234 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2036 followed Run2035b's consolidation of 48 committed body packets (Runs1970-2026); it closed 40 names (38 data, 2 aliased functions) and exposed only `network_module_006acff8`. Run2041 is building to consolidate 12 more committed body packets (Runs2027-2034, 2037-2040).
 
 ## Original binary analysis
 
@@ -9,6 +9,6 @@ Updated 2026-12-25. The latest measured shared build is **Run2022** ([README](it
 
 ## Recovered game
 
-Run1969 -> Run2022 progression reduced the measured linker frontier from 304 to 224 names (105 closed; Run2022 added 89 same-VA `/alternatename` directives and data/descriptor definitions). Linker-visible duplicate owners remain 0/0; five source-level storage-split clusters remain documented. Platform replacements (D3D8 -> DXVK/d8vk, audio -> OpenAL/FAudio, input -> SDL, Bink -> FFmpeg) are approved for reached open platform subsystems instead of manual recompilation. Host-ineligible bodies: 3DNow! `0059cd70`/`0059d040` deferred, mid-function labels `005a107d`/`005a2a2d`.
+Run2036 -> Run2022 progression reduced the measured linker frontier from 304 to 168 names (Run2022 added 89 same-VA `/alternatename` directives and data/descriptor definitions; Run2035b consolidated 48 body packets; Run2036 closed 40 more names). Linker-visible duplicate owners remain 0/0; five source-level storage-split clusters remain documented. Platform replacements (D3D8 -> DXVK/d8vk, audio -> OpenAL/FAudio, input -> SDL, Bink -> FFmpeg) are approved for reached open platform subsystems instead of manual recompilation. Host-ineligible bodies: 3DNow! `0059cd70`/`0059d040` deferred, mid-function labels `005a107d`/`005a2a2d`.
 
 The [active plan](iterations/v2/001-original-recovery/PLAN.md) owns the next tasks and command history. No executable, startup, renderer or gameplay acceptance is claimed yet.
