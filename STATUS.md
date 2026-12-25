@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The latest measured shared build is **Run2135** ([README](iterations/v2/001-original-recovery/runs/2135-startup-body-batch-consolidation-14/README.md)): **131 unresolved names / 182 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2135 consolidated 16 committed body packets (Runs2100-2107, 2113-2120). DO/DP/DQ/DR bodies (Runs2121-2124, 2126-2133, 2136-2139) and the Run1451/five-caller 00466a90/0041c740 fastcall ABI alignments are committed. Run2140 is building to consolidate those 16 packets and alignments; active workers DS/DT recover Runs2141-2148.
+Updated 2026-12-25. The latest measured shared build is **Run2140** ([README](iterations/v2/001-original-recovery/runs/2140-startup-body-batch-consolidation-15/README.md)): **135 unresolved names / 184 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2140 consolidated DO/DP/DQ/DR packets and the 00466a90/0041c740 fastcall ABI alignments. Run2153 is building to consolidate Runs2082-2085 (DF) and Run963's `00438210` leaf; active workers DS/DT/DU/DV recover Runs2141-2152 and 2154-2157.
 
 ## Original binary analysis
 
