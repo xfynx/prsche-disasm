@@ -1,0 +1,299 @@
+// One 194-byte body at 005a5563 versus the original PE bytes.
+// Original: unsigned int __cdecl time_value_005a5563(unsigned int year,
+//     unsigned int month, unsigned int day, unsigned int hour,
+//     unsigned int minute, unsigned int second, unsigned int status).
+// Seven cdecl stack dwords, plain RET (caller cleans 0x1c). Validates
+// year-1900 in [70,138], computes day-of-year from the month table at
+// 005e6244 plus day (leap increment when (year-1900)%4==0 and month>2), calls
+// 005ac154, converts to seconds with zone bias 005e6160 and epoch constant
+// 0x7c558180, conditionally adds DST bias 005e6168 for status==1 or status==-1
+// with 005e6164!=0 and 005ac409 returning non-zero, and returns EAX or -1.
+// The fixture resets the month table and three time cells, the stubs' return
+// state, arena and log between original and C++ invocations, patches all four
+// data operands and both calls, and compares the whole arena, ordered log,
+// EAX/ECX/EDX, x87 control/status/top, live 80-bit registers, stack balance
+// and nonvolatile registers across 20 scenarios and four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_005a5563_2226.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x4000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target, log_count;
+static U log_words[256];
+static U g_stack_base;
+static U g_year, g_month, g_day, g_hour, g_minute, g_second, g_status;
+static U g_ecx, g_edx, g_in_eax, g_ac409_ret;
+
+static U A(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static U sd(const void* p) { return A(p) - g_stack_base; }
+static bool safe_stack(const void* p) {
+    if (!p) return false;
+    const U d = g_stack_base - A(p);
+    return d >= 0x20u && d <= 0x300u;
+}
+static void word(U v) {
+    if (log_count < 256u) log_words[log_count] = v;
+    ++log_count;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info) {
+    std::printf("fault at %08x code=%08x case=%u scenario=%u\n",
+        A(reinterpret_cast<const void*>(info->ExceptionRecord->ExceptionAddress)),
+        info->ExceptionRecord->ExceptionCode, cases, scenario);
+    std::fflush(stdout);
+    ExitProcess(11);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+namespace porsche {
+std::int32_t month_day_table_005e6244[14] = {
+    365, -1, 30, 58, 89, 119, 150, 180, 211, 242, 272, 303, 333, 364};
+std::int32_t time_zone_bias_005e6160 = 28800;
+std::int32_t time_dst_enabled_005e6164 = 1;
+std::int32_t time_dst_bias_005e6168 = -3600;
+
+void __cdecl callee_005ac154(void) {
+    word(0x005ac154u);
+}
+
+unsigned int __cdecl callee_005ac409(void* out) {
+    word(0x005ac409u);
+    word(sd(out));
+    if (safe_stack(out)) {
+        U* p = static_cast<U*>(out);
+        for (U i = 0; i < 8u; ++i)
+            p[i] = 0x33000000u + scenario * 0x100u + i * 0x11u +
+                (test_cw & 0x1fu);
+        word(p[0]);
+        word(p[7]);
+    } else {
+        word(0xdead0001u);
+    }
+    word(g_ac409_ret);
+    return g_ac409_ret;
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn;
+    U logs[256];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov g_stack_base, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        push dword ptr [g_status]
+        push dword ptr [g_second]
+        push dword ptr [g_minute]
+        push dword ptr [g_hour]
+        push dword ptr [g_day]
+        push dword ptr [g_month]
+        push dword ptr [g_year]
+        mov ecx, dword ptr [g_ecx]
+        mov edx, dword ptr [g_edx]
+        mov eax, dword ptr [g_in_eax]
+        call dword ptr [target]
+        add esp, 0x1c
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x005a5563u ^ ((scenario + 1u) * 0x9e3779b9u) ^ (test_cw << 7);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    static const U years[20] = {
+        1970u, 2038u, 1969u, 2039u, 0u, 0xffffffffu, 1972u, 1972u,
+        1973u, 2000u, 2000u, 2000u, 2000u, 2000u, 1999u, 2016u,
+        2017u, 1980u, 1998u, 2037u};
+    static const U months[20] = {
+        1u, 12u, 1u, 1u, 1u, 1u, 2u, 3u, 3u, 7u,
+        7u, 7u, 7u, 7u, 12u, 2u, 3u, 8u, 5u, 11u};
+    static const U days[20] = {
+        1u, 31u, 15u, 15u, 1u, 1u, 29u, 1u, 1u, 4u,
+        4u, 4u, 4u, 4u, 31u, 29u, 1u, 15u, 10u, 30u};
+    static const U hours[20] = {
+        0u, 23u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u,
+        9u, 10u, 11u, 12u, 13u, 14u, 15u, 16u, 17u, 18u};
+    static const U minutes[20] = {
+        0u, 59u, 10u, 11u, 12u, 13u, 14u, 15u, 16u, 17u,
+        18u, 19u, 20u, 21u, 22u, 23u, 24u, 25u, 26u, 27u};
+    static const U seconds[20] = {
+        0u, 59u, 28u, 29u, 30u, 31u, 32u, 33u, 34u, 35u,
+        36u, 37u, 38u, 39u, 40u, 41u, 42u, 43u, 44u, 45u};
+    static const U status[20] = {
+        0u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0xffffffffu,
+        0xffffffffu, 0xffffffffu, 2u, 0xffffffffu, 1u, 0xffffffffu,
+        0u, 1u, 0xffffffffu, 0u};
+    static const U dst_enabled[20] = {
+        1u, 0u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u,
+        0u, 1u, 1u, 2u, 1u, 1u, 1u, 1u, 1u, 1u};
+    static const U ac409_ret[20] = {
+        0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0x80000000u,
+        0x12345678u, 0u, 0xdeadbeefu, 0x80000000u, 0u, 0x55aa55aau,
+        0u, 0u, 0xdeadbeefu, 0u};
+    static const std::int32_t raw_table[14] = {
+        365, -1, 30, 58, 89, 119, 150, 180, 211, 242, 272, 303, 333, 364};
+    for (U i = 0; i < 14u; ++i)
+        porsche::month_day_table_005e6244[i] = raw_table[i] +
+            static_cast<std::int32_t>(scenario * 24u + (test_cw & 7u));
+    porsche::time_zone_bias_005e6160 = 28800 +
+        static_cast<std::int32_t>(scenario * 600u) -
+        static_cast<std::int32_t>(test_cw & 0xfu);
+    porsche::time_dst_enabled_005e6164 =
+        static_cast<std::int32_t>(dst_enabled[scenario]);
+    porsche::time_dst_bias_005e6168 = -3600 +
+        static_cast<std::int32_t>(scenario * 120u) +
+        static_cast<std::int32_t>(test_cw & 0xfu);
+    g_year = years[scenario];
+    g_month = months[scenario];
+    g_day = days[scenario];
+    g_hour = hours[scenario];
+    g_minute = minutes[scenario];
+    g_second = seconds[scenario];
+    g_status = status[scenario];
+    g_ecx = 0x2c000000u ^ (scenario * 0x05070901u) ^ (test_cw << 4);
+    g_edx = 0x4d000000u ^ (scenario * 0x01030507u) ^ (test_cw << 5);
+    g_in_eax = 0x3b000000u ^ (scenario * 0x03050701u) ^ (test_cw << 6);
+    g_ac409_ret = ac409_ret[scenario];
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(a.logn == b.logn && a.logn <= 256u &&
+            !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered log and arguments");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "return and scratch registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+static const PatchData kDataPatches[] = {
+    {0x02du, 0x005e6244u, reinterpret_cast<const void*>(
+        &porsche::month_day_table_005e6244)},
+    {0x078u, 0x005e6160u, reinterpret_cast<const void*>(
+        &porsche::time_zone_bias_005e6160)},
+    {0x09au, 0x005e6164u, reinterpret_cast<const void*>(
+        &porsche::time_dst_enabled_005e6164)},
+    {0x0b4u, 0x005e6168u, reinterpret_cast<const void*>(
+        &porsche::time_dst_bias_005e6168)},
+};
+static const PatchCall kCallPatches[] = {
+    {0x03fu, 0x005ac154u, reinterpret_cast<void*>(&porsche::callee_005ac154)},
+    {0x0a5u, 0x005ac409u, reinterpret_cast<void*>(&porsche::callee_005ac409)},
+};
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(fault_report);
+    static B original[] = { @BODY_005A5563@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x005a5563u + p.off + 5 + disp == p.va,
+                "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages,
+            sizeof original) != 0, "cache flush");
+    const US modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::time_value_005a5563));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_005a5563_2226_original_x86_vs_cpp=PASS cases=%u\n",
+                cases);
+    return 0;
+}

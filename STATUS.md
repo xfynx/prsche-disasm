@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The canonical flat working project is **[game/](game/README.md)** (`game/CMakeLists.txt`, `game/manifest.json`, `game/dinput.def`, `game/src/`, `game/proofs/`), built incrementally in `local/builds/v2/game`; no new per-run/consolidation CMake chains are created. Its current shared build measures **97 unresolved names / 135 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Runs2209-2212 integrated (`00419f50`, `00455260`, `004520a0`, `0043f6e0`) and added BSS cell `0061bcbc` (4 closed, 1 exposed: `00419f90`); Runs2220-2231 proof workers remain in progress.
+Updated 2026-12-25. The canonical flat working project is **[game/](game/README.md)** (`game/CMakeLists.txt`, `game/manifest.json`, `game/dinput.def`, `game/src/`, `game/proofs/`), built incrementally in `local/builds/v2/game`; no new per-run/consolidation CMake chains are created. Its current shared build measures **107 unresolved names / 146 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Runs2220-2227 integrated (`0045a330`, `00488cc0`, `0045d1a0`, `0045d030`, `00476280`, `004772f0`, `005a5563`, `0047ab70`) with supporting data cells `00628c4c`, `005e5094`, `005e6244`, `005e6160/64/68`: 8 closed, 18 newly exposed callees (mostly `0047xxx`/`005acxxx`); Runs2228-2239 proof workers remain in progress.
 
 ## Original binary analysis
 

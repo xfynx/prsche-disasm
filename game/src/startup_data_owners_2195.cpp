@@ -79,6 +79,8 @@ std::uint32_t data_00628b60 = 0;
 std::uint32_t* data_00628b64 = nullptr;
 void* data_00628b68 = nullptr;
 void* data_00628b6c = nullptr;
+// 00628c4c is a 4-byte loader-zero .data/BSS counter (Run2221 00488cc0).
+std::uint32_t data_00628c4c = 0;
 
 // 006c02fc/006c0400[260] multibyte classification cells (Run2213 005a1d75).
 std::uint32_t multibyte_codepage_006c02fc = 0;
@@ -90,6 +92,16 @@ std::uint16_t time_cache_systemtime_006afc98[8] = {};
 
 // 0061bcbc BSS float cell written by Run2211 004520a0.
 float data_0061bcbc = 0.0f;
+
+// 005e5094 file-backed .data dword 0x42617365 (Run2225 004772f0).
+std::uint32_t data_005e5094 = 0x42617365u;
+// 005e6244/005e6160/64/68 file-backed time tables/cells (Run2226 005a5563).
+std::int32_t month_day_table_005e6244[14] = {
+    365, -1, 30, 58, 89, 119, 150, 180, 211, 242, 272, 303, 333, 364
+};
+std::int32_t time_zone_bias_005e6160 = 0x7080;
+std::int32_t time_dst_enabled_005e6164 = 1;
+std::int32_t time_dst_bias_005e6168 = -3600;
 
 // 005b46a8 raw PE 4-dword constant table (Run2216 00475e80).
 std::uint32_t vtable_005b46a8[4] = {
