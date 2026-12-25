@@ -1,0 +1,249 @@
+// One 216-byte body at 0045a720 versus the original PE bytes.
+// Original: std::uint32_t __fastcall callee_0045a720(void* self, void* unused_edx,
+//                                                 float value, std::uint32_t flag).
+// ECX is the receiver self, EDX is ignored, float value at [ebp+8], uint32 flag
+// at [ebp+0xc], ret 8, packed uint32 result in EAX. The body reads the readonly
+// float cells 005b3e68 (sky_blend_scale_005b3e68, 65536.0f) and 005b3e64
+// (data_005b3e64, 0x3649539c) at raw-identity-patched operand offsets 0x09 and
+// 0x34. Each case fills a non-periodic 64 KiB arena with a record table and a
+// receiver object, resets both data cells and the arena between original and
+// C++ invocations, and compares whole arena, stack argument slots written by the
+// body, return registers, x87 control/status/top, both live 80-bit registers,
+// stack balance and nonvolatile registers across 20 scenarios and four x87
+// control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0045a720_2193.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U self_ptr, value_bits, flag_value;
+
+static U A(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static U rd32(const void* p) {
+    U v;
+    std::memcpy(&v, p, 4);
+    return v;
+}
+static void wr32(void* p, U v) {
+    std::memcpy(p, &v, 4);
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info) {
+    std::printf("fault at %08x code=%08x case=%u scenario=%u\n",
+        A(reinterpret_cast<const void*>(info->ExceptionRecord->ExceptionAddress)),
+        info->ExceptionRecord->ExceptionCode, cases, scenario);
+    std::fflush(stdout);
+    ExitProcess(11);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+namespace porsche {
+const float sky_blend_scale_005b3e68 = 65536.0f;
+float data_005b3e64 = 0.0f;
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U slot0, slot1;
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        push dword ptr [flag_value]
+        push dword ptr [value_bits]
+        mov ecx, dword ptr [self_ptr]
+        mov edx, 0x22222222
+        mov eax, 0x5a5a5a5a
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov eax, dword ptr [esp - 8]
+        mov gr.slot0, eax
+        mov eax, dword ptr [esp - 4]
+        mov gr.slot1, eax
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x45a720a5u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    const U table_off = 0x2000u + (scenario % 4u) * 0x200u;
+    const U self_off = 0x400u + (scenario % 8u) * 0x40u;
+    B* table = arena + table_off;
+    B* self = arena + self_off;
+    static const U kThresh[5] = {
+        0x3649539cu, // equal to data_005b3e64: flag decides
+        0x3649539bu, // one ulp below: flag decides
+        0x3649539du, // one ulp above: always blend
+        0x7fc00000u, // unordered NaN: flag decides
+        0x80000000u  // -0.0: below positive threshold, flag decides
+    };
+    static const U kColor[8] = {
+        0x00a1b2c3u, 0x80ff8040u, 0x7f123456u, 0x00ffffffu,
+        0x01000000u, 0xdeadbeefu, 0x1234abcdu, 0x80010203u
+    };
+    const U relation = scenario % 5u;
+    for (U i = 0; i < 7u; ++i) {
+        wr32(table + i * 0x30u + 4u, kThresh[relation]);
+        wr32(table + i * 0x30u + 0x10u, kColor[(scenario + i) % 8u]);
+    }
+    const U idx_a = (scenario * 5u + 2u) % 7u;
+    const U idx_b = (scenario * 3u + 1u) % 7u;
+    wr32(self + 0u, A(table));
+    wr32(self + 8u, idx_a);
+    wr32(self + 0xcu, idx_b);
+    self_ptr = A(self);
+
+    static const U kValue[20] = {
+        0x00000000u, // +0.0 -> 0
+        0x80000000u, // -0.0 -> 0
+        0x37000000u, // 0.5/65536 -> scaled 0.5 (nearest/up differ)
+        0x38200000u, // 2.5/65536 -> scaled 2.5 (nearest/up differ)
+        0xb7c00000u, // -1.5/65536 -> scaled -1.5 (nearest/up differ)
+        0xb7400000u, // -0.75/65536 -> scaled -0.75 (nearest/up differ)
+        0x38d1b717u, // 1e-4 -> scaled 6.5536
+        0x3f7fffffu, // ~1.0 -> scaled 65535.996
+        0x3f800000u, // 1.0 -> scaled 65536 (complement 0)
+        0xbf800000u, // -1.0 -> scaled -65536
+        0x46fffe00u, // 32767 -> scaled 2147418112 (largest positive in-range)
+        0x47000000u, // 32768 -> scaled 2^31 (overflow indefinite)
+        0xc7000000u, // -32768 -> scaled -2^31 (exact INT_MIN)
+        0xc7000100u, // -32769 -> scaled below INT_MIN (overflow indefinite)
+        0x7fc00000u, // NaN
+        0x7f800000u, // +inf
+        0xff800000u, // -inf
+        0x00000001u, // smallest positive subnormal
+        0x3f000000u, // 0.5 -> scaled 32768
+        0x3dcccccdU, // 0.1 -> scaled 6553.6
+    };
+    value_bits = kValue[scenario % 20u];
+    static const U kFlag[20] = {
+        0x00000000u, 0x00000001u, 0x00000100u, 0x80000000u, 0xffffffffu,
+        0xffffff00u, 0x00000001u, 0x000000ffu, 0x00000000u, 0x12345600u,
+        0xdeadbeefu, 0x00000080u, 0x7fffffffu, 0xffffff00u, 0x00000000u,
+        0x00000001u, 0x80000000u, 0x0000ff00u, 0x000000ffu, 0x00000000u
+    };
+    flag_value = kFlag[scenario % 20u];
+    const U raw_threshold = 0x3649539cu;
+    std::memcpy(&porsche::data_005b3e64, &raw_threshold, 4);
+    require(rd32(&porsche::sky_blend_scale_005b3e68) == 0x47800000u,
+            "blend scale raw bits");
+    require(rd32(&porsche::data_005b3e64) == raw_threshold,
+            "threshold cell raw bits");
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    const U a_cell = rd32(&porsche::data_005b3e64);
+    const U a_scale = rd32(&porsche::sky_blend_scale_005b3e68);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(a_cell == rd32(&porsche::data_005b3e64) &&
+            a_scale == rd32(&porsche::sky_blend_scale_005b3e68),
+            "data cells");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "return registers");
+    require(a.slot0 == b.slot0 && a.slot1 == b.slot1, "stack argument slots");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control status top");
+    require(a.sw == b.sw, "x87 full status");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+static void patch_data(B* p, U off, U expected, const void* to) {
+    U oldv;
+    std::memcpy(&oldv, p + off, 4);
+    require(oldv == expected, "raw data identity");
+    U v = A(to);
+    std::memcpy(p + off, &v, 4);
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(fault_report);
+    static B original[] = { @BODY_0045A720@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    patch_data(pages, 0x09u, 0x005b3e68u,
+        reinterpret_cast<const void*>(&porsche::sky_blend_scale_005b3e68));
+    patch_data(pages, 0x34u, 0x005b3e64u,
+        reinterpret_cast<const void*>(&porsche::data_005b3e64));
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const unsigned short modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::callee_0045a720));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_0045a720_2193_original_x86_vs_cpp=PASS cases=%u\n",
+        cases);
+    return 0;
+}
