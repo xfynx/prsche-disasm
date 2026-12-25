@@ -1,0 +1,301 @@
+// One 374-byte body at 00415fc0 versus the original PE bytes.
+// Original: unsigned int __cdecl sink_00415fc0(void). No direct calls. It
+// scans session_ext_primary_count records against the 0x608b38 record table,
+// writes a 1-based match index or zero to each object's +0xb48 and selects the
+// first record whose +0xc flag is nonzero (default sentinel 0x63); then, only
+// when cell 00657420 is nonzero and cell 00657404 equals 1, either forces
+// +0x53c=1.0f on the first two route objects when either has +0xb50==2, or
+// loops over the route count in application_audio_source_storage_005e8bfc and
+// computes each route object's +0x53c from the selected record's +4 float via
+// x87 fsub/fmul/fadd and the 0.0/10.0/1.0/1.1 constants. All globals, tables
+// and arena objects are proof-only transport; every original absolute data
+// operand is asserted and patched to the same fixture target.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00415fc0_2184.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+
+static U A(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static void wr32(void* p, U v) {
+    std::memcpy(p, &v, 4);
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info) {
+    std::printf("fault at %08x code=%08x case=%u scenario=%u\n",
+        A(reinterpret_cast<const void*>(info->ExceptionRecord->ExceptionAddress)),
+        info->ExceptionRecord->ExceptionCode, cases, scenario);
+    std::fflush(stdout);
+    ExitProcess(11);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+float _DAT_005b24a8 = 1.0f;
+
+namespace porsche {
+std::int32_t session_ext_primary_count_005e8ae8;
+void* session_ext_primary_list_005e8e2c[64];
+std::uint32_t application_audio_source_storage_005e8bfc[10];
+std::uint32_t data_00608b38[1024];
+std::uint32_t data_00657420;
+std::uint32_t startup_00657404;
+extern const float rectangle_zero_005b23f8 = 0.0f;
+extern const float session_tick_scalar_005b241c = 10.0f;
+std::uint32_t data_005b27a4 = 0x3f8ccccdu;
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov edx, 0x6d6d0000
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static U rec_key(U r, U n) {
+    return 0x51000000u ^ ((n + 1u) * 0x01010101u) ^
+           (r * 0x00010001u) ^ (test_cw << 6);
+}
+
+static void init() {
+    U s = 0x415fc0a5u ^ ((scenario + 1u) * 0x9e3779b9u) ^ (test_cw << 13);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    const U n = scenario % 20u;
+    static const U gate_tbl[20] = {
+        0u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u,
+        1u, 1u, 1u, 1u, 1u, 1u, 0u, 1u, 1u, 1u};
+    static const U mode_tbl[20] = {
+        1u, 0u, 1u, 1u, 1u, 1u, 1u, 1u, 1u, 1u,
+        3u, 1u, 1u, 1u, 1u, 2u, 1u, 1u, 1u, 1u};
+    static const U branch_tbl[20] = {
+        0u, 0u, 1u, 2u, 0u, 0u, 0u, 0u, 0u, 0u,
+        0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    static const U pcount_tbl[20] = {
+        0u, 3u, 2u, 4u, 0xffffffffu, 0u, 5u, 3u, 2u, 6u,
+        1u, 4u, 3u, 2u, 0u, 5u, 0u, 3u, 4u, 2u};
+    static const U rcount_tbl[20] = {
+        0u, 3u, 1u, 2u, 0xffffffffu, 0u, 4u, 2u, 5u, 3u,
+        0u, 1u, 4u, 2u, 0xfffffffeu, 3u, 0u, 2u, 5u, 1u};
+    static const U first_tbl[20] = {
+        0xffffffffu, 0u, 1u, 2u, 0xffffffffu, 0xffffffffu, 0u, 3u,
+        1u, 4u, 0xffffffffu, 2u, 0u, 5u, 0xffffffffu, 1u,
+        0xffffffffu, 0u, 2u, 3u};
+    static const U rec_bits_tbl[6] = {
+        0x3f000000u, 0x3f800000u, 0x3fc00000u, 0x40000000u,
+        0x3e000000u, 0xbf800000u};
+    static const float delta_tbl[6] = {
+        -0.5f, 0.0f, 0.001f, 0.05f, 1.0f, 2.0f};
+    const U pcount = pcount_tbl[n];
+    const U rcount = rcount_tbl[n];
+    const U first = first_tbl[n];
+    const U prim_base = 0x1000u;
+    const U route_base = 0x8000u;
+    const U stride = 0xc00u;
+    // Reset globals/table to deterministic values.
+    std::memset(porsche::data_00608b38, 0, sizeof porsche::data_00608b38);
+    for (U i = 0; i < 10u; ++i)
+        porsche::application_audio_source_storage_005e8bfc[i] = 0u;
+    for (U i = 0; i < 64u; ++i)
+        porsche::session_ext_primary_list_005e8e2c[i] = nullptr;
+    porsche::session_ext_primary_count_005e8ae8 =
+        static_cast<std::int32_t>(pcount);
+    porsche::data_00657420 =
+        gate_tbl[n] ? (0x1000u ^ (n * 0x0101u) ^ (test_cw << 3)) : 0u;
+    porsche::startup_00657404 = mode_tbl[n];
+    // Record table: records 0..5 and sentinel record 99.
+    for (U r = 0; r < 6u; ++r) {
+        const U base = r * 4u;
+        porsche::data_00608b38[base + 0u] = rec_key(r, n);
+        porsche::data_00608b38[base + 1u] = rec_bits_tbl[(r + n) % 6u];
+        porsche::data_00608b38[base + 2u] = 0x3e800000u; // 0.25f
+        porsche::data_00608b38[base + 3u] =
+            (first != 0xffffffffu && r == first) ? 1u : 0u;
+    }
+    {
+        const U base = 99u * 4u;
+        porsche::data_00608b38[base + 0u] = 0x63630000u ^ n;
+        porsche::data_00608b38[base + 1u] = 0x3f400000u; // 0.75f
+        porsche::data_00608b38[base + 2u] = 0x3e800000u; // 0.25f
+        porsche::data_00608b38[base + 3u] = 0u;
+    }
+    // Determine the selected record index exactly as the body will.
+    U selected = 0x63u;
+    if (static_cast<std::int32_t>(pcount) > 0u) {
+        if (first != 0xffffffffu && first < pcount) selected = first;
+    }
+    float recv = 0.0f;
+    {
+        const U bits = porsche::data_00608b38[selected * 4u + 1u];
+        std::memcpy(&recv, &bits, 4);
+    }
+    // Primary objects and pointer list.
+    for (U i = 0; i < 6u; ++i) {
+        const U off = prim_base + i * stride;
+        const bool match = ((i % 2u) == 0u);
+        const U key = rec_key((i + n) % 6u, n) ^ (match ? 0u : 0x00ff00ffu);
+        wr32(arena + off + 0x520u, key);
+        wr32(arena + off + 0x524u, key ^ 0x00ff00ffu);
+        wr32(arena + off + 0xb48u, 0xdead0000u ^ (i * 0x101u) ^ n);
+        wr32(arena + off + 0xb4cu, 0xbeef0000u ^ (i * 0x101u) ^ n);
+    }
+    for (U i = 0; i < 64u; ++i)
+        porsche::session_ext_primary_list_005e8e2c[i] =
+            reinterpret_cast<void*>(static_cast<std::uintptr_t>(
+                A(arena + prim_base + (i % 6u) * stride)));
+    // Route objects and registry array cells 1..9 at 005e8c00..005e8c20.
+    for (U i = 0; i < 9u; ++i) {
+        const U off = route_base + i * stride;
+        const float val = recv - delta_tbl[i % 6u];
+        U vbits = 0u, other = 0u;
+        std::memcpy(&vbits, &val, 4);
+        const float oval = val - 0.5f;
+        std::memcpy(&other, &oval, 4);
+        wr32(arena + off + 0xaf8u, vbits);
+        wr32(arena + off + 0xaf4u, other);
+        wr32(arena + off + 0x53cu, 0x5c5c0000u ^ (i * 0x111u) ^ n);
+        wr32(arena + off + 0xb48u, 0xb4b40000u ^ (i * 0x111u) ^ n);
+        U state = 0u;
+        if (i == 0u && branch_tbl[n] == 1u) state = 2u;
+        else if (i == 1u && branch_tbl[n] == 2u) state = 2u;
+        else state = (i == 2u) ? 2u : (i == 3u ? 3u : 0u);
+        if (i >= 2u) state = (i == 3u) ? 2u : 1u; // not used by branch check
+        wr32(arena + off + 0xb50u, state);
+        wr32(arena + off + 0xb54u, state ^ 0x00000007u);
+    }
+    porsche::application_audio_source_storage_005e8bfc[0] = rcount;
+    for (U i = 0; i < 9u; ++i)
+        porsche::application_audio_source_storage_005e8bfc[1u + i] =
+            A(arena + route_base + i * stride);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "return registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* base; U add; };
+static const PatchData kDataPatches[] = {
+    {0x005, 0x005e8ae8, &porsche::session_ext_primary_count_005e8ae8, 0},
+    {0x020, 0x00608b44, porsche::data_00608b38, 0x0c},
+    {0x028, 0x005e8e2c, porsche::session_ext_primary_list_005e8e2c, 0},
+    {0x041, 0x00608b38, porsche::data_00608b38, 0},
+    {0x082, 0x005e8ae8, &porsche::session_ext_primary_count_005e8ae8, 0},
+    {0x096, 0x00657420, &porsche::data_00657420, 0},
+    {0x0a4, 0x00657404, &porsche::startup_00657404, 0},
+    {0x0b0, 0x005e8c00, porsche::application_audio_source_storage_005e8bfc, 4},
+    {0x0c7, 0x005e8c04, porsche::application_audio_source_storage_005e8bfc, 8},
+    {0x0d8, 0x005e8bfc, porsche::application_audio_source_storage_005e8bfc, 0},
+    {0x0ea, 0x005e8c00, porsche::application_audio_source_storage_005e8bfc, 4},
+    {0x0f5, 0x00608b3c, porsche::data_00608b38, 4},
+    {0x105, 0x005b23f8, &porsche::rectangle_zero_005b23f8, 0},
+    {0x112, 0x005b241c, &porsche::session_tick_scalar_005b241c, 0},
+    {0x118, 0x005b24a8, &_DAT_005b24a8, 0},
+    {0x11e, 0x005b27a4, &porsche::data_005b27a4, 0},
+    {0x12f, 0x005b27a4, &porsche::data_005b27a4, 0},
+    {0x144, 0x005e8bfc, porsche::application_audio_source_storage_005e8bfc, 0},
+    {0x164, 0x005e8c04, porsche::application_audio_source_storage_005e8bfc, 8},
+};
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(fault_report);
+    static B original[] = { @BODY_00415FC0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.base) + p.add;
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages,
+            sizeof original) != 0, "cache flush");
+    const US modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_00415fc0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00415fc0_2184_original_x86_vs_cpp=PASS cases=%u\n",
+                cases);
+    return 0;
+}
