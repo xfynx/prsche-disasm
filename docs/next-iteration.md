@@ -1,5 +1,7 @@
-# Iteration entry point
+# Canonical build entry point
 
-Current C/C++ recovery continues in the [active plan](../iterations/v2/001-original-recovery/PLAN.md). The [roadmap](../PLAN.md) defines the milestones and commit reports.
+The canonical working project is the flat single-project build in [game/README.md](../game/README.md) (`game/CMakeLists.txt`, `game/manifest.json`, `game/dinput.def`, `game/src/`, `game/proofs/`). Build it incrementally with `cmake -S game -B local/builds/v2/game -G "Visual Studio 17 2022" -A Win32` and `cmake --build local/builds/v2/game --config Release --target porsche_original_game_link`.
 
-The paused [Rust iteration 012](../iterations/012-campaign-fidelity/PLAN.md) tracks original career screens, Factory Driver 0M01 starts and goals, suspension/contact behavior, and native/WASM validation. The [planned iteration 013](planned-damage-used-cars.md) depends on the 012 corrections. It covers damage and the used-car market. [Audio and cockpit](planned-audio-cockpit.md) are also deferred. The [original iteration proposal](https://github.com/xfynx/prsche-disasm/blob/9bc538dcdaaa3915ac5d1e7e77dfd071d2056465/docs/next-iteration.md) retains the task-level acceptance criteria.
+Do not create new iteration directories or nested per-run/consolidation CMake chains. The existing `iterations/v2/001-original-recovery/runs/` and `local/experiments/` receipts are the immutable proof archive; the [active plan](../iterations/v2/001-original-recovery/PLAN.md) and [status](../STATUS.md) track the measured frontier and archive links.
+
+The paused Rust-related plans below are retained as historical design notes: [Rust iteration 012](../iterations/012-campaign-fidelity/PLAN.md), [planned iteration 013](planned-damage-used-cars.md), and [Audio and cockpit](planned-audio-cockpit.md).

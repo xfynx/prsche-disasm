@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The latest measured shared build is **Run2185** ([README](iterations/v2/001-original-recovery/runs/2185-startup-data-owners-29/README.md)): **111 unresolved names / 155 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2185 closed all 8 pending data owners over Run2172. DY/DZ bodies (Runs2168-2171, 2173-2176) are committed; Run2190 is building to consolidate them. Active workers EA/EB/EC recover Runs2177-2184 and 2186-2189.
+Updated 2026-12-25. The canonical flat working project is **[game/](game/README.md)** (`game/CMakeLists.txt`, `game/manifest.json`, `game/dinput.def`, `game/src/`, `game/proofs/`), built incrementally in `local/builds/v2/game`; no new per-run/consolidation CMake chains are created. Its first full build has exact parity with **Run2190** ([README](iterations/v2/001-original-recovery/runs/2190-startup-body-batch-consolidation-19/README.md)): **117 unresolved names / 162 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2190 closed 8 names and exposed 14 over Run2185 (111/155). Active worker packets Runs2177-2184 and 2186-2189 are being integrated directly into `game/` as their proofs finish.
 
 ## Original binary analysis
 
