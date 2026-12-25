@@ -17,9 +17,11 @@ The requested mangling is kept exactly (`dumpbin /symbols` of the compiled objec
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 003 receipt](../../../../../local/experiments/v2-layer-0042a190-1616/003/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 5/5 mutations detected** (`first-callee`, `last-receiver`, `vtable-store`, `saved-second-return`, `pushed-constant`). Four x87 control words cross 20 scenarios that vary three receiver dwords and the vtable cell content. Each case compares the whole arena (including the vtable store), the ordered sink log, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 004 receipt](../../../../../local/experiments/v2-layer-0042a190-1616/004/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 5/5 mutations detected** (`first-callee`, `last-receiver`, `vtable-store`, `saved-second-return`, `pushed-constant`). Four x87 control words cross 20 scenarios that vary three receiver dwords and the vtable cell content. Each case compares the whole arena (including the vtable store), the ordered sink log, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 
 Attempt 003 re-proved this caller after aligning the sink_004206c0 declaration and fixture stub to the proved cdecl body ABI in Run2076 (unsigned int __cdecl(unsigned int, unsigned int), ?sink_004206c0@porsche@@YAIII@Z). Earlier attempts are preserved.
+
+Attempt 004 re-proved this caller after aligning `sink_0041c740` to the true 7-stack-argument fastcall ABI proved by Run2124 (`unsigned int __fastcall(void*, void*, uint32 x7)`, `ret 0x1c`), updating the header declaration and fixture stub signature. The call site already supplies ECX=self and seven stack arguments.
 
 ## Admission
 

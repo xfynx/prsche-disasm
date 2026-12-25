@@ -29,6 +29,8 @@ run-local declarations rather than the compile-only candidate header.
 
 ## Native proof
 
+Attempt 005 re-proved this body after aligning `startup_vtable_callee_00466a90` to the true 3-argument fastcall ABI proved by Run2122 (`int __fastcall(void*, void*, const void*)`, `ret 4`), adding the stack argument to the header and fixture stub (and logging it). Attempt 004 remains preserved as the prior 2-argument proof.
+
 Attempts 003 and 004 aligned the two corrected callee declarations with their
 proved providers: `0044fe70` is `void* __fastcall(void*, void*, std::uint32_t, std::uint16_t)`
 (Run1937) and `00443270` is `int __fastcall(void*, void*, int, int, int, int)` (Run1906).
@@ -37,8 +39,8 @@ attempt 004 PASS (80 `/Od` + 80 `/O2`, 2/2 mutations detected). The original sho
 mangled to obsolete unresolved spellings in the chain.
 
 [Config](native-config.json), [fixture](native-fixture.cpp.in),
-[attempt 004 receipt](../../../../../local/experiments/v2-startup-vtable-44ffc0-1451/004/receipt.json):
-**80 cases at /Od and 80 at /O2**, both variants PASS; **2/2 mutations detected**.
+[attempt 005 receipt](../../../../../local/experiments/v2-startup-vtable-44ffc0-1451/005/receipt.json):
+**80 cases at /Od and 80 at /O2**, both variants PASS; **2/2 mutations detected** (attempt 005).
 Attempt 001 is a preserved failure: the fixture defined the callee stubs with an
 `int` return while the generated header declared them `void`, so the fixture did
 not compile. The header was corrected. No control was dropped; the two kept
