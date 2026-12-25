@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The latest measured shared build is **Run2134** ([README](iterations/v2/001-original-recovery/runs/2134-startup-data-owners-27/README.md)): **138 unresolved names / 189 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2134 closed the 10 data/string owners from Run2125 and the old `void` `00433f90` spelling. Run2135 is building to consolidate 16 committed body packets (Runs2100-2107, 2113-2120); active workers DO/DP/DQ/DR recover Runs2121-2124, 2126-2133, 2136-2139.
+Updated 2026-12-25. The latest measured shared build is **Run2135** ([README](iterations/v2/001-original-recovery/runs/2135-startup-body-batch-consolidation-14/README.md)): **131 unresolved names / 182 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2135 consolidated 16 committed body packets (Runs2100-2107, 2113-2120). DO/DP/DQ bodies (Runs2121-2124, 2126-2133) and the Run1451/five-caller 00466a90/0041c740 fastcall ABI alignments are committed; DR Runs2136-2139 have PASS receipts pending READMEs/commit. Active workers DR/DS/DT recover Runs2136-2139 and 2141-2148.
 
 ## Original binary analysis
 
