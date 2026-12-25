@@ -13,6 +13,5 @@
 // No absolute data cells are referenced; no owner conflicts.
 #pragma once
 namespace porsche {
-void __fastcall sink_004892f0(void* self, void* unused_edx, unsigned int count,
-    void* buffer);
+void __fastcall sink_004892f0(void* self, void* unused_edx, void* buffer, unsigned int count);
 }

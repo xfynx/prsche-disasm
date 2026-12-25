@@ -13,14 +13,14 @@ The requested mangling is kept exactly (`dumpbin /symbols` of the compiled objec
 ## State ownership
 
 - No data cells.
-- Callee `00466eb0` is **unowned**: no definition exists in the registry or in any run/source. The fixture provides a bounded `__stdcall(float,float)` sink that records ECX and both float bit patterns and returns a deterministic hash. That declaration matches the observed stack cleanup (`ret 8`); it is transport for the proof, not an ABI claim about the original callee. Admission would expose this callee as unowned.
+- Callee `00466eb0` was recovered in Run2007 as `unsigned int __fastcall sink_00466eb0(void* self, void* unused_edx, float a, float b)` (`?sink_00466eb0@porsche@@YIIPAX0MM@Z`); this caller declaration and the fixture endpoint stub were aligned to that fastcall signature in attempt 005. The stub records ECX/self and both float bit patterns and returns a deterministic hash, preserving the observed stack cleanup (`ret 8`).
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 004 receipt](../../../../../local/experiments/v2-layer-00468e30-1614/004/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 4/4 mutations detected** (`branch-invert`, `receiver-offset`, `first-float`, `second-float`). Four x87 control words cross 20 scenarios that alternate the branch and vary the receiver dword; the stack argument's low byte alternates 0/1 while its upper bytes are non-zero, so the byte-only test is exercised. Each case compares the whole arena, the return register, the recorded receiver and float arguments, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 005 receipt](../../../../../local/experiments/v2-layer-00468e30-1614/005/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 4/4 mutations detected** (`branch-invert`, `receiver-offset`, `first-float`, `second-float`). Four x87 control words cross 20 scenarios that alternate the branch and vary the receiver dword; the stack argument's low byte alternates 0/1 while its upper bytes are non-zero, so the byte-only test is exercised. Each case compares the whole arena, the return register, the recorded receiver and float arguments, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 
-Attempt 001 failed to compile (`mov` memory-to-memory for the recorded sink values). Attempt 002 failed to link because the sink definition sat outside `namespace porsche`. Attempt 003 passed the main proof but the `flag-width` control (`mov al` -> `mov eax`) was not detected: `test al, al` still masks to AL, so the control was non-material and dropped. All failed attempts are kept immutable.
+Attempt 001 failed to compile (`mov` memory-to-memory for the recorded sink values). Attempt 002 failed to link because the sink definition sat outside `namespace porsche`. Attempt 003 passed the main proof but the `flag-width` control (`mov al` -> `mov eax`) was not detected: `test al, al` still masks to AL, so the control was non-material and dropped. Attempts 004 and 005 are preserved: 004 passed with the obsolete `__stdcall(float,float)` declaration before Run2007 fixed the callee ABI; 005 re-proved against the aligned fastcall declaration/stub. All failed attempts are kept immutable.
 
 ## Admission
 
-Admission would expose one unowned callee, `00466eb0`. No data owner is needed. No startup or gameplay acceptance.
+The callee `00466eb0` is provided by Run2007 (`?sink_00466eb0@porsche@@YIIPAX0MM@Z`). No data owner is needed. No startup or gameplay acceptance.

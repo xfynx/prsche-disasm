@@ -7,7 +7,7 @@ int __fastcall startup_vtable_callee_00539ec0(void* self, void* unused);
 int __fastcall startup_vtable_callee_00539b30(void* self, void* unused, int a, int b, int c, int d);
 int __fastcall startup_vtable_callee_00539f40(void* self, void* unused);
 int __fastcall startup_vtable_callee_00539ad0(void* self, void* unused, void* arg);
-int __fastcall startup_vtable_callee_00539cd0(void* self, void* unused, int a, int b);
+void __fastcall startup_vtable_callee_00539cd0(void* self, void* unused_edx, void* a, void* b);
 int __fastcall startup_vtable_callee_00539b80(void* self, void* unused, int a, int b, int c);
 int __fastcall startup_vtable_callee_00539f00(void* self, void* unused);
 extern void* application_core_00628130;
