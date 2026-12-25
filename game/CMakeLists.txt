@@ -225,7 +225,7 @@ target_include_directories(porsche_original PRIVATE
 target_link_libraries(porsche_original PRIVATE winmm)
 set_target_properties(porsche_original PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin" ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common")
 
-# porsche_game_entry_bridges: 1487 sources, 1364 include dirs
+# porsche_game_entry_bridges: 1499 sources, 1376 include dirs
 add_library(porsche_game_entry_bridges STATIC
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/source/recovered/Porsche.exe/formatter_stdio.cpp"
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/287-game-logging-bridge/application-log-bridge.cpp"
@@ -1714,6 +1714,18 @@ add_library(porsche_game_entry_bridges STATIC
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2174-startup-layer-00478640/startup_layer_00478640_2174.cpp"
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2175-startup-layer-00536e30/startup_layer_00536e30_2175.cpp"
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2176-startup-layer-00466db0/startup_layer_00466db0_2176.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2177-startup-layer-00448110/startup_layer_00448110_2177.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2178-startup-layer-005392d0/startup_layer_005392d0_2178.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2179-startup-layer-0041c910/startup_layer_0041c910_2179.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2180-startup-layer-005391b0/startup_layer_005391b0_2180.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2181-startup-layer-0042e8b0/startup_layer_0042e8b0_2181.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2182-startup-layer-00478930/startup_layer_00478930_2182.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2183-startup-layer-004672f0/startup_layer_004672f0_2183.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2184-startup-layer-00415fc0/startup_layer_00415fc0_2184.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2186-startup-layer-0045cfc0/startup_layer_0045cfc0_2186.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2187-startup-layer-0045d2b0/startup_layer_0045d2b0_2187.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2188-startup-layer-00489100/startup_layer_00489100_2188.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2189-startup-layer-004402f0/startup_layer_004402f0_2189.cpp"
 )
 target_compile_features(porsche_game_entry_bridges PRIVATE cxx_std_17)
 target_compile_definitions(porsche_game_entry_bridges PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
@@ -3083,6 +3095,18 @@ target_include_directories(porsche_game_entry_bridges PRIVATE
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2174-startup-layer-00478640"
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2175-startup-layer-00536e30"
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2176-startup-layer-00466db0"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2177-startup-layer-00448110"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2178-startup-layer-005392d0"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2179-startup-layer-0041c910"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2180-startup-layer-005391b0"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2181-startup-layer-0042e8b0"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2182-startup-layer-00478930"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2183-startup-layer-004672f0"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2184-startup-layer-00415fc0"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2186-startup-layer-0045cfc0"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2187-startup-layer-0045d2b0"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2188-startup-layer-00489100"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2189-startup-layer-004402f0"
 )
 target_link_libraries(porsche_game_entry_bridges PRIVATE ${DINPUT_IMPORT_LIB} winmm.lib)
 set_target_properties(porsche_game_entry_bridges PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin" ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common")

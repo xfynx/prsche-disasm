@@ -2,11 +2,13 @@
 for one original body, using the automatic binary index.
 
 Usage:
-  py -3 local/experiments/gen-body.py --run 1035-audio-stop-helper \
+  py -3 scripts/research/gen-body.py --run 1035-audio-stop-helper \
       --header audio_stop_1035 --va 4a6b80 --symbol sim_audio_stop_004a6b80 \
       --sig "void __cdecl sim_audio_stop_004a6b80()" \
       --calls 5659f0=application_audio_stop_channel_005659f0,531f90=free_00531f90 \
       --includes porsche/application_audio_lifecycle.hpp,porsche/fe_stream.hpp
+
+Writes to game/proofs/<run>/ by default (pass --run-dir to select another proof directory).
 """
 import argparse, hashlib, json, runpy
 from pathlib import Path
@@ -14,6 +16,8 @@ import capstone
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--run', required=True)
+parser.add_argument('--run-dir', default='',
+                    help='explicit proof directory (default: game/proofs/<run>)')
 parser.add_argument('--header', required=True)
 parser.add_argument('--va', required=True)
 parser.add_argument('--symbol', required=True)
@@ -27,8 +31,10 @@ parser.add_argument('--query', default='')
 args = parser.parse_args()
 
 root = Path.cwd()
-run = root / 'iterations/v2/001-original-recovery/runs' / args.run
-run.mkdir(exist_ok=True)
+run = Path(args.run_dir) if args.run_dir else root / 'game/proofs' / args.run
+if not run.is_absolute():
+    run = root / run
+run.mkdir(parents=True, exist_ok=True)
 at = runpy.run_path('scripts/research/verify-v2-native-batch.py')['pe_at']
 pe = (root / 'local/game/Porsche.exe').read_bytes()
 cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
