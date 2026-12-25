@@ -225,7 +225,7 @@ target_include_directories(porsche_original PRIVATE
 target_link_libraries(porsche_original PRIVATE winmm)
 set_target_properties(porsche_original PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin" ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common")
 
-# porsche_game_entry_bridges: 1536 sources, 1376 include dirs
+# porsche_game_entry_bridges: 1537 sources, 1376 include dirs
 add_library(porsche_game_entry_bridges STATIC
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/source/recovered/Porsche.exe/formatter_stdio.cpp"
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/287-game-logging-bridge/application-log-bridge.cpp"
@@ -1763,6 +1763,7 @@ add_library(porsche_game_entry_bridges STATIC
   "${PORSCHE_ROOT}/game/proofs/2193-startup-layer-0045a720/startup_layer_0045a720_2193.cpp"
   "${PORSCHE_ROOT}/game/proofs/2194-startup-layer-004661e0/startup_layer_004661e0_2194.cpp"
   "${PORSCHE_ROOT}/game/proofs/2192-startup-layer-0045a350/startup_layer_0045a350_2192.cpp"
+  "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/974-tiny-leaves-14/tiny_leaves_14_974.cpp"
 )
 target_compile_features(porsche_game_entry_bridges PRIVATE cxx_std_17)
 target_compile_definitions(porsche_game_entry_bridges PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
