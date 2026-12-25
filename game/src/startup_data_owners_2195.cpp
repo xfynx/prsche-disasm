@@ -3,6 +3,7 @@
 // (SHA-256 ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39)
 // and the proved packet owner headers/READMEs.
 #include <cstdint>
+#include <windows.h>
 #include "porsche/application_state.hpp"
 
 // Exact cell aliases into the canonical application-state arena.
@@ -48,19 +49,70 @@ std::uint32_t data_005cc654[9] = {
 };
 
 // 00414ae4 = 11-dword .text switch table used by Run1695 00414850. The raw
-// entries are original image VAs; host relocation remains a recorded
-// behavioral follow-up for the switch table.
+// PE dwords are original image VAs; at host load time the table is relocated
+// to the corresponding offsets inside the translated callee_00414850 body.
 std::uint32_t jump_table_00414ae4[11] = {
     0x0041486e, 0x00414896, 0x004148aa, 0x004148b9,
     0x004148c5, 0x004148d4, 0x004148e3, 0x004148f2,
     0x00414901, 0x004149cf, 0x004149cf
 };
+unsigned int __cdecl callee_00414850(int selector);
+namespace {
+struct JumpTableRelocator00414ae4 {
+    JumpTableRelocator00414ae4() {
+        static const std::uint32_t offsets[11] = {
+            0x01e, 0x046, 0x05a, 0x069, 0x075, 0x084,
+            0x093, 0x0a2, 0x0b1, 0x17f, 0x17f
+        };
+        const std::uint32_t base =
+            static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(&callee_00414850));
+        for (int i = 0; i < 11; ++i) {
+            jump_table_00414ae4[i] = base + offsets[i];
+        }
+    }
+};
+JumpTableRelocator00414ae4 jump_table_relocator_00414ae4;
+}
 
 // 00628b60..00628b6c live in .bss and are zero-initialized in the PE.
 std::uint32_t data_00628b60 = 0;
 std::uint32_t* data_00628b64 = nullptr;
 void* data_00628b68 = nullptr;
 void* data_00628b6c = nullptr;
+
+// 006c02fc/006c0400[260] multibyte classification cells (Run2213 005a1d75).
+std::uint32_t multibyte_codepage_006c02fc = 0;
+std::uint8_t multibyte_char_type_006c0400[260] = {};
+
+// 006afc90/006afc98[8] time cache cells (Run2214 005a17eb).
+std::uint32_t time_cache_status_006afc90 = 0;
+std::uint16_t time_cache_systemtime_006afc98[8] = {};
+
+// 005b46a8 raw PE 4-dword constant table (Run2216 00475e80).
+std::uint32_t vtable_005b46a8[4] = {
+    0x00475f50, 0x00476370, 0x4e6e6b28, 0x005c4d30
+};
+
+// 005b2250/005b224c/005b2248 import pointer cells (Run2214). The original
+// PE stores hint/name RVAs; in the host build they resolve to Win32 APIs.
+namespace {
+void __stdcall time_local_time_thunk_005b2250(void* value) {
+    ::GetLocalTime(static_cast<LPSYSTEMTIME>(value));
+}
+void __stdcall time_system_time_thunk_005b224c(void* value) {
+    ::GetSystemTime(static_cast<LPSYSTEMTIME>(value));
+}
+std::uint32_t __stdcall time_zone_info_thunk_005b2248(void* value) {
+    return static_cast<std::uint32_t>(
+        ::GetTimeZoneInformation(static_cast<LPTIME_ZONE_INFORMATION>(value)));
+}
+}
+void (__stdcall* time_local_time_import_005b2250)(void*) =
+    &time_local_time_thunk_005b2250;
+void (__stdcall* time_system_time_import_005b224c)(void*) =
+    &time_system_time_thunk_005b224c;
+std::uint32_t (__stdcall* time_zone_info_import_005b2248)(void*) =
+    &time_zone_info_thunk_005b2248;
 
 // 00657db4 is inside the canonical application-state arena (Run668 accesses
 // it as application_state_006573e8.word(0x00657db4)); expose the canonical

@@ -1,0 +1,342 @@
+// One 220-byte body at 005a17eb versus the original PE bytes.
+// Original frontier signature: unsigned int __cdecl sink_005a17eb(unsigned int)
+// (symbol ?sink_005a17eb@porsche@@YAII@Z); the single stack dword is a nullable
+// out pointer written only when non-NULL. The body calls GetLocalTime,
+// GetSystemTime and (on cache miss) GetTimeZoneInformation through the three
+// absolute IAT pointer cells 005b2250/005b224c/005b2248, compares five
+// SYSTEMTIME words against the 16-byte cache at 006afc98, caches the status in
+// 006afc90 and calls 005a5563 with seven cdecl stack dwords, then returns the
+// 005a5563 result and optionally stores it at *out. Plain RET, caller cleans.
+// The fixture fills a non-periodic arena, resets both cache cells, the out
+// slot, the import pointer cells, the fixture log and all scenario inputs
+// between original and C++ invocations, patches all eleven absolute data
+// operands and the single raw call displacement, and compares the whole arena,
+// both cache cells, ordered log with normalized stack offsets and args,
+// EAX/ECX/EDX, x87 control/status/top, both live 80-bit registers, stack
+// balance and nonvolatile registers across 20 scenarios and four x87 control
+// words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_005a17eb_2214.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x4000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target, log_count;
+static U log_words[128];
+static U g_out, g_ecx, g_edx, g_in_eax;
+static U g_stack_base;
+static US g_local_time[8], g_system_time[8];
+static U g_tz_result, g_tz_month, g_tz_bias;
+static B g_tz_blob[0xac];
+
+static U A(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void wr16(void* p, U v) {
+    US w = static_cast<US>(v);
+    std::memcpy(p, &w, 2);
+}
+static U off(const void* p) {
+    if (!p) return 0xffffffffu;
+    U a = A(p);
+    U base = A(arena);
+    if (a >= base && a < base + static_cast<U>(sizeof arena))
+        return a - base;
+    return 0xeeeeeeeeu;
+}
+static U stack_delta(const void* p) { return A(p) - g_stack_base; }
+static void word(U v) {
+    if (log_count < 128u) log_words[log_count] = v;
+    ++log_count;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info) {
+    std::printf("fault at %08x code=%08x case=%u scenario=%u\n",
+        A(reinterpret_cast<const void*>(info->ExceptionRecord->ExceptionAddress)),
+        info->ExceptionRecord->ExceptionCode, cases, scenario);
+    std::fflush(stdout);
+    ExitProcess(11);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+static void __stdcall stub_local_time(void* out) {
+    word(0x005b2250u);
+    word(stack_delta(out));
+    if (out) std::memcpy(out, g_local_time, 16);
+}
+static void __stdcall stub_system_time(void* out) {
+    word(0x005b224cu);
+    word(stack_delta(out));
+    if (out) std::memcpy(out, g_system_time, 16);
+}
+static U __stdcall stub_time_zone(void* out) {
+    word(0x005b2248u);
+    word(stack_delta(out));
+    if (out) std::memcpy(out, g_tz_blob, sizeof g_tz_blob);
+    return g_tz_result;
+}
+
+namespace porsche {
+std::uint32_t time_cache_status_006afc90 = 0;
+std::uint16_t time_cache_systemtime_006afc98[8] = {};
+void (__stdcall* time_local_time_import_005b2250)(void*) = nullptr;
+void (__stdcall* time_system_time_import_005b224c)(void*) = nullptr;
+std::uint32_t (__stdcall* time_zone_info_import_005b2248)(void*) = nullptr;
+
+unsigned int __cdecl time_value_005a5563(
+    unsigned int year, unsigned int month, unsigned int day,
+    unsigned int hour, unsigned int minute, unsigned int second,
+    unsigned int status) {
+    word(0x005a5563u);
+    word(year); word(month); word(day); word(hour);
+    word(minute); word(second); word(status);
+    U r = 0x71000000u ^ (scenario * 0x1000u) ^ (test_cw << 3) ^
+        (year * 3u + month * 5u + day * 7u + hour * 11u +
+         minute * 13u + second * 17u + status * 19u);
+    word(r);
+    return r;
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn;
+    U logs[128];
+    B live0[10], live1[10];
+    U cache_status;
+    US cache_words[8];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov g_stack_base, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        push dword ptr [g_out]
+        mov ecx, dword ptr [g_ecx]
+        mov edx, dword ptr [g_edx]
+        mov eax, dword ptr [g_in_eax]
+        call dword ptr [target]
+        add esp, 4
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    gr.cache_status = porsche::time_cache_status_006afc90;
+    std::memcpy(gr.cache_words, porsche::time_cache_systemtime_006afc98, 16);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x005a17ebu ^ ((scenario + 1u) * 0x9e3779b9u) ^ (test_cw << 7);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    porsche::time_local_time_import_005b2250 = &stub_local_time;
+    porsche::time_system_time_import_005b224c = &stub_system_time;
+    porsche::time_zone_info_import_005b2248 = &stub_time_zone;
+
+    const US year = static_cast<US>(2020u + (scenario * 3u) % 40u);
+    const US month = static_cast<US>(1u + scenario % 12u);
+    const US dow = static_cast<US>(scenario % 7u);
+    const US day = static_cast<US>(1u + (scenario * 7u) % 28u);
+    const US hour = static_cast<US>((scenario * 5u + 1u) % 24u);
+    const US minute = static_cast<US>((scenario * 11u + 2u) % 60u);
+    const US second = static_cast<US>((scenario * 13u + 3u) % 60u);
+    const US ms = static_cast<US>((scenario * 17u + 4u) % 1000u);
+    const US sys[8] = {year, month, dow, day, hour, minute, second, ms};
+    const US loc[8] = {year, month, dow, day,
+        static_cast<US>((hour + 7u) % 24u),
+        static_cast<US>((minute + 13u) % 60u),
+        static_cast<US>((second + 19u) % 60u),
+        static_cast<US>((ms + 37u) % 1000u)};
+    for (U i = 0; i < 8u; ++i) {
+        g_system_time[i] = sys[i];
+        g_local_time[i] = loc[i];
+    }
+
+    U cache_status = 0x60000000u + scenario * 0x101u;
+    if (scenario == 12u) cache_status = 0xffffffffu;
+    porsche::time_cache_status_006afc90 = cache_status;
+    for (U i = 0; i < 8u; ++i)
+        porsche::time_cache_systemtime_006afc98[i] = sys[i];
+    // Keep seconds/ms distinct in the cache for every scenario: hit scenarios
+    // must leave them untouched, miss scenarios must overwrite all 16 bytes.
+    porsche::time_cache_systemtime_006afc98[6] = 0x1111u + scenario;
+    porsche::time_cache_systemtime_006afc98[7] = 0x2222u + scenario;
+    if (scenario % 4u != 0u) {
+        static const U field[5] = {0u, 1u, 3u, 4u, 5u};
+        const U idx = field[scenario % 5u];
+        porsche::time_cache_systemtime_006afc98[idx] =
+            static_cast<US>(sys[idx] ^ 0x0001u);
+    }
+
+    static const U tz_res[20] = {-1, 2, 2, 2, 0, 2, 1, 3, 2, 2,
+                                  2, 0, 2, -1, 2, 2, 1, 2, 0, 2};
+    static const U tz_month[20] = {0, 1, 0, 1, 0, 1, 0, 0, 0, 1,
+                                    0, 0, 1, 0, 0, 1, 0, 1, 0, 0};
+    static const U tz_bias[20] = {0, 1, 1, 0, 0, 1, 0, 0, 1, 0,
+                                   1, 0, 0, 0, 1, 0, 0, 1, 0, 0};
+    g_tz_result = tz_res[scenario];
+    g_tz_month = tz_month[scenario] ? 1u : 0u;
+    g_tz_bias = tz_bias[scenario] ? 1u : 0u;
+    for (U i = 0; i < static_cast<U>(sizeof g_tz_blob); ++i)
+        g_tz_blob[i] = static_cast<B>((i * 29u + scenario * 7u + test_cw) ^ 0x5au);
+    wr16(g_tz_blob + 0x9a, g_tz_month);
+    wr32(g_tz_blob + 0xa8, g_tz_bias);
+
+    static const B out_null[20] = {0, 0, 1, 0, 0, 0, 0, 0, 0, 1,
+                                    0, 0, 0, 1, 0, 0, 1, 0, 0, 0};
+    const U out_off = 0x800u + (scenario % 6u) * 0x40u;
+    g_out = out_null[scenario] ? 0u : A(arena + out_off);
+    wr32(arena + out_off, 0xdead0000u ^ (scenario << 8) ^ test_cw);
+    g_ecx = 0x5a170000u ^ (scenario * 0x01030507u) ^ (test_cw << 4);
+    g_edx = 0x6a170000u ^ (scenario * 0x07050301u) ^ (test_cw << 6);
+    g_in_eax = 0x7a170000u ^ (scenario * 0x03050701u) ^ (test_cw << 8);
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(a.cache_status == b.cache_status &&
+            !std::memcmp(a.cache_words, b.cache_words, 16),
+            "time cache state");
+    require(a.logn == b.logn && a.logn <= 128u &&
+            !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered log and arguments");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "return and scratch registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+static const PatchData kDataPatches[] = {
+    {0x00fu, 0x005b2250u, reinterpret_cast<const void*>(
+        &porsche::time_local_time_import_005b2250)},
+    {0x019u, 0x005b224cu, reinterpret_cast<const void*>(
+        &porsche::time_system_time_import_005b224c)},
+    {0x024u, 0x006afca2u, reinterpret_cast<const void*>(
+        reinterpret_cast<const B*>(porsche::time_cache_systemtime_006afc98) + 0xa)},
+    {0x031u, 0x006afca0u, reinterpret_cast<const void*>(
+        reinterpret_cast<const B*>(porsche::time_cache_systemtime_006afc98) + 8)},
+    {0x03eu, 0x006afc9eu, reinterpret_cast<const void*>(
+        reinterpret_cast<const B*>(porsche::time_cache_systemtime_006afc98) + 6)},
+    {0x04bu, 0x006afc9au, reinterpret_cast<const void*>(
+        reinterpret_cast<const B*>(porsche::time_cache_systemtime_006afc98) + 2)},
+    {0x058u, 0x006afc98u, reinterpret_cast<const void*>(
+        porsche::time_cache_systemtime_006afc98)},
+    {0x05fu, 0x006afc90u, reinterpret_cast<const void*>(
+        &porsche::time_cache_status_006afc90)},
+    {0x06eu, 0x005b2248u, reinterpret_cast<const void*>(
+        &porsche::time_zone_info_import_005b2248)},
+    {0x09bu, 0x006afc98u, reinterpret_cast<const void*>(
+        porsche::time_cache_systemtime_006afc98)},
+    {0x0a5u, 0x006afc90u, reinterpret_cast<const void*>(
+        &porsche::time_cache_status_006afc90)},
+};
+static const PatchCall kCallPatches[] = {
+    {0x0c9u, 0x005a5563u, reinterpret_cast<void*>(
+        &porsche::time_value_005a5563)},
+};
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(fault_report);
+    static B original[] = { @BODY_005A17EB@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x005a17ebu + p.off + 5 + disp == p.va,
+                "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages,
+            sizeof original) != 0, "cache flush");
+    const US modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_005a17eb));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_005a17eb_2214_original_x86_vs_cpp=PASS cases=%u\n",
+                cases);
+    return 0;
+}
