@@ -93,6 +93,9 @@ std::uint16_t time_cache_systemtime_006afc98[8] = {};
 // 0061bcbc BSS float cell written by Run2211 004520a0.
 float data_0061bcbc = 0.0f;
 
+// 00655d60..00655f4f BSS startup audio state (Run2235 004a8120).
+std::uint8_t startup_audio_state_00655d60[0x1f0] = {};
+
 // 005e5094 file-backed .data dword 0x42617365 (Run2225 004772f0).
 std::uint32_t data_005e5094 = 0x42617365u;
 // 005e6244/005e6160/64/68 file-backed time tables/cells (Run2226 005a5563).
