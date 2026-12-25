@@ -1,0 +1,32 @@
+# Run2156: startup layer 005af440
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 308-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 003: **PASS**, 32/32 material mutations detected.
+
+One 308-byte body at `005af440..005af574` (automatic-index inclusive range `005af440..005af573`, checked against the SHA-checked file-backed PE bytes; 119 instructions, body hash `65e02cffa420c8f679dbd1f0a40c9c50550f42b1a6b00b45a117ea2f131a70ab`, single plain `ret` exit at `005af573`), the requested `?sink_005af440@porsche@@YAPADPAD@Z` (`char* __cdecl porsche::sink_005af440(char*)`). The target was unprovided: absent from `source/recovered/functions.json`, no real definition in non-probe `source/recovered` or `runs/*/*.cpp` (Run1699 declares and calls it only), and unresolved in `build-2135.log`. No 3DNow!, no external handler jump, no mid-function entry, no overlapping interior index entry, no x87 use. [Scope evidence](scope-evidence.json) pins every instruction, the body hash, 17 relocations (9 absolute data-cell operands and 8 direct calls) and the `ret` exit. `dumpbin /symbols` confirms the exact requested symbol `?sink_005af440@porsche@@YAPADPAD@Z` in both `/Od` and `/O2` body objects; ABI correction: none (Run1699's caller declaration already matches).
+
+## Recovered behavior
+
+`char* __cdecl sink_005af440(char* text)` reads `text` at `[ebp+8]`, saves EBX/EBP/ESI/EDI, and returns `text` in EAX via plain `ret`:
+
+1. If `formatter_text_locale_006afd80 == 0`, it walks the NUL-terminated string and subtracts `0x20` from every byte in `a..z` (ASCII uppercase in place), skipping empty strings.
+2. With a nonzero locale it sets `edi = &formatter_text_locale_readers_006c02e8`, calls `formatter_text_increment_005b2258(&readers)`, tests `formatter_text_locale_writer_006c02e4`: when nonzero it calls `decrement(&readers)`, calls `exit_registry_lock_api_005a4ba4(19)` and sets local locked flag=1; otherwise flag=0. It reloads the locale cell and, if still nonzero, enters the map path; if it became zero it unlocks 19 or decrements `&readers` according to the flag, then performs the inline ASCII uppercase loop and returns.
+3. Map path: calls `formatter_text_map_005a7e05(locale, 0x200, text, -1, nullptr, 0, 0, 1)`. If the returned count is 0 it skips allocation. Otherwise it calls `exit_registry_malloc_005a3be5(count)`, stores the buffer pointer in local `[ebp-8]`, and on success calls `formatter_text_map_005a7e05(locale, 0x200, text, -1, buffer, count, 0, 1)`. If that returns nonzero it calls `formatter_error_copy_005aa4e0(text, buffer)` to copy the mapped result back into `text`.
+4. Cleanup: if the locked flag is nonzero it calls `exit_registry_unlock_api_005a4c05(19)`; otherwise it calls `formatter_text_decrement_005b2254(&readers)`. It then calls `formatter_crt_free_005a3b9d(buffer)`, reloads EAX=`text`, and returns.
+
+## State ownership
+
+Owner declarations are in [startup_layer_005af440_2156_owner.hpp](startup_layer_005af440_2156_owner.hpp). No canonical `porsche/` declaration exists for this target VA. Canonical declarations reused from `porsche/formatter_text.hpp`: the three data cells `formatter_text_locale_006afd80`, `formatter_text_locale_writer_006c02e4`, `formatter_text_locale_readers_006c02e8`, the two function-pointer cells `formatter_text_increment_005b2258` and `formatter_text_decrement_005b2254`, and `formatter_text_map_005a7e05`. Also reused canonical declarations: `exit_registry_lock_api_005a4ba4`, `exit_registry_unlock_api_005a4c05`, `exit_registry_malloc_005a3be5` (`porsche/exit_registry.hpp`), `formatter_crt_free_005a3b9d` (`porsche/formatter_crt_runtime.hpp`), and `formatter_error_copy_005aa4e0` (`porsche/formatter_bootstrap.hpp`). All callees are provided/owned; **no unowned direct callees** admission would expose.
+
+**Data-cell owner conflicts:** none; all five absolute data cells resolve to the canonical `formatter_text.hpp` names and admitted definitions (no competing live spelling found).
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 003 receipt](../../../../../local/experiments/v2-layer-005af440-2156/003/receipt.json): **80 cases at `/Od` + 80 at `/O2` = 160 comparisons; 32/32 mutations detected** (`locale-branch-flip`, `ascii-fold-a`, `ascii-fold-z`, `ascii-shift`, `ascii-store`, `readers-cell`, `writer-gate-cell`, `writer-branch-flip`, `increment-target`, `decrement-target-first`, `lock-arg`, `lock-flag`, `no-writer-flag`, `cleanup-unlock-arg`, `reload-branch-flip`, `map-first-strict`, `map-first-codepage`, `map-first-flags`, `map-first-count`, `map-second-strict`, `map-second-count`, `map-second-locale`, `map-first-result`, `malloc-check-flip`, `malloc-store-ptr`, `second-map-check-flip`, `copy-arg-order`, `free-arg`, `cleanup-branch-flip`, `cleanup-decrement-target`, `return-pointer`, `stack-unwind`). Four x87 control words `{0x037f, 0x007f, 0x027f, 0x0b7f}` cross 20 scenarios with a non-periodic 0x20000-byte arena, empty/1..40-byte strings containing all lowercase letters, locale-zero/no-locale, writer-zero/writer-nonzero, reader initial edge values, map first-return 0/nonzero, malloc success/null, second-map 0/nonzero and copy/cleanup paths. Each case patches all 17 relocations with original operand/call checks, resets globals/logs/allocation state, and compares ordered call log with arguments and checksums, all globals, whole arena, EAX/ECX/EDX, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+## Failed attempts and dropped controls
+
+Attempt 001 and attempt 002 are preserved. Both failed the differential control `ascii-fold-z`: the initial fixture text table lacked lowercase `z` (001), and after adding the lowercase alphabet the candidate `0x7a -> 0x7b` still uppercased `z` because the comparison is inclusive (002). The fixture text was corrected (attempt 002) to always generate lowercase `a..z` for lengths >=26, and the control was changed to `0x7a -> 0x79` so it excludes `z` (attempt 003). No controls were dropped from the final attempt; all 32 kept controls were detected.
+
+## Admission
+
+This packet provides `?sink_005af440@porsche@@YAPADPAD@Z`, introduces no new data cells, exposes no unowned callees, and has no data-cell owner conflicts. No registry update, commit or push; no startup or gameplay acceptance.
