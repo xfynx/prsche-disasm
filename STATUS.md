@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The latest measured shared build is **Run2043** ([README](iterations/v2/001-original-recovery/runs/2043-startup-body-batch-consolidation-10/README.md)): **156 unresolved names / 223 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2043 consolidated 16 committed body packets (Runs2045-2056, 2069-2072). Active workers are recovering the next frontier (Runs2061-2064, 2078-2089); the next data pass will close the four newly exposed cells from Run2043.
+Updated 2026-12-25. The latest measured shared build is **Run2044** ([README](iterations/v2/001-original-recovery/runs/2044-startup-data-owners-25/README.md)): **152 unresolved names / 219 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2044 closed the four Run2043 data names and the five legacy `__stdcall` store-caller spellings; the corrected cdecl symbols await Run2090. Run2090 is building to consolidate 13 committed body packets (Runs2057-2064, 2073-2077); active workers DE/DF/DG are recovering Runs2078-2089.
 
 ## Original binary analysis
 
