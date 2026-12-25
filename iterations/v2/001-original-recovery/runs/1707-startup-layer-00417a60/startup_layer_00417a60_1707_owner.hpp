@@ -46,7 +46,7 @@ extern const char data_005cc8b8[];
 extern const char data_005cc8c0[];
 extern const char data_005cc8d0[];
 
-void __fastcall sink_00433f90(void* self, void* unused_edx,
+unsigned int __fastcall sink_00433f90(void* self, void* unused_edx,
     std::uint32_t a1, std::uint32_t a2, std::uint32_t a3, std::uint32_t a4,
     std::uint32_t a5, std::uint32_t a6, std::uint32_t a7, std::uint32_t a8,
     std::uint32_t a9);
