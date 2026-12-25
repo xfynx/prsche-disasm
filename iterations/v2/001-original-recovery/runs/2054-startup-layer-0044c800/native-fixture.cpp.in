@@ -1,0 +1,310 @@
+// One 192-byte body at 0044c800 versus the original PE bytes.
+// Original: void** __fastcall lookup_0044c800(void* self, void* unused_edx,
+// void** out, const void* key) walks the binary tree rooted at
+// [[self]+4] with the fastcall comparator lookup_key_less_0044c790(node+0x10,
+// unused, key), takes the right link +0xc on true and the left link +0x8 on
+// false while tracking the last left candidate, then confirms the candidate
+// key (two dwords and a NUL string tail at +0x18) is not greater than the
+// search key. It writes the candidate or sentinel node through *out and
+// returns out in EAX with ret 8. The fixture fills a non-periodic arena,
+// stubs the comparator with a deterministic logging lexicographic endpoint,
+// rotates the tree/key/out offsets per scenario, resets all arena bytes and the
+// log between original and C++ invocations, and compares the whole arena, the
+// ordered call log with arguments, return EAX/ECX/EDX, x87
+// control/status/top, both live 80-bit registers, stack balance and
+// nonvolatile registers across 20 scenarios and four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0044c800_2054.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U g_self, g_arg1, g_arg2, g_decoy;
+static U log_words[256], log_count;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static bool in_arena(const void* p) {
+    const B* b = static_cast<const B*>(p);
+    return b >= arena && b < arena + sizeof arena;
+}
+static U off(const void* p) {
+    if (!p) return 0xffffffffu;
+    if (in_arena(p)) return static_cast<U>(static_cast<const B*>(p) - arena);
+    return A(p);
+}
+static void word(U v) {
+    if (log_count < 256u) log_words[log_count] = v;
+    ++log_count;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static U str_hash(const B* s, U* len_out) {
+    U h = 0u, n = 0u;
+    while (n < 16u && s[n] != 0u) {
+        h = h * 131u + s[n];
+        ++n;
+    }
+    *len_out = n;
+    return h;
+}
+
+static void set_key(B* key, U f0, U f1, const char* s) {
+    wr32(key, f0);
+    wr32(key + 4, f1);
+    B* str = key + 8;
+    for (U i = 0; i < 16u; ++i) str[i] = 0u;
+    const char* q = s;
+    U i = 0u;
+    while (*q && i < 15u) str[i++] = static_cast<B>(*q++);
+    str[i] = 0u;
+}
+
+namespace porsche {
+std::uint8_t __fastcall lookup_key_less_0044c790(
+        const void* node_key, void* unused_edx, const void* key) {
+    (void)unused_edx;
+    const B* nk = static_cast<const B*>(node_key);
+    const B* kk = static_cast<const B*>(key);
+    const U n0 = nk ? rd32(nk) : 0u;
+    const U n1 = nk ? rd32(nk + 4) : 0u;
+    const U k0 = kk ? rd32(kk) : 0u;
+    const U k1 = kk ? rd32(kk + 4) : 0u;
+    U nl = 0u, kl = 0u;
+    const U nh = nk ? str_hash(nk + 8, &nl) : 0u;
+    const U kh = kk ? str_hash(kk + 8, &kl) : 0u;
+    bool less = false;
+    if (n0 != k0) less = n0 < k0;
+    else if (n1 != k1) less = n1 < k1;
+    else if (nk && kk) {
+        const B* a = nk + 8;
+        const B* b = kk + 8;
+        for (U i = 0u; i < 16u; ++i) {
+            if (a[i] != b[i]) { less = a[i] < b[i]; break; }
+            if (a[i] == 0u) break;
+        }
+    }
+    word(0x0044c790u);
+    word(off(node_key));
+    word(n0);
+    word(n1);
+    word(nh);
+    word(nl);
+    word(off(key));
+    word(k0);
+    word(k1);
+    word(kh);
+    word(kl);
+    word(less ? 1u : 0u);
+    return static_cast<std::uint8_t>(less ? 1u : 0u);
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn;
+    U logs[256];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, g_self
+        mov edx, 0x22222222
+        mov eax, 0x5a5a5a5a
+        push dword ptr [g_decoy]
+        push dword ptr [g_arg2]
+        push dword ptr [g_arg1]
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        add esp, 4
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x44c800a5u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    struct KeyDesc { U f0, f1; const char* text; };
+    static const KeyDesc keys[20] = {
+        {100u,1000u,"mid"},  {50u,500u,"left"},   {150u,1500u,"right"},
+        {120u,1200u,"inner"},{10u,100u,"aaa"},    {200u,2000u,"zzz"},
+        {75u,750u,"hhh"},    {130u,1300u,"qqq"},  {100u,50u,"mid"},
+        {100u,1000u,"aaa"},  {100u,1000u,"zzz"},  {120u,1200u,"ina"},
+        {120u,1200u,"ino"},  {175u,1750u,"sss"},  {125u,1250u,"inn"},
+        {0u,0u,""},          {100u,1000u,"mid"},  {50u,500u,"lefz"},
+        {120u,1200u,"inner"},{100u,1000u,"mid"}
+    };
+    const U slot = scenario % 8u;
+    B* tree = arena + 0x1000u + slot * 0x40u;
+    B* sentinel = arena + 0x2000u + slot * 0x40u;
+    B* n0 = arena + 0x4000u + slot * 0x200u;
+    B* n1 = n0 + 0x40u;
+    B* n2 = n0 + 0x80u;
+    B* n3 = n0 + 0xc0u;
+    B* out_slot = arena + 0x9000u + slot * 0x10u;
+    B* key_buf = arena + 0xb000u + slot * 0x40u;
+
+    wr32(tree, A(sentinel));
+    for (U i = 4u; i < 0x30u; i += 4u) wr32(sentinel + i, 0u);
+    set_key(sentinel + 0x10u, 0u, 0u, "");
+    n0[0] = static_cast<B>(0u);
+    for (U i = 4u; i < 0x40u; i += 4u) {
+        wr32(n0 + i, 0u);
+        wr32(n1 + i, 0u);
+        wr32(n2 + i, 0u);
+        wr32(n3 + i, 0u);
+    }
+    set_key(n0 + 0x10u, 100u, 1000u, "mid");
+    set_key(n1 + 0x10u, 50u, 500u, "left");
+    set_key(n2 + 0x10u, 150u, 1500u, "right");
+    set_key(n3 + 0x10u, 120u, 1200u, "inner");
+
+    U root = 0u;
+    if (scenario == 6u) {
+        root = 0u;
+    } else if (scenario == 7u) {
+        root = A(n0);
+    } else if (scenario == 13u) {
+        root = A(n0);
+        wr32(n0 + 8u, A(n1));
+    } else if (scenario == 18u) {
+        root = A(n0);
+        wr32(n0 + 0x0cu, A(n2));
+        wr32(n2 + 8u, A(n3));
+    } else {
+        root = A(n0);
+        wr32(n0 + 8u, A(n1));
+        wr32(n0 + 0x0cu, A(n2));
+        wr32(n2 + 8u, A(n3));
+    }
+    wr32(sentinel + 4u, root);
+    const KeyDesc& kd = keys[scenario];
+    set_key(key_buf, kd.f0, kd.f1, kd.text);
+    wr32(out_slot, 0xdead0000u + scenario * 0x101u);
+    g_self = A(tree);
+    g_arg1 = A(out_slot);
+    g_arg2 = A(key_buf);
+    g_decoy = 0xdec0d000u + scenario;
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered call log");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "return registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) && a.top == b.top,
+            "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10),
+            "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_0044C800@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x0044c800u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const US modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::lookup_0044c800));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_0044c800_2054_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
