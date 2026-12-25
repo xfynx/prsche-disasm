@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The latest measured shared build is **Run2036** ([README](iterations/v2/001-original-recovery/runs/2036-startup-data-owners-23/README.md)): **168 unresolved names / 234 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2036 followed Run2035b's consolidation of 48 committed body packets (Runs1970-2026); it closed 40 names (38 data, 2 aliased functions) and exposed only `network_module_006acff8`. Run2041 is building to consolidate 12 more committed body packets (Runs2027-2034, 2037-2040).
+Updated 2026-12-25. The latest measured shared build is **Run2041** ([README](iterations/v2/001-original-recovery/runs/2041-startup-body-batch-consolidation-9/README.md)): **166 unresolved names / 232 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2041 consolidated 12 committed body packets (Runs2027-2034, 2037-2040) after Run2036's data/alias pass (168 names). Run2042 is building as the data pass for the five newly exposed cells/descriptors plus the `network_module_006acff8` alias.
 
 ## Original binary analysis
 
