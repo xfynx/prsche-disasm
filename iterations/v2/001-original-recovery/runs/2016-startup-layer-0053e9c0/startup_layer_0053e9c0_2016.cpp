@@ -259,7 +259,6 @@ L_case_000:
     }
 }
 
-const float sky_blend_scale_005b3e68 = 65536.0f;
 const char fontattr_source_path_005bbb08[21] = "\\real\\cmn\\fontattr.c";
 const char font_getstate_invalid_state_005bbb68[34] = "FONT_getstate - Invalid state %d\n";
 }
