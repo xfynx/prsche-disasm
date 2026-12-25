@@ -49,7 +49,8 @@ U __stdcall render_surface_bounds_00556d00(U* width,U* height){
     *height=signed_float(render_display_texture_height_005deacc);
     return reinterpret_cast<U>(width);
 }
-void __cdecl render_surface_init_bits_00538da0(void* surface,U width,U height,U x,U y,U opaque1e8,U opaque1ec){
+unsigned int __fastcall render_surface_init_bits_00538da0(void* surface,void* unused_edx,U width,U height,U x,U y,U opaque1e8,U opaque1ec){
+    (void)unused_edx;
     U limits[2]; // The virtual producer owns both outputs; no invented initial bits.
     bounds(limits,limits+1);
     U left=x,top=y,right=add_store(width,x);
@@ -72,7 +73,7 @@ void __cdecl render_surface_init_bits_00538da0(void* surface,U width,U height,U 
         for(U o:{0x1f8u,0x1fcu})put(surface,o,0);
         for(U o:{0x214u,0x210u,0x204u,0x200u})put(surface,o,0x3f800000);
         for(U o:{0x21cu,0x218u,0x20cu,0x208u})put(surface,o,0);
-        return;
+        return 0u;
     }
     put(surface,0x1d8,word(clipped_width));put(surface,0x1dc,clipped_height);
     const E half_width=half(clipped_width);
@@ -88,7 +89,7 @@ void __cdecl render_surface_init_bits_00538da0(void* surface,U width,U height,U 
     if(!adjusted){
         for(U o:{0x214u,0x210u,0x204u,0x200u})put(surface,o,0x3f800000);
         for(U o:{0x21cu,0x218u,0x20cu,0x208u})put(surface,o,0);
-        return;
+        return 0u;
     }
     const E delta_x=sub_ext(add_word(half(extended(width)),x),center_x);
     const U delta_y=sub_store(add_word(half(extended(height)),y),center_y);
@@ -96,9 +97,10 @@ void __cdecl render_surface_init_bits_00538da0(void* surface,U width,U height,U 
     put(surface,0x210,scale_x);put(surface,0x200,scale_x);put(surface,0x214,scale_y);put(surface,0x204,scale_y);
     const U adjust_x=offset_x(delta_x,clipped_width),adjust_y=offset_y(delta_y,clipped_height);
     put(surface,0x218,adjust_x);put(surface,0x208,adjust_x);put(surface,0x21c,adjust_y);put(surface,0x20c,adjust_y);
+    return 0u;
 }
 void __cdecl render_display_surface_init_00538da0(void* surface,float width,float height,U x,U y,U opaque1e8,U opaque1ec){
     U w,h;std::memcpy(&w,&width,4);std::memcpy(&h,&height,4);
-    render_surface_init_bits_00538da0(surface,w,h,x,y,opaque1e8,opaque1ec);
+    render_surface_init_bits_00538da0(surface,nullptr,w,h,x,y,opaque1e8,opaque1ec);
 }
 }

@@ -38,20 +38,21 @@
 //   is a __cdecl seven-stack-argument facade whose ABI differs from the
 //   original direct call at 00466f20 (ECX receiver + six stack args + ret 0x18).
 //   The admitted bridge library provides that cdecl facade, so binding the
-//   direct call to it would corrupt the stack. This packet therefore uses a
-//   transport-only fastcall endpoint stub declaration with the observed direct
-//   ABI:
-//     sink_00538da0(void* surface, void* unused_edx, uint32 a1, uint32 a2,
-//                   uint32 a3, uint32 a4, uint32 a5, uint32 a6) -> uint32 EAX
-//   The six stack words are raw dwords (two float-bit computations plus 1.0f
-//   bits 0x3f800000 and 65536.0f bits 0x47800000). Owner/ABI conflict with
-//   Run511's cdecl facade recorded; admission would expose sink_00538da0
-//   until an original-ABI provider is bound.
+//   The admitted bridge library provides that cdecl facade, so binding the
+//   direct call to it would corrupt the stack. Run511's
+//   `render_surface_init_bits_00538da0` provider was realigned in attempt 007
+//   to the observed direct ABI:
+//     render_surface_init_bits_00538da0(void* surface, void* unused_edx,
+//                   uint32 a1, uint32 a2, uint32 a3, uint32 a4, uint32 a5,
+//                   uint32 a6) -> uint32 EAX
+//   and this packet binds that canonical symbol (attempt 002 PASS). The six
+//   stack words are raw dwords (two float-bit computations plus 1.0f bits
+//   0x3f800000 and 65536.0f bits 0x47800000).
 #pragma once
 #include <cstdint>
 #include "porsche/render_display.hpp"
 namespace porsche {
-unsigned int __fastcall sink_00538da0(void* surface, void* unused_edx,
+unsigned int __fastcall render_surface_init_bits_00538da0(void* surface, void* unused_edx,
     std::uint32_t a1, std::uint32_t a2, std::uint32_t a3,
     std::uint32_t a4, std::uint32_t a5, std::uint32_t a6);
 }

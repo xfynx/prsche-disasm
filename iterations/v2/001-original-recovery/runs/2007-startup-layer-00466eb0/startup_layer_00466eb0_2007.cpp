@@ -40,7 +40,7 @@ __declspec(naked) unsigned int __fastcall sink_00466eb0(void* self, void* unused
         mov ecx, dword ptr [ecx + 0xc]
         fmul dword ptr [esp + 0x18]
         fstp dword ptr [esp]
-        call sink_00538da0
+        call render_surface_init_bits_00538da0
         add esp, 8
         ret 8
     }

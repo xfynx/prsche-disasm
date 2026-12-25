@@ -56,7 +56,18 @@ height1 plus Y16777216; a cached-height mutation fails the original global alias
 003 ordinary comparisons pass but dropping onlyC3 from the bound-clamp mask
 survives;004 retains the named mask check using the material omitted-C0 variant.
 001 preserves a reserved ASM parameter-name error;002 a raw-zero relocation
-count error. No original or accepted earlier packet is changed.
+count error;005 a missing-return compile error after the ABI change;006 an
+ESP/ABI mismatch in the fixture for kind=1. Attempt 007 (receipt
+`local/experiments/v2-render-surface-init-511/007/receipt.json`) PASS re-proves
+the corrected fastcall ABI for `render_surface_init_bits_00538da0`:
+`unsigned int __fastcall(void* surface, void* unused_edx, uint width,
+uint height, uint x, uint y, uint opaque1e8, uint opaque1ec)` with `ret 0x18`,
+matching Run2007's direct call; the `__cdecl` display facade is retained and
+calls the fastcall provider. The original void-semantics function leaves
+non-zero leftover EAX on its non-empty path from FNSTSW; no caller uses that
+EAX (Run2007's sole caller Run1658 ignores it), and the fastcall provider
+returns 0u on all exits. This residual return register is recorded as outside
+the observed caller contract.
 
 ```powershell
 py -3 scripts/research/verify-v2-native-batch.py --config iterations/v2/001-original-recovery/runs/511-render-surface-init/native-config.json --attempt 4
