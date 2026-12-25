@@ -4,7 +4,7 @@
 namespace porsche {
 unsigned int __stdcall sink_00420820();
 unsigned int __stdcall sink_00420b70();
-unsigned int __stdcall sink_004206a0();
+unsigned int __cdecl sink_004206a0(unsigned int a1, unsigned int a2);
 unsigned int __stdcall sink_0041c740();
 extern std::uint32_t data_005b31a0[4];
 unsigned int __fastcall callee_00431670(void*, void*);

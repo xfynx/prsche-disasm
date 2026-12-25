@@ -17,9 +17,11 @@ The requested mangling is kept exactly (`dumpbin /symbols` of the compiled objec
 
 ## Native proof
 
-[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-layer-0042e510-1621/001/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 5/5 mutations detected** (`first-callee`, `last-receiver`, `vtable-store`, `saved-second-return`, `pushed-constant`). Four x87 control words cross 20 scenarios that vary three receiver dwords and the vtable cell content. Each case compares the whole arena (including the vtable store), the ordered sink log, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 003 receipt](../../../../../local/experiments/v2-layer-0042e510-1621/003/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 5/5 mutations detected** (`first-callee`, `last-receiver`, `vtable-store`, `saved-second-return`, `pushed-constant`). Four x87 control words cross 20 scenarios that vary three receiver dwords and the vtable cell content. Each case compares the whole arena (including the vtable store), the ordered sink log, the return register, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
 
 Generator note: `gen-body.py` emitted `mov dword ptr [esi], data_005b2fd8`, a memory-to-memory operand; the store was corrected to `offset data_005b2fd8` before the first attempt. No other control was dropped.
+
+Attempt 003 re-proved this caller after aligning the sink_00420680 declaration and fixture stub to the proved cdecl body ABI in Run2074 (unsigned int __cdecl(unsigned int, unsigned int), ?sink_00420680@porsche@@YAIII@Z). Earlier attempts are preserved.
 
 ## Admission
 
