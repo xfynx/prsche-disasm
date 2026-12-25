@@ -225,7 +225,7 @@ target_include_directories(porsche_original PRIVATE
 target_link_libraries(porsche_original PRIVATE winmm)
 set_target_properties(porsche_original PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin" ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common")
 
-# porsche_game_entry_bridges: 1503 sources, 1376 include dirs
+# porsche_game_entry_bridges: 1520 sources, 1376 include dirs
 add_library(porsche_game_entry_bridges STATIC
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/source/recovered/Porsche.exe/formatter_stdio.cpp"
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/287-game-logging-bridge/application-log-bridge.cpp"
@@ -1727,6 +1727,23 @@ add_library(porsche_game_entry_bridges STATIC
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2188-startup-layer-00489100/startup_layer_00489100_2188.cpp"
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/2189-startup-layer-004402f0/startup_layer_004402f0_2189.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/src/startup_data_owners_2195.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2201-startup-layer-00467290/startup_layer_00467290_2201.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2202-startup-layer-0045d7f0/startup_layer_0045d7f0_2202.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2203-startup-layer-0045d7d0/startup_layer_0045d7d0_2203.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2204-startup-layer-00443610/startup_layer_00443610_2204.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2205-startup-layer-00474b90/startup_layer_00474b90_2205.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2206-startup-layer-0047ba80/startup_layer_0047ba80_2206.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2207-startup-layer-00539b00/startup_layer_00539b00_2207.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2208-startup-layer-0047fb40/startup_layer_0047fb40_2208.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2217-startup-layer-00539e50/startup_layer_00539e50_2217.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2218-startup-layer-00540280/startup_layer_00540280_2218.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2219-startup-layer-005402b0/startup_layer_005402b0_2219.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2191-startup-layer-005400b0/startup_layer_005400b0_2191.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2196-startup-layer-004406c0/startup_layer_004406c0_2196.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2197-startup-layer-00440720/startup_layer_00440720_2197.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2198-startup-layer-00466e80/startup_layer_00466e80_2198.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2199-startup-layer-00538d10/startup_layer_00538d10_2199.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2200-startup-layer-00539c90/startup_layer_00539c90_2200.cpp"
   "${PORSCHE_ROOT}/game/proofs/2193-startup-layer-0045a720/startup_layer_0045a720_2193.cpp"
   "${PORSCHE_ROOT}/game/proofs/2194-startup-layer-004661e0/startup_layer_004661e0_2194.cpp"
   "${PORSCHE_ROOT}/game/proofs/2192-startup-layer-0045a350/startup_layer_0045a350_2192.cpp"

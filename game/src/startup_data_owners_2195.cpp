@@ -27,6 +27,18 @@ float data_005bb894 = 0x1.1df45cp-7f;
 // 005b3e64 = 0x3649539c (exposed by Run2193 0045a720).
 float data_005b3e64 = 0x1.92a738p-19f;
 
+// 005ded08 = 8-dword transfer table (Run2191 005400b0; raw PE dwords).
+std::uint32_t render_shape_transfer_table_005ded08[8] = {
+    0x0053fe20, 0x0053ff30, 0x0053ff70, 0x0053ffb0,
+    0x00540030, 0x00000000, 0x00000003, 0x0000007d
+};
+// 0069ebb4 = 4-byte BSS palette pointer cell (Run2191).
+std::uint32_t* render_palette_data_pointer_0069ebb4 = nullptr;
+// 0069ebb8..0069ecb7 = 256-byte BSS scale table; 0069ecb8 = 4-byte BSS scale cache
+// (exposed by Run2218 callee_00540280).
+std::uint8_t render_scale_table_0069ebb8[256] = {};
+std::uint32_t render_scale_cache_0069ecb8 = 0;
+
 // 005ccfc0 = NUL-terminated ASCII "x"; 005cc54c = "skidpad";
 // 005cc654 = 9-entry selector table from .rdata.
 extern const char data_005ccfc0[] = "x";
