@@ -1,0 +1,221 @@
+// One 74-byte body at 00461740 versus the original PE bytes.
+// Original: void __cdecl sink_00461740(void). The body loads the object pointer
+// at 00627e84, forms three float differences (record cell - object field at
+// +0x330/+0x334/+0x338), stores them to view_camera_x/y/z_005cf710, and zeros
+// the two words at view_slot_delta_00627f48 / data_00627f46. The fixture owns
+// the referenced cells and a non-periodic arena object as proof-only transport.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00461740_2038.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+using I16 = std::int16_t;
+
+alignas(16) static B arena[0x4000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, current_mode, test_cw, target;
+static U in_eax, in_ecx, in_edx;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U rd_bits(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void wr_bits(void* p, U v) { std::memcpy(p, &v, 4); }
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+namespace porsche {
+void* scene_view_table_hi_00627e84 = nullptr;
+std::uint32_t* record_00627ea4 = nullptr;
+std::uint32_t* record_00627ea8 = nullptr;
+std::uint32_t* record_00627eac = nullptr;
+float view_camera_x_005cf710 = 0.0f;
+float view_camera_y_005cf714 = 0.0f;
+float view_camera_z_005cf718 = 0.0f;
+std::uint16_t view_slot_delta_00627f48 = 0;
+std::int16_t data_00627f46[4] = {0, 0, 0, 0};
+}
+
+struct State {
+    U cam_x, cam_y, cam_z;
+    US delta48;
+    I16 field46[4];
+    U rec_a4, rec_a8, rec_ac;
+    U view_ptr;
+};
+static State capture_state() {
+    State s;
+    std::memset(&s, 0, sizeof s);
+    s.cam_x = rd_bits(&porsche::view_camera_x_005cf710);
+    s.cam_y = rd_bits(&porsche::view_camera_y_005cf714);
+    s.cam_z = rd_bits(&porsche::view_camera_z_005cf718);
+    s.delta48 = porsche::view_slot_delta_00627f48;
+    std::memcpy(s.field46, porsche::data_00627f46, sizeof s.field46);
+    s.rec_a4 = rd_bits(&porsche::record_00627ea4);
+    s.rec_a8 = rd_bits(&porsche::record_00627ea8);
+    s.rec_ac = rd_bits(&porsche::record_00627eac);
+    s.view_ptr = A(porsche::scene_view_table_hi_00627e84);
+    return s;
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov eax, in_eax
+        mov ecx, in_ecx
+        mov edx, in_edx
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static U float_bits(U seed, U salt) {
+    U u = (seed * 0x9e3779b9u) ^ (salt * 0x85ebca6bu) ^ 0x3f400000u;
+    // Keep finite normal single-precision values with varied signs/exponents.
+    u &= 0xbf7fffffu;
+    u |= 0x20000000u;
+    return u;
+}
+
+static void init() {
+    U s = 0x46174000u ^ (scenario * 0x9e3779b9u) ^ (current_mode * 0x45d9f3bu);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    B* ob = arena + 0x1000u + (scenario % 8u) * 0x100u;
+    porsche::scene_view_table_hi_00627e84 = ob;
+    wr_bits(ob + 0x32c, float_bits(scenario, 0x32c));
+    wr_bits(ob + 0x330, float_bits(scenario, 0x330));
+    wr_bits(ob + 0x334, float_bits(scenario, 0x334));
+    wr_bits(ob + 0x338, float_bits(scenario, 0x338));
+    wr_bits(ob + 0x33c, float_bits(scenario, 0x33c));
+    wr_bits(&porsche::record_00627ea4, float_bits(scenario + 1u, 0x1111));
+    wr_bits(&porsche::record_00627ea8, float_bits(scenario + 2u, 0x2222));
+    wr_bits(&porsche::record_00627eac, float_bits(scenario + 3u, 0x3333));
+    wr_bits(&porsche::view_camera_x_005cf710, 0xdead0001u ^ (scenario * 0x101u));
+    wr_bits(&porsche::view_camera_y_005cf714, 0xdead0002u ^ (scenario * 0x101u));
+    wr_bits(&porsche::view_camera_z_005cf718, 0xdead0003u ^ (scenario * 0x101u));
+    porsche::view_slot_delta_00627f48 = static_cast<US>(0xa500u + scenario);
+    for (U i = 0; i < 4; ++i)
+        porsche::data_00627f46[i] = static_cast<I16>(0x5500 + scenario * 3 + i);
+    in_eax = 0x5a000000u | (scenario * 0x00010203u) | (current_mode << 8);
+    in_ecx = 0x6b000000u | (scenario * 0x00020305u) | (current_mode << 12);
+    in_edx = 0x7c000000u | (scenario * 0x00030507u) | (current_mode << 16);
+}
+
+static void patch_data(B* p, U off, U expected, U target_value) {
+    U got;
+    std::memcpy(&got, p + off, 4);
+    require(got == expected, "raw data identity");
+    std::memcpy(p + off, &target_value, 4);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    State sa = capture_state();
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init();
+    invoke(cpp);
+    R b = gr;
+    State sb = capture_state();
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(!std::memcmp(&sa, &sb, sizeof sa), "global cells");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "result registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_00461740@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    patch_data(pages, 0x001, 0x00627e84u,
+               A(&porsche::scene_view_table_hi_00627e84));
+    patch_data(pages, 0x007, 0x00627ea4u,
+               A(&porsche::record_00627ea4));
+    patch_data(pages, 0x013, 0x005cf710u,
+               A(&porsche::view_camera_x_005cf710));
+    patch_data(pages, 0x019, 0x00627ea8u,
+               A(&porsche::record_00627ea8));
+    patch_data(pages, 0x025, 0x005cf714u,
+               A(&porsche::view_camera_y_005cf714));
+    patch_data(pages, 0x02b, 0x00627eacu,
+               A(&porsche::record_00627eac));
+    patch_data(pages, 0x039, 0x00627f48u,
+               A(&porsche::view_slot_delta_00627f48));
+    patch_data(pages, 0x03f, 0x00627f46u,
+               A(&porsche::data_00627f46[0]));
+    patch_data(pages, 0x045, 0x005cf718u,
+               A(&porsche::view_camera_z_005cf718));
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const US modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        current_mode = m;
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_00461740));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00461740_2038_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
