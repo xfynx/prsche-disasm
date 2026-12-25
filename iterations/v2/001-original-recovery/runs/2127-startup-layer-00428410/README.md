@@ -1,0 +1,38 @@
+# Run2127: startup layer 00428410
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 188-byte body and its hash; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 001: **PASS**, 12/12 material mutations detected.
+
+One 188-byte body at `00428410..004284cb` (automatic-index `body_bytes=188`, checked against the SHA-checked file-backed PE bytes; body hash `e3dce71f3b44bb19fec2083fa5761b68124a7eb272230f8cdce07ebba3d4e86c`, 65 instructions, `ret 4` exit at `004284c9`), the build-2112 unresolved symbol `?callee_00428410@porsche@@YIXPAX0I@Z` (`void __fastcall porsche::callee_00428410(void*, void*, std::uint32_t)`). `dumpbin /symbols` confirms the exact symbol in both `/Od` and `/O2` body objects. The target was unprovided: absent from `source/recovered/functions.json`, no real definition in non-probe `source/recovered` or `runs/*/*.cpp` (Run2037 only declares/calls it), and unresolved in `build-2112.log`. No 3DNow!, no external handler jump, no mid-function entry and no overlapping or interior index entry; `gen-body` needed no supplement. [Scope evidence](scope-evidence.json) pins all 65 instructions, the body hash, five direct-call relocations (`00431400`, `004345d0`, `0041b100` and two calls to `005a0f98`), two data relocations to `005b23f0` and the single exit.
+
+## Recovered behavior
+
+The thiscall-shaped fastcall body takes ECX=`self`, ignores EDX, reads its one stack dword `value` at `[esp+0x2c]`, stores it at `[self+0x120]` and prepares five stack arguments for `sink_00431400`: `value`, then pointers to four frame locals (`S+0x0c`, `S+0x08`, `S+0x00`, `S+0x04`) with receiver ECX=`[self+0x124]` and EDX=`S+0x0c`; the callee cleans `ret 0x14`. It then calls `tiny_copy_a_004345d0(self, out=S+0x10)` (callee cleans `ret 4`), saves the returned pointer's two dwords in EDI/EBX, and calls `sink_0041b100(self, out=S+0x18)` (callee cleans `ret 4`), copying the returned object's first two dwords into `S+0x10` and `S+0x14`.
+
+It computes `trunc(EDI/2)` as `((int32)EDI - sign) >> 1`, widens it with `fild`, loads the float at `S`, multiplies by the canonical `render_surface_half_005b23f0` (`0.5f`), subtracts (`fsubp st(1),st` yields `half(EDI) - 0.5f * float(S)`), adds the signed dword at `S+0x10` with `fiadd`, and calls `audio_stream_ftol_005a0f98()` (live-ST0 chop to `int64`), keeping the low EAX result in EDI. It repeats the same sequence for EBX with the float at `S+4` and the signed dword at `S+0x14`, keeping the low EAX result in EAX. Finally it loads ECX=`[self+0x124]`, pushes EAX then EDI, loads EDX=`[ECX]` and calls virtual slot `[EDX+0x0c]` (two stack dwords; the callee must clean both); the body pops EDI/ESI/EBX, releases its `0x20` frame and exits `ret 4`. The return is void-typed; EAX remains whatever the virtual slot returned.
+
+## State ownership
+
+Owner declarations are in [startup_layer_00428410_2127_owner.hpp](startup_layer_00428410_2127_owner.hpp). The requested fastcall ABI matches the body and Run2037's caller declaration exactly; no target ABI correction or caller alignment is needed.
+
+Reused provided callees (all defined in the admitted entry-289 library; no canonical `porsche/` header exists, so exact-symbol declarations are used):
+- `00431400` `sink_00431400(void*, void*, uint32 x5)` — fastcall ECX receiver + five stack dwords, `ret 0x14` (Run1767; `?sink_00431400@porsche@@YIXPAX0IIIII@Z`).
+- `004345d0` `tiny_copy_a_004345d0(void*, void*, std::uint32_t*)` — fastcall ECX receiver + one stack out pointer, `ret 4`, returns `std::uint32_t*` in EAX. The body dereferences the returned pointer (`[eax]`, `[eax+4]`), so the corrected pointer-return declaration from Runs2033/2034/1697/1704/1705 is required. **ABI/owner conflict recorded:** Run965's canonical header/provider spells the void-return symbol `?tiny_copy_a_004345d0@porsche@@YIXPAX0PAI@Z`; Run2022 resolves the pointer-return symbol `?tiny_copy_a_004345d0@porsche@@YIPAIPAX0PAI@Z` to that admitted provider via `/alternatename`. Every caller declaration (`Run1697`, `Run1704`, `Run1705`, `Run2033`, `Run2034`, this packet) uses pointer return; Run965's header/provider declaration still needs the pointer-return type alignment, already bridged by the Run2022 alias.
+- `0041b100` `sink_0041b100(void*, void*, std::uint32_t*)` — fastcall ECX receiver + one stack out pointer, `ret 4`, returns `void*` in EAX (Runs1673/1680/1913; `?sink_0041b100@porsche@@YIPAXPAX0PAI@Z`).
+- `005a0f98` `audio_stream_ftol_005a0f98()` — `std::int64_t __cdecl()` consuming live ST0 with RC=chop (Run522; admitted entry-289 SECT6; `?audio_stream_ftol_005a0f98@porsche@@YA_JXZ`).
+
+Reused canonical data owner:
+- `005b23f0` `render_surface_half_005b23f0` — `const float` file-backed `0.5f` (raw PE bytes `00 00 00 3f`), admitted entry-289 SECT3 definition `?render_surface_half_005b23f0@porsche@@3MB`. **Conflict recorded:** data passes alias the same VA as `audio_voice_selector_scale_005b23f0`, `data_005b23f0`, `const_005b23f0`, `constant_005b23f0`, `float_005b23f0`, `startup_const_005b23f0` and `session_cell_005b23f0`; this packet reuses the canonical `render_surface_half_005b23f0` spelling.
+
+Unowned indirect boundary exposed by admission: the virtual slot `[vtable+0xc]` on the object at `[self+0x124]` is not a fixed VA (no new unresolved link symbol), remains unowned as an indirect call, and the fixture transports it with a controlled thiscall-shaped slot with two stack arguments.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 001 receipt](../../../../../local/experiments/v2-layer-00428410-2127/001/receipt.json): **80 cases at `/Od` + 80 at `/O2` = 160 comparisons; 12/12 mutations detected** (`value-store`, `sink-receiver`, `first-call-arg`, `tiny-copy-src-word`, `tiny-copy-dst`, `ret-second-word`, `first-half-shift`, `first-fiadd`, `second-fiadd`, `second-half-source`, `virtual-arg-order`, `virtual-receiver`). Four x87 control words `{0x037f, 0x007f, 0x027f, 0x0b7f}` cross 20 scenarios with non-periodic 64 KiB arena fills, rotating receiver/secondary-object/vtable/return-buffer placements, signed positive/negative copied words, varied ftol results and two-stage arithmetic. Each case resets the arena, log, stage counters and argument cells between original and C++ invocations and compares the whole arena, ordered stub log with normalized stack/arena pointer identities and all arguments, stage state, return EAX/ECX/EDX, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers. All direct calls and both data relocations are raw-identity patched; the fake vtable slot at `+0xc` supplies a controlled two-argument ret-8 endpoint and the ftol stub sets RC=chop and restores the caller control word.
+
+## Failed attempts and dropped controls
+
+No failed attempts. One draft control `first-float-op` was not included: its anchor wrote `fsubp st(1), st` with a space after the comma while the generated source emits `fsubp st(1),st`; the retained 12 controls cover both arithmetic stages, both `fiadd` operands, both half-divisions, callee arguments/store and the virtual dispatch.
+
+## Admission
+
+This packet provides `?callee_00428410@porsche@@YIXPAX0I@Z`; it reuses admitted `sink_00431400`, `tiny_copy_a_004345d0` (pointer-return symbol bridged by Run2022), `sink_0041b100`, `audio_stream_ftol_005a0f98` and canonical `render_surface_half_005b23f0`, and exposes no unowned direct callees or new data cells. The virtual `[vtable+0xc]` boundary and the `tiny_copy_a` header alignment remain recorded. No registry update, commit or push; no startup or gameplay acceptance.

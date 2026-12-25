@@ -1,0 +1,207 @@
+// Single 193-byte body at 005740a0 versus the original PE bytes.
+// Original: void __cdecl endpoint_005740a0(unsigned int, unsigned int,
+// unsigned int, unsigned int). The fixture supplies the two scalar upper
+// bound cells, the canonical window_shutdown_config array and render display
+// texture fallbacks, the four new float cells, and a non-periodic arena.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_005740a0_2128.hpp"
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U arg_a, arg_b, arg_c, arg_d;
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout); ExitProcess(10);
+    }
+}
+static U fbits(float f) { U v; std::memcpy(&v, &f, 4); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+namespace porsche {
+std::uint32_t data_005de624 = 0;
+std::uint32_t data_005de628 = 0;
+std::uint32_t window_shutdown_config_005de620[12] = {};
+std::uint32_t render_display_texture_width_005deac8 = 0;
+std::uint32_t render_display_texture_height_005deacc = 0;
+float data_006a6410 = 0.0f;
+float data_006a6414 = 0.0f;
+float data_005dfa14 = 0.0f;
+float data_005dfa18 = 0.0f;
+}
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        push dword ptr [arg_d]
+        push dword ptr [arg_c]
+        push dword ptr [arg_b]
+        push dword ptr [arg_a]
+        mov eax, 0x5a5a5a5a
+        mov ecx, 0x33333333
+        mov edx, 0x22222222
+        call dword ptr [target]
+        add esp, 16
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+static void init() {
+    U s = 0x5740a0a5u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    static const U kBounds[8] = {1u, 5u, 100u, 640u, 16777217u,
+                                 0x7ffffffeu, 0x7fffffffu, 1000001u};
+    static const U kArgs[16] = {0u, 1u, 5u, 99u, 100u, 640u, 16777217u,
+                                0x7ffffffeu, 0x7fffffffu, 0x80000000u,
+                                0xfffffffeu, 123456789u, 16777219u, 4u,
+                                0xffffffffu, 1000001u};
+    if ((scenario % 4u) == 0u) {
+        porsche::data_005de624 = 0u;
+        porsche::data_005de628 = 0u;
+    } else {
+        porsche::data_005de624 = kBounds[(scenario + 1u) % 8u];
+        porsche::data_005de628 = kBounds[(scenario + 4u) % 8u];
+    }
+    porsche::render_display_texture_width_005deac8 = kBounds[(scenario + 2u) % 8u];
+    porsche::render_display_texture_height_005deacc = kBounds[(scenario + 5u) % 8u];
+    arg_a = kArgs[(scenario * 3u + 0u) % 16u];
+    arg_b = kArgs[(scenario * 5u + 2u) % 16u];
+    arg_c = kArgs[(scenario * 7u + 5u) % 16u];
+    arg_d = kArgs[(scenario * 11u + 9u) % 16u];
+    for (U i = 0; i < 12u; ++i)
+        porsche::window_shutdown_config_005de620[i] =
+            (0x51000000u + scenario * 0x100u + i * 4u) ^ (i * 0x1111u);
+    porsche::data_006a6410 = 0.0f;
+    porsche::data_006a6414 = 0.0f;
+    porsche::data_005dfa14 = 0.0f;
+    porsche::data_005dfa18 = 0.0f;
+}
+struct Snapshot {
+    U scalar_w, scalar_h, tex_w, tex_h;
+    U config[12];
+    U f6410, f6414, fa14, fa18;
+    B arena[sizeof arena];
+};
+static void snapshot(Snapshot& s) {
+    s.scalar_w = porsche::data_005de624;
+    s.scalar_h = porsche::data_005de628;
+    s.tex_w = porsche::render_display_texture_width_005deac8;
+    s.tex_h = porsche::render_display_texture_height_005deacc;
+    std::memcpy(s.config, porsche::window_shutdown_config_005de620, sizeof s.config);
+    s.f6410 = fbits(porsche::data_006a6410);
+    s.f6414 = fbits(porsche::data_006a6414);
+    s.fa14 = fbits(porsche::data_005dfa14);
+    s.fa18 = fbits(porsche::data_005dfa18);
+    std::memcpy(s.arena, arena, sizeof arena);
+}
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    Snapshot sa;
+    snapshot(sa);
+    init();
+    invoke(cpp);
+    R b = gr;
+    Snapshot sb;
+    snapshot(sb);
+    require(sa.scalar_w == sb.scalar_w && sa.scalar_h == sb.scalar_h,
+            "scalar bound cells");
+    require(sa.tex_w == sb.tex_w && sa.tex_h == sb.tex_h, "texture cells");
+    require(!std::memcmp(sa.config, sb.config, sizeof sa.config),
+            "window_shutdown_config array");
+    require(sa.f6410 == sb.f6410 && sa.f6414 == sb.f6414 &&
+            sa.fa14 == sb.fa14 && sa.fa18 == sb.fa18, "float cells");
+    require(!std::memcmp(sa.arena, sb.arena, sizeof sa.arena), "whole arena");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "return registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) && a.top == b.top,
+            "x87 control status top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10),
+            "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+static void patch_data(B* p, U off, U expected, const void* to) {
+    U oldv; std::memcpy(&oldv, p + off, 4);
+    require(oldv == expected, "raw data identity");
+    U v = A(to); std::memcpy(p + off, &v, 4);
+}
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_005740A0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    patch_data(pages, 0x1f, 0x005de624u, &porsche::data_005de624);
+    patch_data(pages, 0x28, 0x005deac8u, &porsche::render_display_texture_width_005deac8);
+    patch_data(pages, 0x5d, 0x005de628u, &porsche::data_005de628);
+    patch_data(pages, 0x66, 0x005deaccu, &porsche::render_display_texture_height_005deacc);
+    patch_data(pages, 0x84, 0x005de634u, &porsche::window_shutdown_config_005de620[5]);
+    patch_data(pages, 0x8a, 0x005de63cu, &porsche::window_shutdown_config_005de620[7]);
+    patch_data(pages, 0x91, 0x005de638u, &porsche::window_shutdown_config_005de620[6]);
+    patch_data(pages, 0x97, 0x006a6410u, &porsche::data_006a6410);
+    patch_data(pages, 0xa1, 0x005de640u, &porsche::window_shutdown_config_005de620[8]);
+    patch_data(pages, 0xa8, 0x006a6414u, &porsche::data_006a6414);
+    patch_data(pages, 0xb2, 0x005dfa14u, &porsche::data_005dfa14);
+    patch_data(pages, 0xbc, 0x005dfa18u, &porsche::data_005dfa18);
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::endpoint_005740a0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_005740a0_2128_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
