@@ -41,8 +41,10 @@ The linked executable path is `local/builds/v2/game/bin/Release/porsche_original
   provenance; do not rely on them as the build graph.
 - For a new recovered body: prove it with `/Od` and `/O2` native comparisons
   and material mutations under `game/proofs/<run>/` (or preserve an existing
-  proof packet in the archive), then register the production TU in
-  `game/CMakeLists.txt` or copy it to `game/src/` and add it to the target.
+  proof packet in the archive), then register the production TU with
+  `py -3 scripts/research/integrate-game-proofs.py game/proofs/<run>` (or
+  copy it to `game/src/` and add it to the target manually). `gen-body.py`
+  defaults to `game/proofs/<run>/`; legacy packets remain in the archive.
 - Data/alias/ABI fixes are applied directly to the canonical source and
   `game/CMakeLists.txt`; no new data-pass/run chain is needed.
 - One owner per original VA must still be preserved. Never introduce duplicate
