@@ -1,0 +1,24 @@
+# Run2072: startup layer 00489010
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins the 157 body bytes and hash; [fixture](native-fixture.cpp.in) and [relocation table](relocation_table.inc) contain proof-only transport. Attempt 002: **PASS**, 160 comparisons at /Od + /O2 and 7/7 material mutations.
+
+One 157-byte body at `00489010..004890ac`, the build-2036 unresolved symbol `?sink_00489010@porsche@@YIPAXPAX0III@Z` (`void* __fastcall sink_00489010(void*, void*, unsigned int, unsigned int, unsigned int)`). Header symbol confirmed with dumpbin: `?sink_00489010@porsche@@YIPAXPAX0III@Z`.
+
+## Recovered behavior
+
+ECX and EDX are ignored; the three stack arguments are `capacity` (`[esp+4]`), `old_begin` and `old_end` (`ret 0xc`). With capacity zero it returns EAX=0 without allocating. Otherwise `bytes = capacity*4`. If `bytes > 0x100` it calls `application_context_member_block_0059ecb0(bytes, [startup_heap_selector_005e4fec], startup_tag_005cbdb4)` (cdecl `ret`, three stack args) and uses EAX as the result block. For `bytes <= 0x100` it uses the pool at `heap_manager_005e4fe8+0x28`: enters `heap_enter_005322b0(lock)`, computes bucket `(bytes-1)>>3`, calls `application_context_new_head_0059eeb0(bucket, 0)` when the bucket head is null, pops the head into EAX (storing head->next back into the bucket slot), calls `heap_leave_005322c0(lock)`, and returns the popped node pointer. Finally, when `old_begin != old_end`, it copies each dword in `[old_begin, old_end)` to `result + (old_begin_addr - old_begin)` (i.e. starting at the result block; a zero destination address slot is skipped). `RET 0xc`.
+
+## State ownership
+
+Reused canonical `application_context_member_block_0059ecb0`, `application_context_new_head_0059eeb0`, `heap_enter_005322b0`, `heap_leave_005322c0` from `porsche/application_context_base.hpp` and `porsche/heap.hpp`; all four are defined in the a2036 original library. This packet exposes no unowned callees. Fixture/link cells: `heap_manager_005e4fe8` (`void*`), `startup_heap_selector_005e4fec` (`std::uint32_t*`), `startup_tag_005cbdb4` (`StartupTag_1644`, 256 bytes); mangled names were confirmed with dumpbin as `?heap_manager_005e4fe8@porsche@@3PAXA`, `?startup_heap_selector_005e4fec@porsche@@3PAIA` and `?startup_tag_005cbdb4@porsche@@3UStartupTag_1644@1@A`.
+
+Owner conflicts recorded:
+- `005e4fe8`: in the original PE this address is the `current` field at +0x11d0 of the single `ApplicationHeapContexts` object at `005e3e18` (owned in `application_heap_state.cpp`; `application_context_heap_state_005e4fe8()` returns that field). The admitted build also defines a standalone link cell `heap_manager_005e4fe8` (Run1068 `closure_data_1068.cpp`), with `/alternatename` aliases in Run1828 for `data_005e4fe8`, `startup_global_005e4fe8` (uint spelling) and `startup_heap_state_005e4fe8`. This packet uses `heap_manager_005e4fe8`; the storage split with `application_heap_contexts.current` remains recorded.
+- `005e4fec`: in the original PE this is the `selectors` field at +0x11d4 of the same `ApplicationHeapContexts` object, alongside functions `application_context_heap_selector_005e4fec()` and `context_selector_pointer_005e4fec()`; the admitted build defines the standalone pointer cell `startup_heap_selector_005e4fec` (Run1828). This packet uses `startup_heap_selector_005e4fec` and records the split.
+- `005cbdb4`: Run1735 defines the 256-byte `StartupTag_1644` data object; Run1644's owner header had only a four-word fixture shape. This packet uses the 256-byte definition and fixture bytes copied from the SHA-checked PE at `005cbdb4`.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-layer-00489010-2072/002/receipt.json): **80 cases at /Od + 80 at /O2 = 160 comparisons; 7/7 mutations detected**. Four x87 control words cross 20 scenarios with capacity 0, small capacities covering buckets 0..31 (empty and populated heads), large capacities covering `59ecb0`, empty and nonempty old ranges, and non-periodic arena contents; stubs log all call arguments and the fixture compares the ordered call log, global pointers, whole arena, return EAX/ECX/EDX, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+Dropped controls: `zero-gate`, `new-head-gate` and `result-node` were excluded before the config because their flipped branches dereference invalid memory and exit by access violation rather than `divergence`. Attempt 001 is preserved: the native body cases passed and 7 mutations were detected, then the final `copy-destination` mutation (`sub esi, ecx` -> `add esi, ecx`) wrote to an invalid address and exited by access violation; it was dropped for attempt 002. Not admitted: no startup or gameplay acceptance.
