@@ -18,6 +18,8 @@
 #pragma comment(linker, "/alternatename:?callee_00414850@porsche@@YIIPAX0@Z=?callee_00414850@porsche@@YAIH@Z")
 #pragma comment(linker, "/alternatename:?callee_00482ea0@porsche@@YIHPAX0III@Z=?sink_00482ea0@porsche@@YIHPAX0IPBM1@Z")
 #pragma comment(linker, "/alternatename:?startup_vtable_callee_0059f700@porsche@@YIPAXPAX0HHPBD@Z=?sink_0059f700@porsche@@YIPAXPAX0III@Z")
+#pragma comment(linker, "/alternatename:?sink_0041a510@porsche@@YIXPAX0IIIIIII@Z=?callee_0041a510@porsche@@YIXPAX0IIIIIII@Z")
+#pragma comment(linker, "/alternatename:?sink_00430ed0@porsche@@YIIPAX0IIIIIIIII@Z=?callee_00430ed0@porsche@@YIIPAX0IIIIIIIII@Z")
 
 namespace porsche {
 // 005bb88c = 0x3fc90fd0 (approx pi/2), 005bb890/005bb894 = 0x3c0efa2e.
@@ -114,6 +116,18 @@ extern const char string_005c2490[] =
     "SHAPE_loadfile - '%s' UNRECOGNIZED SHAPEFILE SIGNATURE.\n"
     "FOUND '%4.4s'. REQUIRES '%s'.  USE GX TO CONVERT?  ie GX %s -fsh\n";
 const char* data_005e663c = string_005c2448;
+
+// 005b28bc and 005b3184 raw PE vtable dwords; map_object_0060cb68,
+// map_generation_0060cb6c and map_source_text_0065b310 are BSS cells (Runs2228/2229).
+std::uint32_t vtable_005b28bc[4] = {
+    0x0041a6d0, 0x0041a7a0, 0x0041ada0, 0x0041b0f0
+};
+std::uint32_t vtable_005b3184[4] = {
+    0x00431150, 0x00514990, 0x004367a0, 0x004313e0
+};
+void* map_object_0060cb68 = nullptr;
+std::uint32_t map_generation_0060cb6c = 0;
+char* map_source_text_0065b310 = nullptr;
 
 // 005e5094 file-backed .data dword 0x42617365 (Run2225 004772f0).
 std::uint32_t data_005e5094 = 0x42617365u;
