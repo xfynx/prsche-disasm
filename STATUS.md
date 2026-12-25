@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The latest measured shared build is **Run2090** ([README](iterations/v2/001-original-recovery/runs/2090-startup-body-batch-consolidation-11/README.md)): **151 unresolved names / 216 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2090 consolidated 13 committed body packets (Runs2057-2064, 2073-2077). Run2099 is building to consolidate Runs2078-2081 and 2086-2089 plus the Run511/Run2007 `00538da0` fastcall ABI realignment; active workers DF/DH/DI recover Runs2082-2085 and 2091-2098.
+Updated 2026-12-25. The latest measured shared build is **Run2099** ([README](iterations/v2/001-original-recovery/runs/2099-startup-body-batch-consolidation-12/README.md)): **164 unresolved names / 228 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2099 consolidated Runs2078-2081 and 2086-2089 plus the Run511/Run2007 `00538da0` fastcall ABI realignment. Run2112 is building as the data pass to define 18 pending data/string owners over Run2099; active workers DH/DI/DJ/DK/DL recover Runs2091-2111.
 
 ## Original binary analysis
 
