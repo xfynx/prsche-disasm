@@ -1,0 +1,251 @@
+// One 114-byte body at 0044ec80 versus the original PE bytes.
+// Original: void __cdecl sink_0044ec80() switches on render_mode_setting_00657d6c
+// (0/1 store 0; 2 compares global_00657424 against 2, then either compares
+// data_00627ed8 against startup_slot_limit_005b3c9c when >= 2 or dereferences
+// application_player_object_table_005e8b34 and compares [object+0x35c]
+// against sky_effect_c_fifteen_005b243c when < 2; 3 stores 2; anything else
+// returns without writing). The 4-entry switch table is patched to base-relative
+// targets for each invocation. Every absolute data operand is patched. The
+// fixture compares the whole arena, the full render state block, all data cells,
+// return EAX/ECX/EDX, x87 control/status/top and both live 80-bit registers,
+// stack balance and nonvolatile registers across 20 scenarios and four x87
+// control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0044ec80_1998.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+using I32 = std::int32_t;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U log_words[32], log_count;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static B* P(U a) { return reinterpret_cast<B*>(static_cast<std::uintptr_t>(a)); }
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static U off(const void* p) {
+    const B* b = static_cast<const B*>(p);
+    if (b >= arena && b < arena + sizeof arena) return static_cast<U>(b - arena);
+    return 0xeeeeeeeeu;
+}
+
+namespace porsche {
+ApplicationStateArena application_state_006573e8;
+std::uint8_t render_mode_state_00619790[0x71];
+std::uint32_t jump_table_0044ecf4[4];
+float data_00627ed8 = 0.0f;
+float startup_slot_limit_005b3c9c = 0.0f;
+void* application_player_object_table_005e8b34 = nullptr;
+float sky_effect_c_fifteen_005b243c = 0.0f;
+}
+
+struct Snapshot {
+    B arena_state[0x3e24];
+    B state[0x71];
+    U data_bits, limit1_bits, limit2_bits, pointer_bits;
+};
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn;
+    U logs[32];
+    B live0[10], live1[10];
+};
+static R gr;
+static Snapshot snapv;
+
+static Snapshot snap() {
+    Snapshot s{};
+    std::memcpy(s.arena_state, porsche::application_state_006573e8.words_.data(), 0x3e24);
+    std::memcpy(s.state, porsche::render_mode_state_00619790, 0x71);
+    std::memcpy(&s.data_bits, &porsche::data_00627ed8, 4);
+    std::memcpy(&s.limit1_bits, &porsche::startup_slot_limit_005b3c9c, 4);
+    std::memcpy(&s.limit2_bits, &porsche::sky_effect_c_fifteen_005b243c, 4);
+    s.pointer_bits = A(porsche::application_player_object_table_005e8b34);
+    return s;
+}
+
+static void fill_jump_table(U base) {
+    static const U offs[4] = {0x011, 0x011, 0x01c, 0x067};
+    for (U i = 0; i < 4; ++i) porsche::jump_table_0044ecf4[i] = base + offs[i];
+}
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, 0x11111111
+        mov edx, 0x22222222
+        mov eax, 0x5a5a5a5a
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+}
+
+static const U scen_state[20] = {
+    0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 4};
+static const U scen_cell[20] = {
+    5, 7, 2, 1, 0, 0xffffffff, 3, 1, 2, 0x7fffffff,
+    0x80000000, 2, 0, 2, 2, 1, 2, 2, 0, 0};
+static const U scen_a_bits[20] = {
+    0x3f800000, 0x3f000000, 0x3fc00000, 0x40000000, 0xbf800000,
+    0x3f800000, 0x3f000000, 0x40400000, 0xc0000000, 0x3fc00000,
+    0x00000000, 0x80000000, 0x3f000000, 0x3f800000, 0x40400000,
+    0xbf000000, 0x3f400000, 0x3f000000, 0x7fc00000, 0xbf800000};
+static const U scen_field_bits[20] = {
+    0x3e800000, 0x3f400000, 0x3f000000, 0x3e000000, 0x3fc00000,
+    0x3f800000, 0x00000000, 0x3f400000, 0x3f400000, 0x3f800000,
+    0x3e800000, 0x3f000000, 0x7fc00000, 0x3f400000, 0xbf800000,
+    0x3fc00000, 0x3e800000, 0x3f400000, 0x3f000000, 0x3e000000};
+static const U scen_limit1_bits[20] = {
+    0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000,
+    0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000,
+    0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000,
+    0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000};
+static const U scen_limit2_bits[20] = {
+    0x3f000000, 0x3f000000, 0x3f000000, 0x3f000000, 0x3f000000,
+    0x3f000000, 0x3f000000, 0x3f000000, 0x3f000000, 0x3f000000,
+    0x3f000000, 0x3f000000, 0x3f000000, 0x3f000000, 0x3f000000,
+    0x3f000000, 0x3f000000, 0x3f000000, 0x3f000000, 0x3f000000};
+
+static void init() {
+    U s = 0x44ec80a5u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    for (U i = 0; i < 0x71u; ++i) {
+        s = s * 1664525u + 1013904223u;
+        porsche::render_mode_state_00619790[i] = static_cast<B>(s >> 16);
+    }
+    B* arena_state = reinterpret_cast<B*>(porsche::application_state_006573e8.words_.data());
+    for (U i = 0; i < 0x3e24u; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena_state[i] = static_cast<B>(s >> 16);
+    }
+    const U obj_off = 0x2000u + (scenario % 16u) * 0x400u;
+    wr32(arena + obj_off + 0x35c, scen_field_bits[scenario]);
+    wr32(arena + obj_off + 0x358, 0x55aa0000u + scenario);
+    wr32(arena + obj_off + 0x360, 0xaa550000u + scenario);
+    wr32(arena_state + 0x984u, scen_state[scenario]);
+    wr32(arena_state + 0x3cu, scen_cell[scenario]);
+    std::memcpy(&porsche::data_00627ed8, &scen_a_bits[scenario], 4);
+    std::memcpy(&porsche::startup_slot_limit_005b3c9c, &scen_limit1_bits[scenario], 4);
+    std::memcpy(&porsche::sky_effect_c_fifteen_005b243c, &scen_limit2_bits[scenario], 4);
+    porsche::application_player_object_table_005e8b34 = arena + obj_off;
+    for (U i = 0; i < 4; ++i) porsche::jump_table_0044ecf4[i] = 0;
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init(); fill_jump_table(A(original)); invoke(original);
+    R a = gr; Snapshot sa = snap();
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init(); fill_jump_table(A(cpp)); invoke(cpp);
+    R b = gr; Snapshot sb = snap();
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs), "ordered call log");
+    require(a.before == a.after && b.before == b.after, "stack balance");
+    require(a.ebx0 == a.ebx1 && a.esi0 == a.esi1 && a.edi0 == a.edi1 && a.ebp0 == a.ebp1 &&
+            b.ebx0 == b.ebx1 && b.esi0 == b.esi1 && b.edi0 == b.edi1 && b.ebp0 == b.ebp1,
+            "nonvolatile registers");
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(!std::memcmp(&sa, &sb, sizeof sa), "cell state");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx, "return registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) && a.top == b.top,
+            "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10),
+            "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_0044EC80@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x0044ec80u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const unsigned short modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_0044ec80));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_0044ec80_1998_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
