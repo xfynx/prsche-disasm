@@ -82,6 +82,8 @@ for i in ins:
         text = i.mnemonic + ' ' + (op + ',st' if i.mnemonic == 'fmulp' else 'st,' + op)
     elif i.mnemonic == 'faddp' and op.startswith('st('):
         text = 'faddp ' + op + ',st'
+    elif i.mnemonic in ('fsubp', 'fsubrp') and op.startswith('st('):
+        text = i.mnemonic + ' ' + op + ',st'
     elif i.mnemonic in ('fadd', 'fsub', 'fsubr', 'fdiv', 'fdivr') and op.startswith('st('):
         text = i.mnemonic + ' st,' + op
     asm.append('        ' + text)
