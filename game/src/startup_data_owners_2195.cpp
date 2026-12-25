@@ -88,6 +88,9 @@ std::uint8_t multibyte_char_type_006c0400[260] = {};
 std::uint32_t time_cache_status_006afc90 = 0;
 std::uint16_t time_cache_systemtime_006afc98[8] = {};
 
+// 0061bcbc BSS float cell written by Run2211 004520a0.
+float data_0061bcbc = 0.0f;
+
 // 005b46a8 raw PE 4-dword constant table (Run2216 00475e80).
 std::uint32_t vtable_005b46a8[4] = {
     0x00475f50, 0x00476370, 0x4e6e6b28, 0x005c4d30
