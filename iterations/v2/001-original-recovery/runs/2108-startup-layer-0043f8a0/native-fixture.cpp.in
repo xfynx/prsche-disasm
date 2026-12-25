@@ -1,0 +1,190 @@
+// One 86-byte body at 0043f8a0 versus the original PE bytes.
+// Original: void** __fastcall sim_stage_tree_erase_0043f8a0(
+//     void* iterator_slot, void* unused_edx, void** out, void* unused).
+// ECX points at the iterator slot cell holding the current node, EDX is
+// ignored/overwritten, stack arg1 is the out cell, stack arg2 is unused, both
+// exits are ret 8 and EAX returns out. The fixture builds a non-periodic arena
+// with deterministic node graphs covering the right-child/left-chain path
+// (left chain lengths 0..3), the parent-walk path (loop skipped, one step, two
+// steps, and the equality skip), and a parent cycle; it resets the arena and
+// all cells between original and C++ invocations and compares the whole arena,
+// return EAX/ECX/EDX, x87 control/status/top, both live 80-bit registers, stack
+// balance and nonvolatile registers across 20 scenarios and four x87 control
+// words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0043f8a0_2108.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U g_slot, g_out, g_unused, in_edx;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        push g_unused
+        push g_out
+        mov ecx, g_slot
+        mov edx, in_edx
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static const U NO = 0xffffffffu;
+static U node_base;
+static void set_node(U idx, U parent, U left, U right) {
+    B* n = arena + node_base + idx * 0x20u;
+    wr32(n + 4, parent == NO ? 0u : A(arena + node_base + parent * 0x20u));
+    wr32(n + 8, left == NO ? 0u : A(arena + node_base + left * 0x20u));
+    wr32(n + 0xc, right == NO ? 0u : A(arena + node_base + right * 0x20u));
+}
+
+static void init() {
+    U s = 0x43f8a0a5u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    node_base = 0x1000u + scenario * 0x200u;
+    for (U i = 0; i < 16u; ++i) set_node(i, NO, NO, NO);
+    for (U i = 4u; i < 15u; ++i) set_node(i, 15u, NO, NO);
+    set_node(15u, 15u, NO, NO);
+    if (scenario < 12u) {
+        U L = (scenario < 8u) ? (scenario % 4u) : (scenario - 8u);
+        set_node(0u, 5u, 6u, 1u);
+        set_node(1u, 7u, (L >= 1u) ? 2u : NO, NO);
+        set_node(2u, 9u, (L >= 2u) ? 3u : NO, 10u);
+        set_node(3u, 11u, (L >= 3u) ? 4u : NO, 12u);
+        set_node(4u, 13u, NO, NO);
+    } else if (scenario < 16u) {
+        set_node(0u, 1u, 4u, NO);
+        set_node(1u, 2u, 6u, 5u);
+        set_node(2u, 15u, NO, 7u);
+    } else if (scenario == 16u) {
+        set_node(0u, 1u, 4u, NO);
+        set_node(1u, 0u, 6u, 0u);
+    } else if (scenario == 17u) {
+        set_node(0u, 1u, 7u, NO);
+        set_node(1u, 2u, 8u, 0u);
+        set_node(2u, 4u, 5u, 3u);
+    } else if (scenario == 18u) {
+        set_node(0u, 1u, 8u, NO);
+        set_node(1u, 2u, 9u, 0u);
+        set_node(2u, 3u, 10u, 1u);
+        set_node(3u, 5u, 6u, 4u);
+    } else {
+        set_node(0u, 1u, 3u, NO);
+        set_node(1u, 2u, 4u, 0u);
+        set_node(2u, 1u, 10u, 1u);
+    }
+    B* slot = arena + 0x8000u + scenario * 0x10u;
+    B* out = arena + 0x9000u + scenario * 0x10u;
+    B* unused = arena + 0x9800u + scenario * 0x10u;
+    wr32(slot, A(arena + node_base));
+    wr32(out, 0xdeadbeefu);
+    wr32(unused, 0xfeedfaceu);
+    g_slot = A(slot);
+    g_out = A(out);
+    g_unused = A(unused);
+    in_edx = 0x22220000u + scenario * 0x101u;
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "return registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_0043F8A0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const US modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(
+                &porsche::sim_stage_tree_erase_0043f8a0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_0043f8a0_2108_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
