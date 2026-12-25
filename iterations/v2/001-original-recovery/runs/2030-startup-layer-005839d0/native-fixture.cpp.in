@@ -1,0 +1,275 @@
+// One 134-byte body at 005839d0 versus the original PE bytes.
+// Original: unsigned int __cdecl network_udp_start_005839d0(void).
+// The six direct callees and three data operands are proof-only transports;
+// the body itself is completely instruction-preserving.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_005839d0_2030.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static B saved_global[0x100];
+static U scenario, cases, test_cw, target, cmp_call;
+static U startup_calls, lookup_calls, socket_calls, close_calls, cleanup_calls;
+static U in_eax, in_ecx, in_edx;
+static U log_words[512], log_count;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static void word(U v) {
+    require(log_count < 512, "log capacity");
+    log_words[log_count++] = v;
+}
+
+static const I kStartupRet[20] = {
+    0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1
+};
+static const I kLookupRet[20] = {
+    0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0
+};
+static const I kFirstCmp[20] = {
+    0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0
+};
+static const I kSecondCmp[20] = {
+    0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0
+};
+static const I kSocketRet[20] = {
+    0x100, -1, 0x200, -1, 0x300, 0x400, -1, 0x1234, -1, 0x600,
+    0x700, -1, 0x800, 0x900, -1, 0xa00, 0xb00, -1, 0xc00, 0xd00
+};
+
+static int __stdcall endpoint_startup(std::uint16_t version, void* data) {
+    const U idx = scenario % 20u;
+    word(0x005894e6u); word(version); word(A(data)); word(idx);
+    ++startup_calls;
+    if (data != nullptr)
+        std::memset(data, 0, 0x190);
+    return kStartupRet[idx];
+}
+static unsigned int __cdecl endpoint_lookup(char* name) {
+    const U idx = scenario % 20u;
+    word(0x00583740u); word(A(name)); word(idx);
+    ++lookup_calls;
+    if (name != nullptr)
+        name[0] = static_cast<char>('a' + (idx % 26u));
+    const U off = 0x100u + (idx % 16u) * 4u;
+    const U oldv = static_cast<U>(arena[off]) |
+                   (static_cast<U>(arena[off + 1]) << 8) |
+                   (static_cast<U>(arena[off + 2]) << 16) |
+                   (static_cast<U>(arena[off + 3]) << 24);
+    const U newv = oldv ^ (0x5a5a0000u | scenario);
+    arena[off] = static_cast<B>(newv);
+    arena[off + 1] = static_cast<B>(newv >> 8);
+    arena[off + 2] = static_cast<B>(newv >> 16);
+    arena[off + 3] = static_cast<B>(newv >> 24);
+    return static_cast<unsigned int>(kLookupRet[idx]);
+}
+static int __cdecl endpoint_compare(const char* first, const char* second,
+                                    std::uint32_t n) {
+    const U idx = scenario % 20u;
+    const U which = cmp_call++;
+    word(0x005a2210u); word(A(first)); word(A(second)); word(n);
+    word(which); word(idx);
+    word(first != nullptr ? static_cast<U>(static_cast<B>(first[7])) : 0xffffffffu);
+    word(second != nullptr ? static_cast<U>(static_cast<B>(second[1])) : 0xffffffffu);
+    if (which == 0u)
+        return kFirstCmp[idx];
+    return kSecondCmp[idx];
+}
+static int __stdcall endpoint_socket(int af, int type, int protocol) {
+    const U idx = scenario % 20u;
+    word(0x00587bd8u); word(static_cast<U>(af)); word(static_cast<U>(type));
+    word(static_cast<U>(protocol)); word(idx);
+    ++socket_calls;
+    return kSocketRet[idx];
+}
+static int __stdcall endpoint_close(int s) {
+    const U idx = scenario % 20u;
+    word(0x00587bc0u); word(static_cast<U>(s)); word(idx);
+    ++close_calls;
+    return 0;
+}
+static int __stdcall endpoint_cleanup() {
+    const U idx = scenario % 20u;
+    word(0x005894e0u); word(idx);
+    ++cleanup_calls;
+    return 0;
+}
+
+namespace porsche {
+char network_wsa_data_006b4a80[0x100] = {0};
+const char loopback_prefix_005c11dc[] = "127.";
+const char zero_prefix_005c11d8[] = "0.";
+int __stdcall wsa_startup_005894e6(std::uint16_t version, void* data) {
+    return endpoint_startup(version, data);
+}
+unsigned int __cdecl network_read_local_address_00583740(char* name) {
+    return endpoint_lookup(name);
+}
+int __cdecl formatter_text_compare_n_005a2210(const char* first,
+                                              const char* second,
+                                              std::uint32_t n) {
+    return endpoint_compare(first, second, n);
+}
+int __stdcall wsa_socket_00587bd8(int af, int type, int protocol) {
+    return endpoint_socket(af, type, protocol);
+}
+int __stdcall wsa_close_00587bc0(int s) { return endpoint_close(s); }
+int __stdcall wsa_cleanup_005894e0() { return endpoint_cleanup(); }
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn, logs[512];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov eax, in_eax
+        mov ecx, in_ecx
+        mov edx, in_edx
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x005839d0u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    for (U i = 0; i < 0x100u; ++i) {
+        s = s * 1664525u + 1013904223u;
+        porsche::network_wsa_data_006b4a80[i] = static_cast<B>(s >> 16);
+    }
+    startup_calls = lookup_calls = socket_calls = close_calls = cleanup_calls = 0;
+    cmp_call = 0;
+    in_eax = 0x5a000000u | (scenario * 0x00010203u);
+    in_ecx = 0x6b000000u | (scenario * 0x00020305u);
+    in_edx = 0x7c000000u | (scenario * 0x00030507u);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    U ca[5] = { startup_calls, lookup_calls, socket_calls, close_calls, cleanup_calls };
+    std::memcpy(saved_arena, arena, sizeof arena);
+    std::memcpy(saved_global, porsche::network_wsa_data_006b4a80, sizeof saved_global);
+    init();
+    invoke(cpp);
+    R b = gr;
+    U cb[5] = { startup_calls, lookup_calls, socket_calls, close_calls, cleanup_calls };
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(!std::memcmp(saved_global, porsche::network_wsa_data_006b4a80,
+                         sizeof saved_global), "global buffer state");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered call log");
+    require(!std::memcmp(ca, cb, sizeof ca), "endpoint counts");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx, "result registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) && a.top == b.top,
+            "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10),
+            "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_005839D0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x005839d0u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const US modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::network_udp_start_005839d0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_005839d0_2030_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}

@@ -1,0 +1,230 @@
+// One 117-byte body at 00438030 versus the original PE bytes.
+// Original: void __fastcall startup_vtable_callee_00438030(void* self,
+//   void* unused_edx). The two RTTI descriptors and both direct callees are
+//   proof-only transports; the receiver object lives in the arena.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00438030_2029.hpp"
+
+using U = std::uint32_t;
+using I = std::int32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target, g_self;
+static U compare_calls, callee_calls;
+static U in_eax, in_ecx, in_edx;
+static U log_words[256], log_count;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static B* P(U a) { return reinterpret_cast<B*>(static_cast<std::uintptr_t>(a)); }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static void word(U v) {
+    require(log_count < 256, "log capacity");
+    log_words[log_count++] = v;
+}
+
+static const U kLeadZeros[20] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 0, 1, 2, 3, 4, 5, 6, 7, 8, 7
+};
+static const U kCount[20] = {
+    0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 4, 1, 2, 3, 4, 0, 1, 2, 3
+};
+
+static std::uint32_t __cdecl endpoint_compare(std::uint32_t element,
+        std::uint32_t arg1, const void* scene_rtti, const void* camera_rtti,
+        std::uint32_t arg4) {
+    const U idx = scenario % 20u;
+    word(0x005a134bu); word(element); word(arg1); word(A(scene_rtti));
+    word(A(camera_rtti)); word(arg4); word(idx);
+    ++compare_calls;
+    if (((element + idx) % 3u) == 0u)
+        return 0x3000u + ((element + idx) & 0x3f0u);
+    return 0u;
+}
+static void __fastcall endpoint_callee(void* self, void* unused) {
+    (void)unused;
+    word(0x0043e120u); word(A(self)); word(scenario);
+    ++callee_calls;
+}
+
+namespace porsche {
+const std::uint32_t rtti_lod_type_descriptor_005cd668[2] = { 0x005c18f8u, 0u };
+const std::uint32_t rtti_car_lod_type_descriptor_005cd680[2] = { 0x005c18f8u, 0u };
+std::uint32_t __cdecl formatter_compare_005a134b(std::uint32_t element,
+        std::uint32_t arg1, const void* scene_rtti, const void* camera_rtti,
+        std::uint32_t arg4) {
+    return endpoint_compare(element, arg1, scene_rtti, camera_rtti, arg4);
+}
+void __fastcall callee_0043e120(void* self, void* unused_edx) {
+    endpoint_callee(self, unused_edx);
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn, logs[256];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov eax, in_eax
+        mov ecx, g_self
+        mov edx, in_edx
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x00438030u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    const U idx = scenario % 20u;
+    g_self = A(arena + 0x1000u);
+    B* self = P(g_self);
+    for (U i = 0; i < 8u; ++i) {
+        const B v = (i < kLeadZeros[idx]) ? 0u
+                    : static_cast<B>(0x40u + idx + i);
+        self[0x578u + i * 0x14u] = v;
+        self[0x579u + i * 0x14u] = static_cast<B>(0x80u + idx + i);
+    }
+    // Nonzero distractors at the 0x10 stride positions (not a slot start)
+    // so a 0x10-stride search mutation deterministically leaves the all-zero
+    // early-return path.
+    self[0x588u] = self[0x598u] = self[0x5a8u] = self[0x5b8u] = 0x66u;
+    self[0x5d8u] = self[0x5e8u] = 0x66u;
+    const U list = A(arena + 0x2000u);
+    const U count = kCount[idx];
+    const U end = list + 4u * count;
+    wr32(self + 0xb0, list);
+    wr32(self + 0xb4, end);
+    wr32(self + 0xb8, list);
+    for (U j = 0; j < count; ++j)
+        wr32(P(list) + j * 4u, 0x100u + idx * 7u + j * 3u);
+    compare_calls = callee_calls = 0;
+    in_eax = 0x5a000000u | (scenario * 0x00010203u);
+    in_ecx = 0x6b000000u | (scenario * 0x00020305u);
+    in_edx = 0x7c000000u | (scenario * 0x00030507u);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    U ca[2] = { compare_calls, callee_calls };
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init();
+    invoke(cpp);
+    R b = gr;
+    U cb[2] = { compare_calls, callee_calls };
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered call log");
+    require(!std::memcmp(ca, cb, sizeof ca), "endpoint counts");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx, "result registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) && a.top == b.top,
+            "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10),
+            "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_00438030@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x00438030u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const US modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::startup_vtable_callee_00438030));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00438030_2029_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
