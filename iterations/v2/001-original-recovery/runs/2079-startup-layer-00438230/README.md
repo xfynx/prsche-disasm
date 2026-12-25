@@ -1,0 +1,32 @@
+# Run2079: startup layer 00438230
+
+Porsche.exe SHA-256 `ddd748fdbe6d2030e31f9257a4e01852749460b6b58560a6b4a8559d3799ff39`. [Native config](native-config.json) pins 161 bytes; [fixture](native-fixture.cpp.in) contains proof-only transport. Attempt 002: 20 mutations detected.
+
+One 161-byte body at `00438230..004382d1`, the build-2041 unresolved symbol `?startup_vtable_callee_00438230@porsche@@YIXPAX0H@Z` (`void __fastcall porsche::startup_vtable_callee_00438230(void*, void*, int)`). It is still unprovided: absent from `source/recovered/functions.json`, no real definition in non-probe `source/recovered` or `runs/*/*.cpp` (Run1454 only declares/calls it), and no probe provider. The automatic-index extent matches the SHA-checked file-backed PE bytes; [scope evidence](scope-evidence.json) pins all 58 instructions, the body hash, two data relocations and five call relocations. No 3DNow!, no external handler jump, no mid-function entry. `dumpbin /symbols` confirms `?startup_vtable_callee_00438230@porsche@@YIXPAX0H@Z` in both `/Od` and `/O2` objects; the requested fastcall ABI matches the body (`RET 4`, ECX receiver, EDX ignored), so no ABI correction and no caller declaration alignment is needed.
+
+## Recovered behavior
+
+`startup_vtable_callee_00438230(self, unused, arg)`:
+
+1. Saves EBX/EBP/ESI/EDI; EBX=self, ESI=0, EDI=EBP=`self+0x6a8`. For up to ten iterations it pushes ESI, sets ECX=self and calls `callee_004382e0(self, i)` returning float in ST0, compares it with the cached float at `[EBP]` (`fcomp`), and tests AH bit 0x40 (C3). C3 set (equal, including unordered) continues to the next slot; any non-equal comparison breaks to the list pass. If all ten compare equal it reads the low byte of the stack argument at `[esp+0x14]` (the original `arg`); zero returns immediately (plain epilogue at `004382ca`), non-zero enters the list pass.
+2. List pass: ESI=`[self+0xb0]`, EAX=`[self+0xb4]`; equal skips to the refresh loop. Otherwise it loads `element=[ESI]`, pushes `arg4=0`, `&rtti_car_lod_type_descriptor_005cd680`, `&rtti_lod_type_descriptor_005cd668`, `arg1=0`, `element`, calls cdecl `formatter_compare_005a134b(element, 0, &rtti_lod..., &rtti_car..., 0)`, cleans 0x14, and if the result is non-zero sets ECX=result and calls `callee_0043e390(result)`. It reloads `[self+0xb4]`, advances ESI by 4 and repeats until ESI equals that end.
+3. Refresh loop: ESI=0; ten times pushes ESI, calls `callee_004382e0(self, i)`, stores the returned float with `fstp dword ptr [EDI]`, increments ESI and EDI by 4. Then computes ECX=`self+0x90`; since a valid receiver is non-zero it sets ECX=self and calls `callee_004451e0(self)` when the tested pointer is non-zero. Pops EBX/EBP/ESI/EDI and returns with `RET 4`.
+
+No direct writes other than the ten cache floats at `self+0x6a8..self+0x6cf`; all other state is via callees.
+
+## State ownership
+
+Reused existing owned data cells `005cd668` `rtti_lod_type_descriptor_005cd668` and `005cd680` `rtti_car_lod_type_descriptor_005cd680` (Run2029 owner, Run2042 data owner; exact 8-byte read-only RTTI descriptors with PE bytes `f8 18 5c 00 00 00 00 00` = dwords `{0x005c18f8, 0}`; Ghidra `R3DLOD`/`R3DCarLOD` provisional labels are the only competing names). Reused canonical provided callee `005a134b` `formatter_compare_005a134b` (Run825, five cdecl stack arguments, RET cleanup 0). Owner conflicts for `005a134b`: `porsche/application_context_core_candidate.hpp` declares `application_core_effect_005a134b(ApplicationCoreCallState&)` at the same VA, and Run1463/Run1466 declare `void* __cdecl startup_vtable_callee_005a134b(int)`; the admitted build resolves the formatter_compare spelling, and this call site pushes exactly the five formatter arguments.
+
+Unowned direct callees admission would expose (transport-only declarations in the owner header, stubbed in the fixture):
+- `004382e0` `callee_004382e0`: 161-byte body `004382e0..00438381`, fastcall/thiscall ECX=self, one stack index, `RET 4`, returns float in ST0; reads self+0xf4 and FMUL/FCOMP cells. No registry owner, no real definition in non-probe source/recovered or `runs/*/*.cpp`, no canonical declaration.
+- `0043e390` `callee_0043e390`: 731-byte body `0043e390..0043e66b`, fastcall ECX=formatter result object, no stack arguments, plain `RET`, void; itself has many further callees but is stubbed here. No registry owner, no real definition, no canonical declaration.
+- `004451e0` `callee_004451e0`: 38-byte body `004451e0..00445206`, fastcall ECX=self, no stack arguments, plain `RET`, void; calls `00448010` with two stack dwords when self+0x47c is nonzero. No registry owner, no real definition, no canonical declaration.
+
+## Native proof
+
+[Config](native-config.json), [fixture](native-fixture.cpp.in), authoritative [attempt 002 receipt](../../../../../local/experiments/v2-layer-00438230-2079/002/receipt.json): **80 cases at `/Od` + 80 at `/O2` = 160 comparisons; 20/20 mutations detected**. Four x87 control words `{0x037f, 0x007f, 0x027f, 0x0b7f}` cross 20 scenarios with a non-periodic arena, receiver at arena+0x1000, ten cache floats and scan returns equal except for mismatch positions 0..9 and all-equal (including one quiet-NaN cache/scan pair), stack argument bytes `0/1/2`, list counts `0..4`, alternating even/odd elements driving formatter non-zero/zero results, and logging stubs for all four endpoints. Each case resets the arena and log between original and C++ invocations, asserts both raw data operands and all five call opcodes/targets, and compares the whole arena, scan cells, ordered call log with all arguments, return EAX/ECX/EDX, x87 control/status/top, both live 80-bit registers, stack balance and nonvolatile registers.
+
+Kept mutations: `slot-base`, `slot-compare-bit`, `slot-branch`, `slot-stride`, `slot-limit`, `arg-branch`, `list-begin`, `list-empty-branch`, `list-element-offset`, `list-stride`, `arg4-push`, `arg1-push`, `rtti-order`, `formatter-test`, `formatter-branch`, `callee-arg`, `refresh-stride`, `refresh-limit`, `tail-arg`, `tail-branch`.
+
+Attempt 001 is preserved. Its `list-empty-branch` mutation changed `je` to `jne`, which made the empty-list scenario walk random arena memory and fault with exit 11 instead of a compare divergence; attempt 002 changed that control to `jmp L_00438230_074` (always skip the list loop), which is safe and material on non-empty-list scenarios. No controls were dropped; 002 is the final PASS. No startup or gameplay acceptance.
