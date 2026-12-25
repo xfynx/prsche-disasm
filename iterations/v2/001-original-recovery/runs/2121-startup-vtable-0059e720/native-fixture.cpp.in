@@ -1,0 +1,298 @@
+// One 206-byte body at 0059e720 versus the original PE bytes.
+// Original: void* __cdecl startup_vtable_callee_0059e720(void* a, void* b).
+// Reads file_roots_enabled_006af370; if zero, copies the NUL-terminated string
+// at a into a 0x104-byte local buffer and calls 005aef00(buffer, b) (cdecl,
+// caller cleans 8), returning its EAX. If nonzero, formats
+// file_root_006af168 + a with "%s%s" via 005a0fbf, checks 00561b80, and on a
+// miss with a nonempty file_fallback_006af26c[0] formats fallback + a and
+// checks again; on success calls 005aef00(buffer, b), otherwise invokes the
+// optional missing_file_006afbe4(a, -2) callback and returns zero.
+// Every callee is a logging transport; the arena, globals, log and x87 state
+// are reset between original and C++ invocations and compared across 20
+// scenarios and four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_vtable_0059e720_2121.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x4000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U g_name_ptr, g_b_ptr;
+static U g_exists0, g_exists1, exists_calls;
+static U log_words[256], log_count;
+
+static U A(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static bool in_arena(const void* p) {
+    const B* b = static_cast<const B*>(p);
+    return b >= arena && b < arena + sizeof arena;
+}
+static U off(const void* p) {
+    if (!p) return 0xffffffffu;
+    if (in_arena(p)) return static_cast<U>(static_cast<const B*>(p) - arena);
+    return 0xeeeeeeeeu;
+}
+static void word(U v) {
+    if (log_count < 256u) log_words[log_count] = v;
+    ++log_count;
+}
+static U shash(const char* s) {
+    if (!s) return 0xdeadbeefu;
+    U h = 0x811c9dc5u;
+    for (U i = 0; i < 64u && s[i]; ++i) {
+        h ^= static_cast<B>(s[i]);
+        h *= 16777619u;
+    }
+    return h;
+}
+static void build_str(char* dst, char a, char b, char c, U n) {
+    U i = 0;
+    dst[i++] = a;
+    dst[i++] = b;
+    dst[i++] = static_cast<char>('0' + (n % 10u));
+    dst[i++] = c;
+    dst[i++] = static_cast<char>('a' + ((n * 5u) % 26u));
+    dst[i++] = static_cast<char>('A' + ((n * 7u) % 26u));
+    dst[i] = 0;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info) {
+    std::printf("fault at %08x code=%08x case=%u scenario=%u\n",
+        A(reinterpret_cast<const void*>(info->ExceptionRecord->ExceptionAddress)),
+        info->ExceptionRecord->ExceptionCode, cases, scenario);
+    std::fflush(stdout);
+    ExitProcess(11);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+namespace porsche {
+char file_root_006af168[260];
+char file_fallback_006af26c[260];
+char file_roots_enabled_006af370;
+void (__cdecl* missing_file_006afbe4)(const char*, std::int32_t);
+extern const char formatter_path_join_format_005cc588[] = "%s%s";
+
+void __cdecl file_format_005a0fbf(char* out, const char* fmt,
+    const char* a, const char* b) {
+    word(0x005a0fbfu);
+    word(shash(fmt));
+    word(shash(a));
+    word(shash(b));
+    U n = 0;
+    if (a) while (a[n] && n < 200u) { out[n] = a[n]; ++n; }
+    if (b) {
+        U j = 0;
+        while (b[j] && n < 240u) { out[n++] = b[j++]; }
+    }
+    out[n] = 0;
+    word(shash(out));
+}
+
+std::int32_t __cdecl file_exists_00561b80(const char* path) {
+    word(0x00561b80u);
+    word(shash(path));
+    U r = (exists_calls == 0u) ? g_exists0 : g_exists1;
+    ++exists_calls;
+    word(r);
+    return static_cast<std::int32_t>(r);
+}
+
+void __cdecl missing_file_stub(const char* name, std::int32_t code) {
+    word(0x006afbe4u);
+    word(shash(name));
+    word(static_cast<U>(code));
+}
+
+void* __cdecl sink_005aef00(const char* path, void* arg) {
+    word(0x005aef00u);
+    U h = shash(path);
+    word(h);
+    word(off(arg));
+    U r = 0x5aef0000u ^ (scenario * 0x01010101u) ^ h;
+    word(r);
+    return reinterpret_cast<void*>(static_cast<std::uintptr_t>(r));
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn;
+    U logs[256];
+    B live0[10], live1[10];
+};
+static R gr;
+static char saved_root[260], saved_fallback[260];
+static char saved_flag;
+static void (__cdecl* saved_handler)(const char*, std::int32_t);
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, 0x11111111
+        mov edx, 0x22222222
+        push dword ptr [g_b_ptr]
+        push dword ptr [g_name_ptr]
+        call dword ptr [target]
+        add esp, 8
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov esp, gr.before
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U n = scenario % 20u;
+    U s = 0x59e720a5u ^ ((scenario + 1u) * 0x9e3779b9u);
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    U mode = n % 6u;
+    U name_off = 0x100u + n * 0x20u;
+    B* nm = arena + name_off;
+    U len = 5u + (n % 6u);
+    for (U i = 0; i < len; ++i)
+        nm[i] = static_cast<B>('a' + ((n * 7u + i * 3u) % 26u));
+    nm[len] = 0;
+    g_name_ptr = A(nm);
+    g_b_ptr = (n % 4u == 3u) ? 0u : A(arena + 0x900u + n * 0x10u);
+    bool root_on = (mode != 0u);
+    bool fallback_on;
+    switch (mode) {
+    case 1u: g_exists0 = 1u; g_exists1 = 0u; fallback_on = true; break;
+    case 2u: g_exists0 = 0u; g_exists1 = 1u; fallback_on = true; break;
+    case 3u: g_exists0 = 0u; g_exists1 = 0u; fallback_on = true; break;
+    case 4u: g_exists0 = 0u; g_exists1 = 0u; fallback_on = false; break;
+    case 5u: g_exists0 = 0u; g_exists1 = 0u; fallback_on = true; break;
+    default: g_exists0 = 0u; g_exists1 = 0u; fallback_on = true; break;
+    }
+    porsche::file_roots_enabled_006af370 = root_on ? static_cast<char>(1u + (n & 7u)) : 0;
+    std::memset(porsche::file_root_006af168, 0, sizeof porsche::file_root_006af168);
+    std::memset(porsche::file_fallback_006af26c, 0, sizeof porsche::file_fallback_006af26c);
+    build_str(porsche::file_root_006af168, 'R', 'r', 'o', n);
+    if (fallback_on) build_str(porsche::file_fallback_006af26c, 'F', 'f', 'b', n);
+    porsche::missing_file_006afbe4 = (mode == 3u) ? &porsche::missing_file_stub : nullptr;
+    exists_calls = 0;
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init(); invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    std::memcpy(saved_root, porsche::file_root_006af168, sizeof saved_root);
+    std::memcpy(saved_fallback, porsche::file_fallback_006af26c, sizeof saved_fallback);
+    saved_flag = porsche::file_roots_enabled_006af370;
+    saved_handler = porsche::missing_file_006afbe4;
+    init(); invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(!std::memcmp(saved_root, porsche::file_root_006af168, sizeof saved_root) &&
+            !std::memcmp(saved_fallback, porsche::file_fallback_006af26c, sizeof saved_fallback) &&
+            saved_flag == porsche::file_roots_enabled_006af370 &&
+            saved_handler == porsche::missing_file_006afbe4,
+            "globals");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered call log");
+    require(a.eax == b.eax, "return eax");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) && a.top == b.top,
+            "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10),
+            "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(fault_report);
+    static B original[] = { @BODY_0059E720@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x0059e720u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const unsigned short modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::startup_vtable_callee_0059e720));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_vtable_0059e720_2121_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}

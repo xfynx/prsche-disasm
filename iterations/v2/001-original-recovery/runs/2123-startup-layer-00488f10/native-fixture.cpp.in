@@ -1,0 +1,291 @@
+// One 219-byte body at 00488f10 versus the original PE bytes.
+// Original: void __fastcall sink_00488f10(void* self, void* unused,
+// void* out, void* key) with ret 8. ECX=self, EDX ignored; out points to a
+// 5-byte result record {dword node; byte found}; key points to a dword search
+// key. Walks the tree at [[self]] (header +4 root, +8 leftmost; nodes +8 left,
+// +0xc right, +0x10 key), calls 00456310 (ECX=self + four stack args
+// out/hint/node/key, ret 0x10) to insert/select and set found=1, or calls
+// 00423620 (ECX=&iterator, plain ret) then either 00456310 or 00423e90
+// (ECX=dest + one stack source, copies 5 bytes, ret 4) to write found=0.
+// Every callee is a logging transport; arena, log and x87 state are reset
+// between original and C++ invocations and compared across 20 scenarios and
+// four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00488f10_2123.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x4000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U g_self, g_out, g_key;
+static U g_fresh, g_iter_next;
+static U log_words[256], log_count;
+
+static U A(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static bool in_arena(const void* p) {
+    const B* b = static_cast<const B*>(p);
+    return b >= arena && b < arena + sizeof arena;
+}
+static U off(const void* p) {
+    if (!p) return 0xffffffffu;
+    if (in_arena(p)) return static_cast<U>(static_cast<const B*>(p) - arena);
+    return 0xeeeeeeeeu;
+}
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static B rd8(const void* p) { B v; std::memcpy(&v, p, 1); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void wr8(void* p, B v) { std::memcpy(p, &v, 1); }
+static void word(U v) {
+    if (log_count < 256u) log_words[log_count] = v;
+    ++log_count;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info) {
+    std::printf("fault at %08x code=%08x case=%u scenario=%u\n",
+        A(reinterpret_cast<const void*>(info->ExceptionRecord->ExceptionAddress)),
+        info->ExceptionRecord->ExceptionCode, cases, scenario);
+    std::fflush(stdout);
+    ExitProcess(11);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+namespace porsche {
+void* __fastcall sink_00456310(void* self, void* unused_edx, void* out,
+    void* hint, void* node, const void* key) {
+    (void)unused_edx;
+    word(0x00456310u);
+    word(off(self));
+    word(off(hint));
+    word(off(node));
+    word(off(key));
+    word(key ? rd32(key) : 0xfeedfaceu);
+    word(off(out));
+    void* fresh = arena + g_fresh;
+    word(g_fresh);
+    wr32(out, A(fresh));
+    return out;
+}
+
+void __fastcall child_00423620(void* iter, void* unused_edx) {
+    (void)unused_edx;
+    word(0x00423620u);
+    U cur = rd32(iter);
+    word(off(reinterpret_cast<void*>(static_cast<std::uintptr_t>(cur))));
+    void* nxt = arena + g_iter_next;
+    word(g_iter_next);
+    wr32(iter, A(nxt));
+}
+
+void __fastcall tiny_copy_f_00423e90(void* dest, void* unused_edx,
+    const void* source) {
+    (void)unused_edx;
+    word(0x00423e90u);
+    U v = rd32(source);
+    word(off(reinterpret_cast<void*>(static_cast<std::uintptr_t>(v))));
+    word(rd8(static_cast<const B*>(source) + 4));
+    word(off(dest));
+    wr32(dest, v);
+    wr8(static_cast<B*>(dest) + 4, rd8(static_cast<const B*>(source) + 4));
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn;
+    U logs[256];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, dword ptr [g_self]
+        mov edx, 0x22222222
+        push dword ptr [g_key]
+        push dword ptr [g_out]
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov esp, gr.before
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void node_init(B* n, U parent_off, U left_off, U right_off, U key) {
+    wr32(n + 0x00, 0);
+    wr32(n + 0x04, parent_off ? A(arena + parent_off) : 0);
+    wr32(n + 0x08, left_off ? A(arena + left_off) : 0);
+    wr32(n + 0x0c, right_off ? A(arena + right_off) : 0);
+    wr32(n + 0x10, key);
+    wr32(n + 0x14, key ^ 0x5a5a5a5au);
+    wr32(n + 0x18, key + 0x12345678u);
+    wr32(n + 0x1c, key ^ 0x00ff00ffu);
+}
+
+static void init() {
+    U n = scenario % 20u;
+    U s = 0x488f10a5u ^ ((scenario + 1u) * 0x9e3779b9u);
+    for (U i = 0; i < sizeof arena; ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    U self_off = 0x100u + n * 0x20u;
+    U h_off = 0x400u + n * 0x20u;
+    U out_off = 0x700u + n * 0x20u;
+    U key_off = 0xa00u + n * 0x20u;
+    U base_n = 0x1000u + n * 0x80u;
+    U n0 = base_n, n1 = base_n + 0x20u, n2 = base_n + 0x40u;
+    g_fresh = 0x2000u + n * 0x40u;
+    U mode = n % 6u;
+    U keybase = 0x00200000u + n * 0x100u;
+    U entry_key;
+    B* self = arena + self_off;
+    B* hdr = arena + h_off;
+    wr32(self, A(hdr));
+    wr32(hdr + 0x00, 0x10000001u + n);
+    wr32(hdr + 0x0c, 0x20000002u + n);
+    if (mode == 0u) {
+        wr32(hdr + 0x04, 0);
+        wr32(hdr + 0x08, A(hdr));
+        entry_key = keybase + 0x2000u;
+        g_iter_next = n0;
+    } else if (mode == 1u || mode == 2u || mode == 3u) {
+        U k0 = keybase + 0x2000u;
+        node_init(arena + n0, h_off, 0, 0, k0);
+        wr32(hdr + 0x04, A(arena + n0));
+        wr32(hdr + 0x08, A(arena + n0));
+        entry_key = (mode == 1u) ? (k0 - 1u) : (mode == 2u ? k0 : k0 + 1u);
+        g_iter_next = n0;
+    } else {
+        U k1 = keybase + 0x1000u;
+        U k0 = keybase + 0x2000u;
+        U k2 = keybase + 0x3000u;
+        node_init(arena + n0, h_off, n1, n2, k0);
+        node_init(arena + n1, n0, 0, 0, k1);
+        node_init(arena + n2, n0, 0, 0, k2);
+        wr32(hdr + 0x04, A(arena + n0));
+        wr32(hdr + 0x08, A(arena + n1));
+        entry_key = keybase + (mode == 4u ? 0x2800u : 0x3000u);
+        g_iter_next = (n & 1u) ? n2 : n0;
+    }
+    g_self = A(self);
+    g_out = A(arena + out_off);
+    g_key = A(arena + key_off);
+    wr32(arena + key_off, entry_key);
+    wr8(arena + out_off, 0x5au);
+    wr8(arena + out_off + 4, 0xa5u);
+    log_count = 0;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init(); invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    init(); invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(a.logn == b.logn && !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered call log");
+    require(a.eax == b.eax, "return eax");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) && a.top == b.top,
+            "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) && !std::memcmp(a.live1, b.live1, 10),
+            "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+#include "relocation_table.inc"
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(fault_report);
+    static B original[] = { @BODY_00488F10@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        if (!p.to) continue;
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        if (!p.to) continue;
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x00488f10u + p.off + 5 + disp == p.va, "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const unsigned short modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_00488f10));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00488f10_2123_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
