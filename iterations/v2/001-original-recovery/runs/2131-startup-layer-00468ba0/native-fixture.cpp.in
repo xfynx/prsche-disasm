@@ -1,0 +1,302 @@
+// One 251-byte body at 00468ba0 versus the original PE bytes.
+// Original: void __fastcall sink_00468ba0(void* self, void* unused_edx).
+// ECX is self, EDX unused, no stack args, plain RET. All data operands and
+// direct calls are raw-identity patched; endpoints log their arguments.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_00468ba0_2131.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U g_self, g_edx, g_in_eax;
+static U log_words[256], log_count;
+
+static U A(const void* p) {
+    return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
+}
+static bool in_arena(const void* p) {
+    const B* b = static_cast<const B*>(p);
+    return b >= arena && b < arena + sizeof arena;
+}
+static U off(const void* p) {
+    if (!p) return 0xffffffffu;
+    if (in_arena(p)) return static_cast<U>(static_cast<const B*>(p) - arena);
+    return 0xeeeeeeeeu;
+}
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static void word(U v) {
+    if (log_count < 256u) log_words[log_count] = v;
+    ++log_count;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static LONG WINAPI fault_report(EXCEPTION_POINTERS* info) {
+    std::printf("fault at %08x code=%08x case=%u scenario=%u\n",
+        A(reinterpret_cast<const void*>(info->ExceptionRecord->ExceptionAddress)),
+        info->ExceptionRecord->ExceptionCode, cases, scenario);
+    std::fflush(stdout);
+    ExitProcess(11);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+namespace porsche {
+RenderDisplay* render_display_00628130 = nullptr;
+float data_006197cc = 0.0f;
+std::int32_t data_0065742c = 0;
+void* scene_flare_aux_00627e1c = nullptr;
+
+void __cdecl callee_004611a0(void* pointer) {
+    word(0x004611a0u);
+    word(off(pointer));
+    word(rd32(pointer));
+    word(rd32(static_cast<B*>(pointer) + 4));
+}
+void __fastcall render_driver_set_state2_00537890(void* self, void* unused_edx,
+    std::uint32_t value) {
+    (void)unused_edx;
+    word(0x00537890u);
+    word(off(self));
+    word(value);
+}
+std::uint32_t __fastcall callee_00459a70(void* self, void* unused_edx) {
+    (void)unused_edx;
+    word(0x00459a70u);
+    word(off(self));
+    const U r = 0x459a7000u ^ (scenario << 4) ^ off(self);
+    word(r);
+    return r;
+}
+void __fastcall callee_00466e60(void* self, void* unused_edx,
+    std::uint32_t value) {
+    (void)unused_edx;
+    word(0x00466e60u);
+    word(off(self));
+    word(value);
+    if (in_arena(self)) wr32(static_cast<B*>(self) + 0x28u, value);
+}
+void __fastcall sink_00467230(void* self, void* unused_edx,
+    std::uint32_t value) {
+    (void)unused_edx;
+    word(0x00467230u);
+    word(off(self));
+    word(value);
+}
+void __fastcall callee_00468ae0(void* self, void* unused_edx, void* child) {
+    (void)unused_edx;
+    word(0x00468ae0u);
+    word(off(self));
+    word(off(child));
+}
+void __fastcall sink_004672a0(void* self, void* unused_edx) {
+    (void)unused_edx;
+    word(0x004672a0u);
+    word(off(self));
+}
+void __cdecl callee_0044fea0() {
+    word(0x0044fea0u);
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn;
+    U logs[256];
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, dword ptr [g_self]
+        mov edx, dword ptr [g_edx]
+        mov eax, dword ptr [g_in_eax]
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static float scenario_float(U n) {
+    static const float values[20] = {
+        1.0f, -2.5f, 3.1415927f, 0.0f, 1.0e-20f,
+        1.0e20f, 123.456f, -0.001f, 8.0f, 0.5f,
+        -400.0f, 0.25f, 65536.0f, -10000.0f, 1.5e-10f,
+        2.7182818f, -7.75f, 1024.5f, 1.25e30f, -1.0f
+    };
+    return values[n % 20u];
+}
+
+static void init() {
+    U s = 0x468ba0a5u ^ ((scenario + 1u) * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    const U n = scenario % 20u;
+    const U self_off = 0x0100u + n * 0x40u;
+    const U child_off = 0x1000u + n * 0x200u;
+    const U alt_off = 0x4000u + n * 0x100u;
+    const U display_off = 0x5000u + n * 0x100u;
+    const U outer_off = 0x7000u + n * 0x40u;
+    const U recv_off = 0x7200u + n * 0x40u;
+    const U alt_outer_off = 0x7400u + n * 0x40u;
+    const U alt_recv_off = 0x7600u + n * 0x40u;
+    wr32(arena + self_off + 4u, A(arena + child_off));
+    wr32(arena + self_off + 8u, A(arena + alt_off));
+    arena[alt_off + 0x20u] = static_cast<B>(0x77u ^ n);
+    wr32(arena + display_off + 0x70u, A(arena + outer_off));
+    wr32(arena + display_off + 0x74u, A(arena + alt_outer_off));
+    wr32(arena + outer_off + 4u, A(arena + recv_off));
+    wr32(arena + alt_outer_off + 4u, A(arena + alt_recv_off));
+    wr32(arena + child_off + 0x28u, 0x28282828u);
+    wr32(arena + child_off + 0x2cu, 0x2c2c2c2cu);
+    wr32(arena + child_off + 0x30u, 0x30303030u);
+    porsche::render_display_00628130 =
+        reinterpret_cast<porsche::RenderDisplay*>(arena + display_off);
+    porsche::data_006197cc = scenario_float(n);
+    porsche::data_0065742c = (n & 1u) ? static_cast<std::int32_t>(0x12340000u + n) : 0;
+    porsche::scene_flare_aux_00627e1c = arena + 0x6000u + n * 0x20u;
+    g_self = A(arena + self_off);
+    g_edx = A(arena + 0x6800u + n * 4u);
+    g_in_eax = 0x5b000000u ^ (n * 0x01020305u) ^ (test_cw << 8);
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+    const U g1 = rd32(&porsche::data_006197cc);
+    const U g2 = static_cast<U>(porsche::data_0065742c);
+    const U g3 = A(porsche::scene_flare_aux_00627e1c);
+    const U g4 = A(porsche::render_display_00628130);
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(g1 == rd32(&porsche::data_006197cc), "float data cell");
+    require(g2 == static_cast<U>(porsche::data_0065742c), "flag data cell");
+    require(g3 == A(porsche::scene_flare_aux_00627e1c), "aux data cell");
+    require(g4 == A(porsche::render_display_00628130), "display data cell");
+    require(a.logn <= 256u && a.logn == b.logn &&
+            !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered call log");
+    require(a.eax == b.eax, "return register");
+    require(a.ecx == b.ecx && a.edx == b.edx, "scratch registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+struct PatchData { U off, va; void* to; };
+struct PatchCall { U off, va; void* to; };
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(fault_report);
+    static B original[] = { @BODY_00468BA0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    const PatchData kDataPatches[] = {
+        { 0x04, 0x00628130, &porsche::render_display_00628130 },
+        { 0x67, 0x006197cc, &porsche::data_006197cc },
+        { 0x8e, 0x0065742c, &porsche::data_0065742c },
+        { 0xaa, 0x00628130, &porsche::render_display_00628130 },
+        { 0xbc, 0x00627e1c, &porsche::scene_flare_aux_00627e1c },
+        { 0xd2, 0x00628130, &porsche::render_display_00628130 },
+        { 0xe6, 0x00628130, &porsche::render_display_00628130 },
+    };
+    for (const PatchData& p : kDataPatches) {
+        require(rd32(pages + p.off) == p.va, "raw data identity");
+        wr32(pages + p.off, A(p.to));
+    }
+    const PatchCall kCallPatches[] = {
+        { 0x87, 0x004611a0, reinterpret_cast<void*>(porsche::callee_004611a0) },
+        { 0xb5, 0x00537890, reinterpret_cast<void*>(porsche::render_driver_set_state2_00537890) },
+        { 0xc3, 0x00459a70, reinterpret_cast<void*>(porsche::callee_00459a70) },
+        { 0xcb, 0x00466e60, reinterpret_cast<void*>(porsche::callee_00466e60) },
+        { 0xd7, 0x00467230, reinterpret_cast<void*>(porsche::sink_00467230) },
+        { 0xdf, 0x00468ae0, reinterpret_cast<void*>(porsche::callee_00468ae0) },
+        { 0xea, 0x004672a0, reinterpret_cast<void*>(porsche::sink_004672a0) },
+        { 0xef, 0x0044fea0, reinterpret_cast<void*>(porsche::callee_0044fea0) },
+    };
+    for (const PatchCall& p : kCallPatches) {
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x00468ba0u + p.off + 5 + disp == p.va,
+                "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const US modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_00468ba0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_00468ba0_2131_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
