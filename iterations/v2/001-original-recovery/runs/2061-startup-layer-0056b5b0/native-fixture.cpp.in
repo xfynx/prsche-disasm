@@ -1,0 +1,300 @@
+// One 134-byte body at 0056b5b0 versus the original PE bytes.
+// Original: unsigned int __cdecl sink_0056b5b0(unsigned int a, unsigned int b).
+// The body reserves one stack dword, calls
+// audio_stream_handle_validate_0056b380(handle=a, &a, &local) and cleans three
+// pushed arguments. A nonzero validation result writes
+// shared_runtime_word_005deb74=005bd978 (canonical stream_source_file_005bd978),
+// shared_runtime_word_005deb78=0x58e, calls diagnostic_handler_005debf0 with
+// 005bdb7c, and returns 0. A zero result uses dword[object+0x1c] as a count and
+// dword[object+0x18] as the base of 16-byte records; index b must satisfy
+// 1 <= b <= count, otherwise it writes shared_runtime_word_005deb78=0x594 and
+// calls the handler with 005bdb54 and returns 0. On success it returns
+// base + (b << 4) - 0x10, i.e. record b-1.
+// Every endpoint and absolute cell is proof-only transport; a non-periodic
+// arena owns all pointed-to state. The fixture compares ordered call logs with
+// arguments and pre-call globals, resulting globals, whole arena, return
+// registers, x87 control/status/top, both live 80-bit registers, stack balance
+// and nonvolatile registers over 20 scenarios and four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_0056b5b0_2061.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x10000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, current_mode, test_cw, target;
+static U in_eax, in_ecx, in_edx;
+static U g_a, g_b, g_valid, g_object_off, g_count, g_table_off;
+static U log_words[256], log_count;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static B* P(U a) { return reinterpret_cast<B*>(static_cast<std::uintptr_t>(a)); }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void word(U v) {
+    if (log_count < 256u) log_words[log_count] = v;
+    ++log_count;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+
+namespace porsche {
+const char stream_source_file_005bd978[19] = "\\real\\cmn\\stream.c";
+const char stream_err_invalid_stream_handle_005bdb7c[42] =
+    "STREAM_taphandle - invalid stream handle\n";
+const char stream_err_invalid_tap_number_005bdb54[39] =
+    "STREAM_taphandle - invalid tap number\n";
+std::uint32_t shared_runtime_word_005deb74 = 0;
+std::uint32_t shared_runtime_word_005deb78 = 0;
+
+void __cdecl diagnostic_stub_005debf0(const char* message) {
+    word(0x005debf0u);
+    U id = 0u;
+    if (message == stream_err_invalid_stream_handle_005bdb7c) id = 0x005bdb7c;
+    else if (message == stream_err_invalid_tap_number_005bdb54) id = 0x005bdb54;
+    word(id);
+    word(message ? static_cast<U>(static_cast<B>(message[0])) : 0u);
+    word(message ? static_cast<U>(static_cast<B>(message[10])) : 0u);
+    word(shared_runtime_word_005deb74);
+    word(shared_runtime_word_005deb78);
+}
+void (__cdecl* diagnostic_handler_005debf0)(const char*) =
+    diagnostic_stub_005debf0;
+
+std::uint32_t __cdecl audio_stream_handle_validate_0056b380(
+        std::uint32_t handle, std::uint32_t* object, std::uint32_t* original) {
+    word(0x0056b380u);
+    word(handle);
+    word(A(object));
+    word(A(original));
+    word(g_valid ? 0u : 1u);
+    if (!g_valid) return 1u;
+    const U obj = A(arena + g_object_off);
+    word(obj);
+    word(rd32(arena + g_object_off + 0x18u));
+    word(rd32(arena + g_object_off + 0x1cu));
+    *object = obj;
+    *original = handle;
+    word(*object);
+    word(*original);
+    return 0u;
+}
+}
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    U logn;
+    U logs[256];
+    U g74, g78;
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void clear_stack_below() {
+    volatile B pad[0x400];
+    for (U i = 0; i < static_cast<U>(sizeof pad); ++i) pad[i] = 0;
+    (void)pad[0];
+}
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+    clear_stack_below();
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov eax, in_eax
+        mov ecx, in_ecx
+        mov edx, in_edx
+        push g_b
+        push g_a
+        call dword ptr [target]
+        add esp, 8
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    gr.logn = log_count;
+    std::memcpy(gr.logs, log_words, sizeof log_words);
+    gr.g74 = porsche::shared_runtime_word_005deb74;
+    gr.g78 = porsche::shared_runtime_word_005deb78;
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x56b5b000u ^ (scenario * 0x9e3779b9u) ^
+          (current_mode * 0x45d9f3bu);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    static const U valid_tbl[20] = {
+        0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 0, 1, 1, 1, 0, 1, 1, 1, 1};
+    static const U count_tbl[20] = {
+        1, 3, 4, 1, 3, 3, 5, 5, 0x10, 1,
+        2, 2, 4, 4, 7, 5, 6, 6, 9, 2};
+    static const U tap_tbl[20] = {
+        0, 1, 0, 1, 3, 4, 2, 6, 0x10, 2,
+        1, 6, 4, 0, 3, 2, 6, 7, 5, 2};
+    g_valid = valid_tbl[scenario % 20u];
+    g_count = count_tbl[scenario % 20u];
+    g_b = tap_tbl[scenario % 20u];
+    g_a = 0x12340000u ^ (scenario * 0x00010101u) ^ (current_mode * 0x11u);
+    g_object_off = 0x2000u + (scenario % 8u) * 0x100u;
+    g_table_off = 0x6000u + (scenario % 4u) * 0x400u;
+    B* object = arena + g_object_off;
+    wr32(object + 0x14u, 0x14141414u ^ (scenario * 0x10101u));
+    wr32(object + 0x18u, A(arena + g_table_off));
+    wr32(object + 0x1cu, g_count);
+    wr32(object + 0x20u, g_count + 2u);
+    for (U i = 0; i < 0x20u; ++i) {
+        B* rec = arena + g_table_off + i * 0x10u;
+        for (U k = 0; k < 0x10u; ++k)
+            rec[k] = static_cast<B>((i * 17u + k * 3u + scenario * 5u +
+                                     current_mode) & 0xffu);
+        wr32(rec, 0x56000000u ^ (scenario * 0x1001u) ^ i);
+    }
+    porsche::shared_runtime_word_005deb74 = 0x11110000u + scenario;
+    porsche::shared_runtime_word_005deb78 = 0x22220000u + scenario;
+    porsche::diagnostic_handler_005debf0 = porsche::diagnostic_stub_005debf0;
+    in_eax = 0x5a000000u | (scenario * 0x00010203u) | (current_mode << 8);
+    in_ecx = 0x6b000000u | (scenario * 0x00020305u) | (current_mode << 12);
+    in_edx = 0x7c000000u | (scenario * 0x00030507u) | (current_mode << 16);
+    log_count = 0u;
+    std::memset(log_words, 0, sizeof log_words);
+}
+
+struct PatchData { U off, va; const void* to; };
+struct PatchCall { U off, va; void* to; };
+static const PatchData kDataPatches[] = {
+    {0x01d, 0x005bdb7c, reinterpret_cast<const void*>(
+        &porsche::stream_err_invalid_stream_handle_005bdb7c)},
+    {0x023, 0x005deb74, reinterpret_cast<const void*>(
+        &porsche::shared_runtime_word_005deb74)},
+    {0x027, 0x005bd978, reinterpret_cast<const void*>(
+        &porsche::stream_source_file_005bd978)},
+    {0x02d, 0x005deb78, reinterpret_cast<const void*>(
+        &porsche::shared_runtime_word_005deb78)},
+    {0x037, 0x005debf0, reinterpret_cast<const void*>(
+        &porsche::diagnostic_handler_005debf0)},
+    {0x061, 0x005bdb54, reinterpret_cast<const void*>(
+        &porsche::stream_err_invalid_tap_number_005bdb54)},
+    {0x067, 0x005deb74, reinterpret_cast<const void*>(
+        &porsche::shared_runtime_word_005deb74)},
+    {0x06b, 0x005bd978, reinterpret_cast<const void*>(
+        &porsche::stream_source_file_005bd978)},
+    {0x071, 0x005deb78, reinterpret_cast<const void*>(
+        &porsche::shared_runtime_word_005deb78)},
+    {0x07b, 0x005debf0, reinterpret_cast<const void*>(
+        &porsche::diagnostic_handler_005debf0)},
+};
+static const PatchCall kCallPatches[] = {
+    {0x010, 0x0056b380, reinterpret_cast<void*>(
+        porsche::audio_stream_handle_validate_0056b380)},
+};
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    const U init_handler = A(porsche::diagnostic_handler_005debf0);
+    invoke(original);
+    R a = gr;
+    std::memcpy(saved_arena, arena, sizeof arena);
+
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "whole arena");
+    require(A(porsche::diagnostic_handler_005debf0) == init_handler,
+            "handler pointer unchanged");
+    require(a.g74 == b.g74 && a.g78 == b.g78, "shared runtime global words");
+    require(a.logn <= 256u && a.logn == b.logn &&
+            !std::memcmp(a.logs, b.logs, sizeof a.logs),
+            "ordered call log");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx,
+            "return registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) &&
+            a.top == b.top, "x87 control/status/top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = { @BODY_0056B5B0@ };
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 0x1000,
+        MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    for (const PatchData& p : kDataPatches) {
+        U oldv;
+        std::memcpy(&oldv, pages + p.off, 4);
+        require(oldv == p.va, "original absolute operand");
+        U v = A(p.to);
+        std::memcpy(pages + p.off, &v, 4);
+    }
+    for (const PatchCall& p : kCallPatches) {
+        require(pages[p.off] == 0xe8, "raw call opcode");
+        U disp;
+        std::memcpy(&disp, pages + p.off + 1, 4);
+        require(0x0056b5b0u + p.off + 5 + disp == p.va,
+                "raw call identity");
+        U rel = A(p.to) - (A(pages) + p.off + 5);
+        std::memcpy(pages + p.off + 1, &rel, 4);
+    }
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    const US modes[] = { 0x037f, 0x007f, 0x027f, 0x0b7f };
+    for (U m = 0; m < 4; ++m) {
+        current_mode = m;
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_0056b5b0));
+    }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_0056b5b0_2061_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
