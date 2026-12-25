@@ -1,0 +1,244 @@
+// One 122-byte body at 004892f0 versus the original PE bytes.
+// Original: void __fastcall sink_004892f0(void* self, void* unused_edx,
+//   void* buffer, unsigned int count). For each 8-byte record index esi in
+// [0,count): if byte [self+4] != 0, OR bit 0 into [buffer+esi*8]. When
+// [self+8] != 0, call virtual method [obj1.vtable+0x18](out=&count, esi) and
+// OR the dword at its returned pointer into [buffer+esi*8]. When
+// [self+0xc] != 0, call virtual method [obj2.vtable+8](out=&buffer, esi) and
+// OR the dword at its returned pointer into [buffer+esi*8]. When
+// dword [[self+0x1c]+esi*8] has bit 0x400000, OR 0x400000 into
+// [buffer+esi*8]. Exit ret 8. The fixture fills a non-periodic arena with
+// receiver, two objects, vtables, buffer records, alternate valid decoys and
+// mask arrays; virtual stubs log their arguments and return dwords through
+// g_res; each case resets all state and compares whole arena, ordered log,
+// final g_res, EAX/ECX/EDX, x87 state and nonvolatile registers across 20
+// scenarios and four x87 control words.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include "startup_layer_004892f0_2006.hpp"
+
+using U = std::uint32_t;
+using B = std::uint8_t;
+using US = unsigned short;
+
+alignas(16) static B arena[0x20000];
+static B saved_arena[sizeof arena];
+static U scenario, cases, test_cw, target;
+static U g_in_eax, g_in_edx, g_self, g_buffer, g_count, g_res;
+static U logs[256], saved_logs[256], log_count;
+
+static U A(const void* p) { return static_cast<U>(reinterpret_cast<std::uintptr_t>(p)); }
+static B* P(U a) { return reinterpret_cast<B*>(static_cast<std::uintptr_t>(a)); }
+static U rd32(const void* p) { U v; std::memcpy(&v, p, 4); return v; }
+static void wr32(void* p, U v) { std::memcpy(p, &v, 4); }
+static U off(const void* p) {
+    const B* b = static_cast<const B*>(p);
+    if (b >= arena && b < arena + sizeof arena) return static_cast<U>(b - arena);
+    return 0xeeeeeeeeu;
+}
+static void require(bool ok, const char* why) {
+    if (!ok) {
+        std::printf("divergence %s case=%u scenario=%u\n", why, cases, scenario);
+        std::fflush(stdout);
+        ExitProcess(10);
+    }
+}
+static void word(U v) {
+    require(log_count < 256u, "log capacity");
+    logs[log_count++] = v;
+}
+
+typedef void* (__fastcall *VtFn)(void*, void*, void*, unsigned int);
+
+static void* __fastcall vt_log(U marker, void* self, void* out_ptr, unsigned int index) {
+    word(marker);
+    word(off(self));
+    word(index);
+    word(out_ptr ? rd32(out_ptr) : 0xffffffffu);
+    g_res = ((marker << 8) ^ (scenario * 0x00010101u) ^ (index * 0x00110000u)
+             ^ (off(self) * 0x00010001u) ^ 0x00a50001u) & 0x00ffffffu;
+    return &g_res;
+}
+static void* __fastcall vt_a(void* self, void* unused, void* out_ptr, unsigned int index) {
+    (void)unused;
+    return vt_log(0x111u, self, out_ptr, index);
+}
+static void* __fastcall vt_b(void* self, void* unused, void* out_ptr, unsigned int index) {
+    (void)unused;
+    return vt_log(0x112u, self, out_ptr, index);
+}
+static void* __fastcall vt_c(void* self, void* unused, void* out_ptr, unsigned int index) {
+    (void)unused;
+    return vt_log(0x121u, self, out_ptr, index);
+}
+static void* __fastcall vt_d(void* self, void* unused, void* out_ptr, unsigned int index) {
+    (void)unused;
+    return vt_log(0x122u, self, out_ptr, index);
+}
+static void* __fastcall vt_pad(void* self, void* unused, void* out_ptr, unsigned int index) {
+    (void)unused;
+    return vt_log(0x1ffu, self, out_ptr, index);
+}
+
+static VtFn const vtbl1[8] = {
+    &vt_pad, &vt_pad, &vt_pad, &vt_pad, &vt_pad, &vt_pad, &vt_a, &vt_b};
+static VtFn const vtbl2[8] = {
+    &vt_pad, &vt_pad, &vt_c, &vt_d, &vt_pad, &vt_pad, &vt_pad, &vt_pad};
+
+struct R {
+    US cw, sw, top;
+    U before, after, eax, ecx, edx;
+    U ebx0, ebx1, esi0, esi1, edi0, edi1, ebp0, ebp1;
+    B live0[10], live1[10];
+};
+static R gr;
+
+static void invoke(void* f) {
+    gr = R{};
+    target = A(f);
+    log_count = 0;
+    std::memset(logs, 0, sizeof logs);
+    __asm {
+        fninit
+        fldcw test_cw
+        fld1
+        fldpi
+        mov gr.before, esp
+        mov gr.ebx0, ebx
+        mov gr.esi0, esi
+        mov gr.edi0, edi
+        mov gr.ebp0, ebp
+        cld
+        mov ecx, g_self
+        mov edx, g_in_edx
+        mov eax, g_in_eax
+        push dword ptr [g_count]
+        push dword ptr [g_buffer]
+        call dword ptr [target]
+        mov gr.eax, eax
+        mov gr.ecx, ecx
+        mov gr.edx, edx
+        mov gr.after, esp
+        mov gr.ebx1, ebx
+        mov gr.esi1, esi
+        mov gr.edi1, edi
+        mov gr.ebp1, ebp
+        fnstcw gr.cw
+        fnstsw gr.sw
+        xor eax, eax
+        fnstsw ax
+        and eax, 0x3800
+        shr eax, 11
+        mov gr.top, ax
+        fstp tbyte ptr gr.live0
+        fstp tbyte ptr gr.live1
+    }
+    __asm fnclex
+    require(gr.before == gr.after, "stack balance");
+    require(gr.ebx0 == gr.ebx1 && gr.esi0 == gr.esi1 &&
+            gr.edi0 == gr.edi1 && gr.ebp0 == gr.ebp1,
+            "nonvolatile registers");
+}
+
+static void init() {
+    U s = 0x4892f0a5u ^ (scenario * 0x9e3779b9u);
+    for (U i = 0; i < static_cast<U>(sizeof arena); ++i) {
+        s = s * 1664525u + 1013904223u;
+        arena[i] = static_cast<B>(s >> 16);
+    }
+    log_count = 0;
+    std::memset(logs, 0, sizeof logs);
+    g_res = 0;
+    const U sc = scenario;
+    g_count = sc % 7u;
+    g_self = A(arena + 0x1000u + (sc % 5u) * 0x100u);
+    g_buffer = A(arena + 0x10000u + (sc % 3u) * 0x100u);
+    const U obj1 = A(arena + 0x4000u + (sc % 4u) * 0x40u);
+    const U obj2 = A(arena + 0x5000u + (sc % 4u) * 0x40u);
+    const U alt = A(arena + 0x6000u + (sc % 4u) * 0x40u);
+    const U mask1 = A(arena + 0x18000u + (sc % 4u) * 0x40u);
+    const U maskAlt = A(arena + 0x19000u + (sc % 4u) * 0x40u);
+    wr32(P(obj1), A(vtbl1));
+    wr32(P(obj2), A(vtbl2));
+    wr32(P(alt), A(vtbl1));
+    const B flag = (sc % 3u == 0u) ? 0u : static_cast<B>(0x20u + sc);
+    P(g_self)[4] = flag;
+    P(g_self)[5] = static_cast<B>((flag ^ 0x5au) | 1u);
+    P(g_self)[6] = static_cast<B>(0x30u + sc);
+    P(g_self)[7] = static_cast<B>(0x70u + sc);
+    const bool has1 = (sc % 5u != 1u);
+    const bool has2 = (sc % 4u != 2u);
+    wr32(P(g_self) + 8, has1 ? obj1 : 0u);
+    wr32(P(g_self) + 0xc, has2 ? obj2 : 0u);
+    wr32(P(g_self) + 0x10, alt);
+    wr32(P(g_self) + 0x14, obj2);
+    wr32(P(g_self) + 0x18, maskAlt);
+    wr32(P(g_self) + 0x1c, mask1);
+    for (U i = 0; i < 6u; ++i) {
+        U m1 = 0x00100000u + i * 0x10000u + sc * 0x1000u;
+        if ((sc + i * 3u) % 4u == 0u) m1 |= 0x00400000u;
+        wr32(P(mask1) + i * 8u, m1);
+        wr32(P(mask1) + i * 8u + 4u, 0x00d0e000u + i);
+        U ma = 0x00280000u + i * 0x8000u + sc * 0x200u;
+        if ((sc + i) % 5u == 0u) ma |= 0x00400000u;
+        wr32(P(maskAlt) + i * 8u, ma);
+        wr32(P(maskAlt) + i * 8u + 4u, 0x00a17000u + i);
+        wr32(P(g_buffer) + i * 8u, 0x20000000u + sc * 0x100u + i * 0x11u);
+        wr32(P(g_buffer) + i * 8u + 4u, 0xdead0000u + sc * 0x100u + i);
+    }
+    g_in_eax = 0x5a000000u | ((sc * 0x010203u) & 0x00ffffffu);
+    g_in_edx = 0x2f000000u + sc * 0x1717u;
+}
+
+static void run(void* original, void* cpp) {
+    ++cases;
+    init();
+    invoke(original);
+    R a = gr;
+    const U saved_count = log_count;
+    U saved_logs_local[256];
+    std::memcpy(saved_logs_local, logs, sizeof logs);
+    const U saved_res = g_res;
+    std::memcpy(saved_arena, arena, sizeof arena);
+
+    init();
+    invoke(cpp);
+    R b = gr;
+    require(!std::memcmp(saved_arena, arena, sizeof arena), "arena state");
+    require(saved_count == log_count && !std::memcmp(saved_logs_local, logs, sizeof logs),
+            "ordered calls and arguments");
+    require(saved_res == g_res, "endpoint result cell");
+    require(a.eax == b.eax && a.ecx == b.ecx && a.edx == b.edx, "return/arg registers");
+    require(a.cw == b.cw && (a.sw & 0x383fu) == (b.sw & 0x383fu) && a.top == b.top,
+            "x87 control flags top");
+    require(!std::memcmp(a.live0, b.live0, 10) &&
+            !std::memcmp(a.live1, b.live1, 10), "x87 live80");
+    require(a.before == b.before && a.after == b.after, "entry stack");
+}
+
+int main() {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    static B original[] = {@BODY_004892F0@};
+    B* pages = static_cast<B*>(VirtualAlloc(nullptr, 4096, MEM_RESERVE | MEM_COMMIT,
+                                            PAGE_EXECUTE_READWRITE));
+    require(pages != nullptr, "VirtualAlloc");
+    std::memcpy(pages, original, sizeof original);
+    require(FlushInstructionCache(GetCurrentProcess(), pages, sizeof original) != 0,
+            "cache flush");
+    unsigned short saved_cw;
+    __asm fnstcw saved_cw
+    const unsigned short modes[] = {0x037f, 0x007f, 0x027f, 0x0b7f};
+    for (U m = 0; m < 4; ++m) {
+        test_cw = modes[m];
+        for (scenario = 0; scenario < 20; ++scenario)
+            run(pages, reinterpret_cast<void*>(&porsche::sink_004892f0));
+    }
+    __asm { fnclex
+            fldcw saved_cw }
+    VirtualFree(pages, 0, MEM_RELEASE);
+    std::printf("startup_layer_004892f0_2006_original_x86_vs_cpp=PASS cases=%u\n", cases);
+    return 0;
+}
