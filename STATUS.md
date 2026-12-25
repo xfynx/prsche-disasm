@@ -1,6 +1,6 @@
 # Recovery status
 
-Updated 2026-12-25. The latest measured shared build is **Run2172** ([README](iterations/v2/001-original-recovery/runs/2172-startup-body-batch-consolidation-18/README.md)): **119 unresolved names / 163 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2172 consolidated DS/DV/DW/DX packets (Runs2141-2144, 2154-2161, 2163-2166). Run2185 is building as the data pass for 8 pending data owners; active workers DY/DZ/EA/EB recover Runs2168-2184.
+Updated 2026-12-25. The latest measured shared build is **Run2185** ([README](iterations/v2/001-original-recovery/runs/2185-startup-data-owners-29/README.md)): **111 unresolved names / 155 references**, 0 LNK4006 / 0 LNK2005, no executable yet. Run2185 closed all 8 pending data owners over Run2172. DY/DZ bodies (Runs2168-2171, 2173-2176) are committed; Run2190 is building to consolidate them. Active workers EA/EB/EC recover Runs2177-2184 and 2186-2189.
 
 ## Original binary analysis
 
