@@ -1734,7 +1734,6 @@ add_library(porsche_game_entry_bridges STATIC
   "${PORSCHE_ROOT}/game/proofs/2263-startup-layer-00471180/startup_layer_00471180_2263.cpp"
   "${PORSCHE_ROOT}/game/proofs/2271-startup-layer-00473100/startup_layer_00473100_2271.cpp"
   "${PORSCHE_ROOT}/game/proofs/2272-startup-layer-00516950/startup_layer_00516950_2272.cpp"
-  "${PORSCHE_ROOT}/game/proofs/2273-startup-layer-00476810/startup_layer_00476810_2273.cpp"
   "${PORSCHE_ROOT}/game/proofs/2274-startup-layer-0053a0f0/startup_layer_0053a0f0_2274.cpp"
   "${PORSCHE_ROOT}/game/proofs/2275-startup-layer-00476810/startup_layer_00476810_2275.cpp"
   "${PORSCHE_ROOT}/game/proofs/2264-startup-layer-0045ccf0/startup_layer_0045ccf0_2264.cpp"
