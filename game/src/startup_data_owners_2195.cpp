@@ -51,6 +51,14 @@ float data_005b26f0 = 60.0f;
 float data_005b3ed0 = 65535.0f;
 float data_005b253c = 1.52587890625e-05f;
 
+// Run2273 00476810 float constants (raw PE floats).
+float data_005b3710 = 255.0f;
+float data_005b38e8 = -255.0f;
+
+// Run2273 00476810 float constants (raw PE floats).
+float data_005b3710 = 255.0f;
+float data_005b38e8 = -255.0f;
+
 // Run2268 math tau constant (2*pi, raw PE double at 0x5bb2c0).
 double data_005bb2c0 = 6.283185307179586;
 
