@@ -225,7 +225,7 @@ target_include_directories(porsche_original PRIVATE
 target_link_libraries(porsche_original PRIVATE winmm)
 set_target_properties(porsche_original PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin" ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/common")
 
-# porsche_game_entry_bridges: 1587 sources, 1376 include dirs
+# porsche_game_entry_bridges: 1588 sources, 1376 include dirs
 add_library(porsche_game_entry_bridges STATIC
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/source/recovered/Porsche.exe/formatter_stdio.cpp"
   "${PORSCHE_ROOT}/iterations/v2/001-original-recovery/runs/287-game-logging-bridge/application-log-bridge.cpp"
@@ -1735,6 +1735,7 @@ add_library(porsche_game_entry_bridges STATIC
   "${PORSCHE_ROOT}/game/proofs/2271-startup-layer-00473100/startup_layer_00473100_2271.cpp"
   "${PORSCHE_ROOT}/game/proofs/2272-startup-layer-00516950/startup_layer_00516950_2272.cpp"
   "${PORSCHE_ROOT}/game/proofs/2273-startup-layer-00476810/startup_layer_00476810_2273.cpp"
+  "${PORSCHE_ROOT}/game/proofs/2274-startup-layer-0053a0f0/startup_layer_0053a0f0_2274.cpp"
   "${PORSCHE_ROOT}/game/proofs/2264-startup-layer-0045ccf0/startup_layer_0045ccf0_2264.cpp"
   "${PORSCHE_ROOT}/game/proofs/2265-startup-layer-0045cd90/startup_layer_0045cd90_2265.cpp"
   "${PORSCHE_ROOT}/game/proofs/2266-startup-layer-005561d0/startup_layer_005561d0_2266.cpp"
