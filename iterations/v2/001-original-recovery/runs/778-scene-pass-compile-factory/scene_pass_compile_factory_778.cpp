@@ -9,6 +9,11 @@
 #include <cstring>
 
 namespace porsche {
+
+// Host bridge (game/src/host_scene_pass_vtables.cpp): the original vtable VA
+// is unmapped in this link; virtual slots come from the host table instead.
+std::uint32_t host_pass_vtable(std::uint32_t original_va);
+
 namespace {
 
 using U = std::uint32_t;
@@ -16,8 +21,8 @@ using U16 = std::uint16_t;
 using B = std::uint8_t;
 using QuerySlotsFn = void* (__thiscall*)(void*, U*);
 
-constexpr U kPassVtable_005b6a34 = 0x005b6a34u;
-constexpr U kPassVtable_005c0898 = 0x005c0898u;
+const U kPassVtable_005b6a34 = host_pass_vtable(0x005b6a34u);
+const U kPassVtable_005c0898 = host_pass_vtable(0x005c0898u);
 
 enum class FactoryInitKind : B {
     Null = 0u,
@@ -35,27 +40,27 @@ struct FactorySpec {
     U vtable_va;
 };
 
-constexpr FactorySpec kFactoryTable[20] = {
-    {FactoryInitKind::Inline,   0x030u, 0x00u, 0x005bbc60u}, // 0x00
-    {FactoryInitKind::Inline,   0x030u, 0x01u, 0x005b6a34u}, // 0x01
-    {FactoryInitKind::Std320,   0x030u, 0x01u, 0x005bbe10u}, // 0x02
-    {FactoryInitKind::Inline,   0x030u, 0x02u, 0x005b69e4u}, // 0x03
-    {FactoryInitKind::Std320,   0x030u, 0x03u, 0x005b6a0cu}, // 0x04
-    {FactoryInitKind::CtorFd60, 0x030u, 0x01u, 0x005bbdecu}, // 0x05
-    {FactoryInitKind::Std320,   0x030u, 0x05u, 0x005b3bf0u}, // 0x06
-    {FactoryInitKind::Std320,   0x030u, 0x06u, 0x005bbdc8u}, // 0x07
-    {FactoryInitKind::Std320,   0x030u, 0x07u, 0x005b69bcu}, // 0x08
-    {FactoryInitKind::Std320,   0x810u, 0x08u, 0x005bbc84u}, // 0x09
-    {FactoryInitKind::Std320,   0x030u, 0x09u, 0x005bbd14u}, // 0x0a
-    {FactoryInitKind::Std320,   0x030u, 0x0au, 0x005bbd38u}, // 0x0b
-    {FactoryInitKind::Std320,   0x030u, 0x05u, 0x005bbd5cu}, // 0x0c
-    {FactoryInitKind::Std320,   0x030u, 0x01u, 0x005bbd80u}, // 0x0d
-    {FactoryInitKind::Std320,   0x030u, 0x0cu, 0x005bbda4u}, // 0x0e
-    {FactoryInitKind::Ctor4ab0, 0x030u, 0x02u, 0x005c0898u}, // 0x0f
-    {FactoryInitKind::Std320,   0x030u, 0x0eu, 0x005bbcf0u}, // 0x10
+const FactorySpec kFactoryTable[20] = {
+    {FactoryInitKind::Inline,   0x030u, 0x00u, host_pass_vtable(0x005bbc60u) }, // 0x00
+    {FactoryInitKind::Inline,   0x030u, 0x01u, host_pass_vtable(0x005b6a34u) }, // 0x01
+    {FactoryInitKind::Std320,   0x030u, 0x01u, host_pass_vtable(0x005bbe10u) }, // 0x02
+    {FactoryInitKind::Inline,   0x030u, 0x02u, host_pass_vtable(0x005b69e4u) }, // 0x03
+    {FactoryInitKind::Std320,   0x030u, 0x03u, host_pass_vtable(0x005b6a0cu) }, // 0x04
+    {FactoryInitKind::CtorFd60, 0x030u, 0x01u, host_pass_vtable(0x005bbdecu) }, // 0x05
+    {FactoryInitKind::Std320,   0x030u, 0x05u, host_pass_vtable(0x005b3bf0u) }, // 0x06
+    {FactoryInitKind::Std320,   0x030u, 0x06u, host_pass_vtable(0x005bbdc8u) }, // 0x07
+    {FactoryInitKind::Std320,   0x030u, 0x07u, host_pass_vtable(0x005b69bcu) }, // 0x08
+    {FactoryInitKind::Std320,   0x810u, 0x08u, host_pass_vtable(0x005bbc84u) }, // 0x09
+    {FactoryInitKind::Std320,   0x030u, 0x09u, host_pass_vtable(0x005bbd14u) }, // 0x0a
+    {FactoryInitKind::Std320,   0x030u, 0x0au, host_pass_vtable(0x005bbd38u) }, // 0x0b
+    {FactoryInitKind::Std320,   0x030u, 0x05u, host_pass_vtable(0x005bbd5cu) }, // 0x0c
+    {FactoryInitKind::Std320,   0x030u, 0x01u, host_pass_vtable(0x005bbd80u) }, // 0x0d
+    {FactoryInitKind::Std320,   0x030u, 0x0cu, host_pass_vtable(0x005bbda4u) }, // 0x0e
+    {FactoryInitKind::Ctor4ab0, 0x030u, 0x02u, host_pass_vtable(0x005c0898u) }, // 0x0f
+    {FactoryInitKind::Std320,   0x030u, 0x0eu, host_pass_vtable(0x005bbcf0u) }, // 0x10
     {FactoryInitKind::Null,     0x000u, 0x00u, 0x00000000u}, // 0x11
-    {FactoryInitKind::Alt600,   0x030u, 0x00u, 0x005bbca8u}, // 0x12
-    {FactoryInitKind::Std320,   0x030u, 0x10u, 0x005bbcccu}, // 0x13
+    {FactoryInitKind::Alt600,   0x030u, 0x00u, host_pass_vtable(0x005bbca8u) }, // 0x12
+    {FactoryInitKind::Std320,   0x030u, 0x10u, host_pass_vtable(0x005bbcccu) }, // 0x13
 };
 
 U load32(const void* base, U offset) {

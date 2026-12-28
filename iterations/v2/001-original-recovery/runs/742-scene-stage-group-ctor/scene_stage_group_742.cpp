@@ -22,15 +22,20 @@
 #include <cstring>
 
 namespace porsche {
+
+// Host bridge (game/src/host_scene_pass_vtables.cpp): the original vtable VA
+// is unmapped in this link; virtual slots come from the host table instead.
+std::uint32_t host_pass_vtable(std::uint32_t original_va);
+
 namespace {
 
 using U = std::uint32_t;
 using B = std::uint8_t;
 
 // Raw vtable addresses stored directly by the original constructors (matching Run711/Run736).
-constexpr U kGroupVtable_005b3c94 = 0x005b3c94u;
-constexpr U kPassBaseVtable_005bbc3c = 0x005bbc3cu;
-constexpr U kPassAltVtable_005bbc60 = 0x005bbc60u;
+const U kGroupVtable_005b3c94 = host_pass_vtable(0x005b3c94u);
+const U kPassBaseVtable_005bbc3c = host_pass_vtable(0x005bbc3cu);
+const U kPassAltVtable_005bbc60 = host_pass_vtable(0x005bbc60u);
 
 U address_of(const void* p) noexcept {
     return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));
@@ -88,11 +93,11 @@ void* __fastcall scene_stage_group_ctor_0059f070(void* self, void*) {
     store32(self, 0x00u, kGroupVtable_005b3c94);
     scene_mode_ctor_005379f0(mode, nullptr);
 
-    append_pass_entry(self, 1u, 7u, 0x005b6a34u);
-    append_pass_entry(self, 5u, 0u, 0x005b3bf0u);
-    append_pass_entry(self, 2u, 0u, 0x005b69e4u);
-    append_pass_entry(self, 3u, 0u, 0x005b6a0cu);
-    append_pass_entry(self, 7u, 0u, 0x005b69bcu);
+    append_pass_entry(self, 1u, 7u, host_pass_vtable(0x005b6a34u));
+    append_pass_entry(self, 5u, 0u, host_pass_vtable(0x005b3bf0u));
+    append_pass_entry(self, 2u, 0u, host_pass_vtable(0x005b69e4u));
+    append_pass_entry(self, 3u, 0u, host_pass_vtable(0x005b6a0cu));
+    append_pass_entry(self, 7u, 0u, host_pass_vtable(0x005b69bcu));
 
     void* const alt_raw = render_allocate_0059ef90(0x30u);
     void* const alt_pass = (alt_raw != nullptr)

@@ -14,6 +14,11 @@
 #include <cstring>
 
 namespace porsche {
+
+// Host bridge (game/src/host_scene_pass_vtables.cpp): the original vtable VA
+// is unmapped in this link; virtual slots come from the host table instead.
+std::uint32_t host_pass_vtable(std::uint32_t original_va);
+
 namespace {
 
 using U = std::uint32_t;
@@ -21,7 +26,7 @@ using I = std::int32_t;
 using B = std::uint8_t;
 
 // Raw vtable pointer stored at [node + 0] by 00468240 (+0x57), matching 0053f120 (Run711) and 0059f070.
-constexpr U kBlurProgramNodeVtable_005b3c94 = 0x005b3c94u;
+const U kBlurProgramNodeVtable_005b3c94 = host_pass_vtable(0x005b3c94u);
 
 U address_of(const void* p) noexcept {
     return static_cast<U>(reinterpret_cast<std::uintptr_t>(p));

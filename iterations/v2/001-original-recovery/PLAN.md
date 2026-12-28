@@ -1,5 +1,33 @@
 # Original C/C++ recovery handoff
 
+## 2026-12-28 (cont. 2) scene-pass vtable bridge
+
+- **Host vtable bridge** (`game/src/host_scene_pass_vtables.cpp`, generated
+  from exact PE slot counts): runs 711/736/742/778 stored the original
+  .rdata vtable VAs (0x005b3bf0..0x005c0898, 21 tables) into pass/group
+  objects; those addresses are unmapped in this link, so every virtual call
+  read NULL slots (first crash: scene_pass_finalize_0053f2a0 at pass+0x10).
+  The four run TUs now route every stored vtable through
+  `host_pass_vtable(original_va)`, which returns a host table with the exact
+  original slot count. Unrecovered slots are the original-default no-arg /
+  one-arg thiscall stubs (`xor eax,eax; ret` / `ret 4`; slot +0x08 is the
+  one-argument Configure slot). When a slot body is recovered, replace the
+  table entry with its provider.
+- **Effect**: the pass+0x10 null-slot crash is gone; the next crash moved to
+  the second finalize loop (`mov esi,[esi+8]` at scene_pass_finalize+0x87,
+  reached with esi=0 after `scene_pass_compile_0053f380` ran on a pass whose
+  list state no longer matches the original protocol — the stubbed slots
+  skip the original list maintenance). Reproduce with the cdb trace in
+  C:\temp\cdb_trace.txt (sxd av; g; .lastevent; r; ub @eip L12; k 10) on
+  `porsche_run8.exe` — crashes at 00fac097 with esi=0, called from
+  app_main+0xc4 (setup_heaps).
+- **Next**: recover the real slot bodies, starting with the
+  0x005b6a34/0x005b69e4/0x005b6a0c/0x005b69bc families' entries
+  (0053f4a0, 0044a000, 0053f490, 00449fd0, 0044a020, 0044a030, 0044a0d0,
+  00403d80, ...) — all unrecovered in the catalog; scene_pass_compile
+  0053f380's +0x0c query slot returning null already short-circuits
+  safely, so the list maintenance lives in the other slots.
+
 ## 2026-12-28 (cont.) front-end display closure recovered
 
 - **FE display closure in production** (`game/src/fe_display_closure.cpp` +

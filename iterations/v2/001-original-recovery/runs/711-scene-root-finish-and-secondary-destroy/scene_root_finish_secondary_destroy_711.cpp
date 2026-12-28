@@ -14,6 +14,11 @@
 #include <cstring>
 
 namespace porsche {
+
+// Host bridge (game/src/host_scene_pass_vtables.cpp): the original vtable VA
+// is unmapped in this link; virtual slots come from the host table instead.
+std::uint32_t host_pass_vtable(std::uint32_t original_va);
+
 namespace {
 
 using U = std::uint32_t;
@@ -38,7 +43,7 @@ void* ptr32(U value) noexcept {
 // dispatches through each *node's* [+0] vtable slot +4, with ECX=node and one
 // stack dword 1; the callee pops that dword (__thiscall-like). No table is
 // invented here: this is exactly the pointer the original stores.
-constexpr U kSecondaryDestroyVtable_005b3c94 = 0x005b3c94u;
+const U kSecondaryDestroyVtable_005b3c94 = host_pass_vtable(0x005b3c94u);
 using DestroySlot = void (__thiscall *)(void* node, U one);
 
 void invoke_destroy(void* node) noexcept {
