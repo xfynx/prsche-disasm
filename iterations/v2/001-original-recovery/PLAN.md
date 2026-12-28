@@ -1,5 +1,61 @@
 # Original C/C++ recovery handoff
 
+## 2026-12-28 working-build milestone (opencode session)
+
+- **The canonical game executable links, boots and runs.** What changed:
+  - runs/102 `host-entry.cpp` now reproduces the original `mainCRTStartup`
+    (005a2d1a) startup order with recovered providers before
+    `win_main_004b6710`: `formatter_small_heap_initialize_005896fa(1)`,
+    `formatter_crt_initialize_tls_005a53f5()` (initializes CRT locks
+    1/9/13/17 — this was the original startup blocker: zeroed lock cells),
+    `formatter_lowio_initialize_005a953e()`,
+    `exit_registry_initialize_005a2412()`, plus host steps below. Unrecovered
+    argv/env startup bodies (005a940c/005a91bf/005a9106/005a90ae) remain
+    boundaries; `host_crt_environment.cpp` covers the setenvp behavior.
+  - Run 703 data fix: `audio_period_default_target_005e25b0` extended to the
+    full 24 original PE bytes (was 4); the truncated owner made the reverb
+    record read garbage and the reverb allocation (0x84494) overran the
+    0x40000 audio pool.
+  - Run 604 now registers host implementations of the unrecovered THRASH
+    hooks (00575a20/00575980, see `game/src/host_render_callbacks.cpp`)
+    instead of raw original VAs; the driver invokes the setstate(0x27) hook
+    immediately, so no post-hoc relocation is possible.
+  - `game/src/host_render_surface_ops.cpp` fills table slots 0/1 of
+    `render_service_default_ops_005dec18` and `render_mouse_ops_table_005dfb60`
+    (run 837 leaves them 0): slot 0 is the exact original 0053cb10 body,
+    slot 1 reports upload failure until 0053cb40 + 0053cd50/0053cdf0/0053cbc0
+    are recovered. `render_driver_calibrate_00536870` switches the active ops
+    to the mouse table, so both tables need the host slots.
+  - `game/src/host_registry_hkcu.cpp` binds `render_registry_bind_api` (the
+    code's own injection seam) to an HKCU mirror of the HKLM settings path;
+    without it the game cannot create its settings key without elevation and
+    requests a garbage display mode.
+  - `game/src/host_audio_platform.cpp` replaces the runs/443 platform
+    adapter: `audio_direct_sound_create_00597f70` reports DSERR_NODRIVER so
+    the recovered chain takes the original no-audio-device path (the mixer
+    thread over the deferred 3DNow!/codec bodies crashes otherwise).
+  - `game/src/host_transport_relocation.cpp` rewrites original-VA slots in
+    the file-backed transport tables (005df6b0/005df710); absent-transport
+    probes (IPX) return failure like the original on IPX-less machines.
+  - `game/CMakeLists.txt`: the six host TUs joined the link target; the
+    `/MAP:${CMAKE_BINARY_DIR}` option was broken (literal directory) and is
+    fixed; the map file is `local/builds/v2/<build>/porsche_original_game_link.map`.
+- **Verified runtime** (sandbox `local/builds/v2/game/runtest/`, assets via
+  junctions to `local/game`, `THRASH_DRIVERNAME` set to the opengl1 driver):
+  full recovered startup, `install.txt`/`fe.txt` loaded through the original
+  file system, 640x480 window with the original blue clear color, zero access
+  violations over a 10-minute cdb session, clean process lifecycle. The
+  opengl1z driver raises one non-fatal `Change: Bad display mode` notice
+  (its own resolution switch); dismissing it lets the game continue.
+- **Next blockers for live menus/gameplay:** `application_main_front_end_display`
+  (currently the `/alternatename` no-op stub), the 0053cb40 texture upload
+  cluster (0053cd50/0053cdf0/0053cbc0 + callees), the OpenAL/FAudio audio
+  backend (restores `platform_audio_443.cpp`), and the ~90-name linker
+  frontier now closed by documented stubs.
+- Build dirs: canonical `local/builds/v2/game`; an opencode working copy used
+  `local/builds/v2/game-opencode` (kept; contains the map used for symbolizing
+  crash stacks via `scripts` inline — a map is emitted per build dir now).
+
 ## 2026-12-27 canonical game baseline
 
 - The flat single-project build in [game/](../../../game/README.md) replaces nested per-run CMake chains. It contains the 7 canonical targets and 1634 source entries extracted from the accepted Run2190 target graph; build with `cmake -S game -B local/builds/v2/game -G "Visual Studio 17 2022" -A Win32` and `cmake --build local/builds/v2/game --config Release --target porsche_original_game_link`.

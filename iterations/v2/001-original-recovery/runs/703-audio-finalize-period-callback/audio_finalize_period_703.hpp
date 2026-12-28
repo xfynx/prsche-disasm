@@ -26,7 +26,7 @@ extern const char audio_bank_add_fail_text_005d141c[38];
 // scope-evidence.json). The stored constants are original code VAs, deliberately
 // NOT relocated in production (same treatment as Run697's 0x005901b0 store).
 extern std::uint32_t audio_period_handler_slots_006b16b0[3];
-extern std::uint8_t audio_period_default_target_005e25b0[4];
+extern std::uint8_t audio_period_default_target_005e25b0[24];
 
 // Canonical owners reused (never redefined here):
 //   application_audio_records_006564a0 (application_services.hpp, 8 x 16B)

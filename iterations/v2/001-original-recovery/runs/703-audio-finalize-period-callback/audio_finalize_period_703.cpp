@@ -13,7 +13,16 @@ const char audio_bank_add_fail_text_005d141c[38] =
     "AudioCmn_AddBank(): DID NOT ADD '%s'\n";
 
 std::uint32_t audio_period_handler_slots_006b16b0[3]{};
-std::uint8_t audio_period_default_target_005e25b0[4]{0x46u, 0x58u, 0x00u, 0x00u};
+// Original .data 005e25b0..005e25c7 (24 bytes, exact PE bytes): the reverb
+// period record consumed by 00598d10 through 005901b0. The first four bytes
+// are the historical 4-byte owner; bytes 4..23 carry the slot counts (04 00
+// 00), the scale byte (fa) and the four per-slot coefficient fields the
+// original decoder reads. Without them the decoded slot sizes are garbage and
+// the reverb allocation overruns the audio pool.
+std::uint8_t audio_period_default_target_005e25b0[24] = {
+    0x46u, 0x58u, 0x00u, 0x00u, 0x04u, 0x00u, 0x00u, 0xfau,
+    0x00u, 0x64u, 0x40u, 0x00u, 0x00u, 0x46u, 0x40u, 0x5fu,
+    0x00u, 0x31u, 0x4cu, 0x00u, 0x00u, 0x22u, 0x4cu, 0x5fu};
 
 namespace {
 

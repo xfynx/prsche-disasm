@@ -1,6 +1,8 @@
 # Need for Speed: Porsche Unleashed / Porsche 2000
 
-This project recovers the original PC game's Windows x86 code as C/C++. The target includes the original driving physics, damage, AI, Quick Race, Evolution and Factory Driver careers, used-car market, saves, menus, graphics and audio. The recovered game executable is still pending. [Current status](STATUS.md) | [Roadmap](PLAN.md)
+This project recovers the original PC game's Windows x86 code as C/C++. The target includes the original driving physics, damage, AI, Quick Race, Evolution and Factory Driver careers, used-car market, saves, menus, graphics and audio. The canonical Win32 game now links cleanly (`game/` flat project) and produces
+`local/builds/v2/game/bin/Release/porsche_original_game_link.exe`; the remaining
+work is runtime fidelity. [Current status](STATUS.md) | [Roadmap](PLAN.md)
 
 ## Build and contribute
 
@@ -16,7 +18,10 @@ Build outputs go under `local/builds/v2/001-original-recovery/`. For toolchain s
 
 - [Active iteration](iterations/v2/001-original-recovery/README.md) and [handoff](iterations/v2/001-original-recovery/PLAN.md) for the next recovery tasks.
 - [Binary index](research/binary-index/README.md), [source registry](iterations/v2/001-original-recovery/source/recovered/functions.json), [recovery runs](iterations/v2/001-original-recovery/runs/) and [proof manifests](research/v2/proof-manifests/README.md) for addresses, owners and original comparisons.
-- [Validation backlog](docs/recovery-validation-backlog.md) for open fidelity checks. The [Rust/WebGPU prototype](iterations/012-campaign-fidelity/README.md) is a separate, paused workstream.
+- [Validation backlog](docs/recovery-validation-backlog.md) for open fidelity checks.
+- **Separate recompilation workstreams (not part of this recovery):**
+  - [Rust/WebGPU prototype](iterations/012-campaign-fidelity/README.md) — paused native/web port using the verified C/C++ baseline.
+  - [Open-Unleashed](https://github.com/Second-Boot/Open-Unleashed) — external Rust reimplementation; evaluating it does not establish original-game fidelity.
 - [Documentation](docs/README.md), [contributing](CONTRIBUTING.md) and [project rules](AGENTS.md). Include the module or resource identity, addresses, inputs, intermediate state and outputs when proposing an original-code change.
 
 ## License and game assets
