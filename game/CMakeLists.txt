@@ -3208,6 +3208,8 @@ add_executable(porsche_original_game_link WIN32
   "${PORSCHE_ROOT}/game/src/host_registry_hkcu.cpp"
   "${PORSCHE_ROOT}/game/src/host_render_callbacks.cpp"
   "${PORSCHE_ROOT}/game/src/host_render_surface_ops.cpp"
+  "${PORSCHE_ROOT}/game/src/fe_dump_data_owners.cpp"
+  "${PORSCHE_ROOT}/game/src/fe_display_closure.cpp"
 )
 target_compile_features(porsche_original_game_link PRIVATE cxx_std_17)
 target_compile_definitions(porsche_original_game_link PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)

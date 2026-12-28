@@ -1,5 +1,43 @@
 # Original C/C++ recovery handoff
 
+## 2026-12-28 (cont.) front-end display closure recovered
+
+- **FE display closure in production** (`game/src/fe_display_closure.cpp` +
+  generated exact-PE data owners `game/src/fe_dump_data_owners.cpp`):
+  `application_main_front_end_display` (004b4da0, 1078B) is now the REAL body
+  replacing the `/alternatename` no-op stub, together with exact translations
+  of 004b6560 (fe_stream_dedupe), 004b4d60 (fe_record_multi), 00556370
+  (fe_move_overlap), 004b6600 (fe_txt_dump), 004b6220 (fe_record_to_text,
+  803B serializer), 005695a0/00562340/00562390 (fe_out.txt write chain),
+  00533d70 (file write wrapper over the recovered file_chunks driver) and the
+  network lobby bodies 0048caa0/0048d3d0/0048d440/0048d490/0048d6a0.
+  Data owners: 21 format strings, the 47-entry FE field-name table 005d1e40,
+  the 143-entry mode/SC_ list 005d63a0 and the 6-entry input-name table
+  005cc5c8, generated from exact PE bytes.
+- **Verified runtime**: the game writes `fe_out.txt` (19.8KB of original-format
+  FE configuration: `locksim`, `deadspot0`, `steeringrange0`, `replay_filename`
+  ...) through the recovered file dispatch; a 10-minute cdb session logged
+  zero access violations with the closure live.
+- **Next blockers, in order** (each reproduced under cdb):
+  1. opengl1z mode change: the driver builds its DEVMODE via
+     `EnumDisplaySettingsA(device, ENUM_REGISTRY_SETTINGS(-2), &dm)`, which
+     fails on Win11 leaving an empty DEVMODE (`ChangeDisplaySettingsExA` gets
+     size=0/fields=0) -> its `Change: Bad display mode` report blocks the FE
+     thread. A sandbox copy of the driver at
+     `local/builds/v2/game/runtest/DrvOgl` is patched -2->-1
+     (ENUM_CURRENT_SETTINGS, file byte 0x4256); the DEVMODE was still empty in
+     the last trace - verify whether `EnumDisplayDevicesA` (IAT 0x1000a0a0)
+     returns a usable DeviceName on this host, or patch the mode table instead.
+  2. `scene_pass_finalize_0053f2a0` (run 737) crashes calling a NULL vtable
+     slot at pass+0x10 during `application_main_setup_heaps`: scene-pass
+     vtable slots with unrecovered bodies need recovery or host bindings
+     (same class as the render service tables fixed earlier).
+  3. The 0053cb40 texture upload cluster (0053cd50/0053cdf0/0053cbc0) is
+     still the host-failure slot in the render service tables - fonts load
+     their records but never upload, so no text draws yet.
+  4. `application_main_game_setup` (004d3420, 8589B) remains the no-op stub;
+     menus show but games cannot be configured/started until it is recovered.
+
 ## 2026-12-28 working-build milestone (opencode session)
 
 - **The canonical game executable links, boots and runs.** What changed:
