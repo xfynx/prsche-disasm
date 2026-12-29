@@ -429,4 +429,15 @@ std::uint32_t host_pass_vtable(std::uint32_t original_va) {
     default: return original_va;
     }
 }
+
+// Binds the recovered slot bodies (game/src/scene_pass_slots_005b3bf0.cpp)
+// into the 005b3bf0 bridge table. Runs during dynamic initialization,
+// before WinMain.
+void host_bind_scene_pass_slots_005b3bf0();
+namespace {
+struct HostScenePassSlotBinder {
+    HostScenePassSlotBinder() { host_bind_scene_pass_slots_005b3bf0(); }
+};
+const HostScenePassSlotBinder k_host_scene_pass_slot_binder;
+}  // namespace
 }  // namespace porsche

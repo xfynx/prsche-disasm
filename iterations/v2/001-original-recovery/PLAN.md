@@ -1,5 +1,29 @@
 # Original C/C++ recovery handoff
 
+## 2026-12-29 (batch 3) scene-pass base vtable slots recovered
+
+- **`game/src/scene_pass_slots_005b3bf0.cpp`**: exact translations of the
+  nine 005b3bf0 slot bodies (all unindexed labels, translated from
+  disassembly): +0x00 0053f4a0 (returns *(self+8), ret 8), +0x04 0044a000
+  (destructor: dtor core + optional release, ret 4), +0x08 0053f490
+  (store arg at self+0x14, ret 4), +0x0c 00449fd0 (query slots: count=0,
+  returns 0, ret 4), +0x10 00514990 (single 0xC3 no-op), +0x14 0044a020
+  (returns byte 1), +0x18 0044a030 (returns byte 0), +0x1c 0044a0d0
+  (returns 4), +0x20 00403d80 (returns 0); plus the 43B destructor core
+  0053f350 (vtable swap to the 005bbc3c base table through the host
+  bridge + release of the +0x24/+0x28 buffers). A static binder in
+  host_scene_pass_vtables.cpp rebinds the recovered bodies before
+  WinMain.
+- **Verified**: game still boots into fullscreen, no dialog, no AV; the
+  screen remains the clear color because the drawing passes come from the
+  OTHER vtable families (factory specs 005bbc60/005b6a34/005bbe10/... —
+  their slot bodies, e.g. 0053f4b0 (the render-context dispatch), are the
+  next recovery targets; the 005b3bf0 family is the kind-5/base table).
+- **Next**: the 005bbc60-family 16-slot tables (slots +0x00..+0x3c listed
+  in the generated host file comments), especially the render-context
+  function at 0053f4b0 which dispatches through 0069e0d4; then
+  application_main_game_setup (004d3420, 8.5KB) and the OpenAL backend.
+
 ## 2026-12-29 (batch 2) texture upload cluster recovered
 
 - **`game/src/render_surface_upload.cpp`**: exact translations of the whole
