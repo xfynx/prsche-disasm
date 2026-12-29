@@ -1,5 +1,35 @@
 # Original C/C++ recovery handoff
 
+## 2026-12-29 (batch 2) texture upload cluster recovered
+
+- **`game/src/render_surface_upload.cpp`**: exact translations of the whole
+  upload cluster — 0053cb40 (124B, surface upload: depth code from the
+  window config byte +0x0d, 0x40-byte shape info copy to surface+0x14,
+  premultiply to +0x54, RGB565 to +0x94, 0x1000-byte index buffer on first
+  use, palette map when the depth code is under 9), 0053cd50 (156B, alpha
+  premultiply with 0x80 rounding), 0053cdf0 (153B, RGB888→RGB565 with the
+  top byte kept) and 0053cbc0 (400B, palette unpack + per-texel blend +
+  render_color_pack_00537ed0 index build into buffer[(i<<8)|p]). All
+  dependencies were already real providers: heap_copy_dispatch_005323e0,
+  render_service_alloc_0053d360 (via allocate_00531ca0 for slot 0),
+  render_color_pack_00537ed0 (Run807, one-argument cdecl) and the
+  zero-initialized palette owner render_pixel_palette_006b4b20 (Run380;
+  the original 006b4b20 lies beyond the .data raw size — runtime-filled,
+  so the zero owner is correct).
+- **Render service slots 0/1 are now the exact original bodies** (the
+  host failure stub at slot 1 is gone; `host_render_surface_ops.cpp` only
+  binds the two recovered bodies into the 005dec18/005dfb60 tables).
+- **Verified live** (cdb, run19): `render_surface_upload_0053cb40` runs
+  twice, returns the original success status 1, zero access violations.
+- **Screen still shows only the clear color**: the FE draw pipeline runs
+  through the scene-pass vtable slots (the host bridge tables in
+  `host_scene_pass_vtables.cpp` hold original-default stubs). Next:
+  recover the slot bodies for the 0x005b6a34/0x005b69e4/0x005b6a0c/
+  0x005b69bc families — 0053f4a0, 0044a000, 0053f490, 00449fd0, 0044a020,
+  0044a030, 0044a0d0, 00403d80 (vtable 005b3bf0); the 0x005bbc60-family
+  (16-slot) tables list 00537ed0-adjacent render-state slots. Replace the
+  corresponding host table entries one by one.
+
 ## 2026-12-29 (cont.) the game boots into its fullscreen mode, no dialog
 
 - **Root cause of the blocking dialog found**: the "Error: execution may
