@@ -27,9 +27,9 @@ __declspec(naked) void host_slot_ret4() {
 // 0x53f4a0 0x44a000 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x44a0d0 0x403d80
 std::uint32_t host_vtable_005b3bf0[9] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x44a000
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x44a000
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -41,16 +41,16 @@ std::uint32_t host_vtable_005b3bf0[9] = {
 // 0x44c380 0x53f1b0
 std::uint32_t host_vtable_005b3c94[2] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x44c380
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53f1b0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53f1b0
 };
 
 // Original vtable 0x5b69bc: 9 slots
 // 0x53f780 0x44a000 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x403d80 0x403d80
 std::uint32_t host_vtable_005b69bc[9] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f780
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x44a000
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x44a000
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -62,9 +62,9 @@ std::uint32_t host_vtable_005b69bc[9] = {
 // 0x53f4a0 0x44a000 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x53fda0 0x403d80
 std::uint32_t host_vtable_005b69e4[9] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x44a000
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x44a000
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -76,9 +76,9 @@ std::uint32_t host_vtable_005b69e4[9] = {
 // 0x53f4a0 0x44a000 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x403d80 0x403d80
 std::uint32_t host_vtable_005b6a0c[9] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x44a000
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x44a000
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -90,9 +90,9 @@ std::uint32_t host_vtable_005b6a0c[9] = {
 // 0x53f4b0 0x44a000 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x449360 0x403d80
 std::uint32_t host_vtable_005b6a34[9] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4b0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x44a000
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x44a000
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -104,9 +104,9 @@ std::uint32_t host_vtable_005b6a34[9] = {
 // 0x5a1056 0x53fdb0 0x53f490 0x449fd0 0x514990 0x5a1056 0x5a1056 0x5a1056 0x403d80 0x53f620 0x53fdb0 0x53f490 0x53fd40 0x514990 0x44a030 0x44a030
 std::uint32_t host_vtable_005bbc3c[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x5a1056
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x5a1056
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x5a1056
@@ -125,9 +125,9 @@ std::uint32_t host_vtable_005bbc3c[16] = {
 // 0x53f620 0x53fdb0 0x53f490 0x53fd40 0x514990 0x44a030 0x44a030 0x403d80 0x403d80 0x53f760 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a030 0x44a030
 std::uint32_t host_vtable_005bbc60[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f620
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x53fd40
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x53fd40
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a030
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -146,9 +146,9 @@ std::uint32_t host_vtable_005bbc60[16] = {
 // 0x53f760 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a030 0x44a030 0x403d80 0x403d80 0x53f7a0 0x53fdb0 0x53f490 0x53fdf0 0x514990 0x44a020 0x44a030
 std::uint32_t host_vtable_005bbc84[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f760
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a030
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -167,9 +167,9 @@ std::uint32_t host_vtable_005bbc84[16] = {
 // 0x53f7a0 0x53fdb0 0x53f490 0x53fdf0 0x514990 0x44a020 0x44a030 0x403d80 0x403d80 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030
 std::uint32_t host_vtable_005bbca8[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f7a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x53fdf0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x53fdf0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -188,9 +188,9 @@ std::uint32_t host_vtable_005bbca8[16] = {
 // 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x44a0d0 0x403d80 0x53f530 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030
 std::uint32_t host_vtable_005bbccc[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -209,9 +209,9 @@ std::uint32_t host_vtable_005bbccc[16] = {
 // 0x53f530 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x53fd90 0x53fda0 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030
 std::uint32_t host_vtable_005bbcf0[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f530
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -230,9 +230,9 @@ std::uint32_t host_vtable_005bbcf0[16] = {
 // 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x449360 0x403d80 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a030 0x44a020
 std::uint32_t host_vtable_005bbd14[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -251,9 +251,9 @@ std::uint32_t host_vtable_005bbd14[16] = {
 // 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a030 0x44a020 0x403d80 0x403d80 0x574440 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a030 0x44a020
 std::uint32_t host_vtable_005bbd38[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a030
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a020
@@ -272,9 +272,9 @@ std::uint32_t host_vtable_005bbd38[16] = {
 // 0x574440 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a030 0x44a020 0x44a0d0 0x403d80 0x5749c0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a030 0x44a020
 std::uint32_t host_vtable_005bbd5c[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x574440
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a030
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a020
@@ -293,9 +293,9 @@ std::uint32_t host_vtable_005bbd5c[16] = {
 // 0x5749c0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a030 0x44a020 0x449360 0x403d80 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030
 std::uint32_t host_vtable_005bbd80[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x5749c0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a030
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a020
@@ -314,9 +314,9 @@ std::uint32_t host_vtable_005bbd80[16] = {
 // 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x449360 0x403d80 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030
 std::uint32_t host_vtable_005bbda4[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -335,9 +335,9 @@ std::uint32_t host_vtable_005bbda4[16] = {
 // 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x44a0d0 0x403d80 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030
 std::uint32_t host_vtable_005bbdc8[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -356,9 +356,9 @@ std::uint32_t host_vtable_005bbdc8[16] = {
 // 0x53f4a0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x449360 0x403d80 0x53f4f0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030
 std::uint32_t host_vtable_005bbdec[16] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4a0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -377,9 +377,9 @@ std::uint32_t host_vtable_005bbdec[16] = {
 // 0x53f4f0 0x53fdb0 0x53f490 0x449fd0 0x514990 0x44a020 0x44a030 0x53fe10 0x403d80
 std::uint32_t host_vtable_005bbe10[9] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x53f4f0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x53fdb0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x53fdb0
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x449fd0
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x449fd0
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a030
@@ -391,9 +391,9 @@ std::uint32_t host_vtable_005bbe10[9] = {
 // 0x574ad0 0x44a000 0x53f490 0x574b50 0x514990 0x44a020 0x44a020 0x53fda0 0x403d80
 std::uint32_t host_vtable_005c0898[9] = {
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x00 orig 0x574ad0
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x04 orig 0x44a000
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x04 orig 0x44a000
     reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x08 orig 0x53f490
-    reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x0c orig 0x574b50
+    reinterpret_cast<std::uint32_t>(&host_slot_ret4),  // +0x0c orig 0x574b50
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x10 orig 0x514990
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x14 orig 0x44a020
     reinterpret_cast<std::uint32_t>(&host_slot_ret0),  // +0x18 orig 0x44a020

@@ -10,6 +10,8 @@
 // reads its own defaults exactly as a per-user original install would.
 #include <windows.h>
 #include <cstdint>
+#include <cstdio>
+#include "porsche/application_state.hpp"
 
 namespace porsche {
 struct RenderRegistryApi;
@@ -74,5 +76,39 @@ const HostRegistryApi kHkcuApi{
 void host_bind_hkcu_registry();
 void host_bind_hkcu_registry() {
     render_registry_bind_api(reinterpret_cast<const RenderRegistryApi*>(&kHkcuApi));
+}
+
+// Seeds the requested display cells (00657a48 width / 00657a4c height /
+// 00657a50 mode) from the game settings registry value "Thrash Resolution"
+// ("WxH", default "640x480"). The original writer 00413cf0 (called from
+// application_main_function_004b67b0 after the front-end display pass) is
+// unrecovered, so the cells stay zero and the renderer's second mode
+// request composes an empty DEVMODE ("Change: Bad display mode"). This
+// host seeding reproduces exactly the values the original parser derives
+// from the same registry setting; recovering 00413cf0 replaces it.
+void host_seed_display_request_cells();
+void host_seed_display_request_cells() {
+    char text[64] = {};
+    DWORD bytes = sizeof(text) - 1;
+    HKEY key = nullptr;
+    if (::RegOpenKeyExA(HKEY_CURRENT_USER,
+            "SOFTWARE\\Electronic Arts\\Need for Speed - Porsche Unleashed",
+            0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return;
+    }
+    const LSTATUS status = ::RegQueryValueExA(key, "Thrash Resolution",
+        nullptr, nullptr, reinterpret_cast<LPBYTE>(text), &bytes);
+    ::RegCloseKey(key);
+    if (status != ERROR_SUCCESS) return;
+    text[bytes] = '\0';
+    unsigned width = 0, height = 0;
+    if (std::sscanf(text, "%ux%u", &width, &height) != 2 || !width ||
+        !height) {
+        return;
+    }
+    application_state_006573e8.word(0x00657a48u) = width;
+    application_state_006573e8.word(0x00657a4cu) = height;
+    // 00657a50 (requested mode) keeps its zero default exactly as the
+    // original default settings leave it.
 }
 }  // namespace porsche

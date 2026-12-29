@@ -1,5 +1,44 @@
 # Original C/C++ recovery handoff
 
+## 2026-12-29 display-mode unblock (opencode session)
+
+- **Scene-pass vtable bridge stabilized**: the one-argument thiscall slots
+  (+0x04 DestroySlot, +0x08 Configure, +0x0c QuerySlots) now use the
+  `ret 4` stub (the earlier all-ret-0 stubs leaked one stack word per
+  virtual call, corrupting the finalize loop; symptom: intermittent crash
+  at scene_pass_finalize+0x87 with esi=0). Verified 3/3 clean 100-second
+  cdb runs.
+- **Driver display-mode IAT hook** (`source/platform/formatter_error_links.cpp`):
+  this Windows 11 host fails `EnumDisplaySettingsA`/`ChangeDisplaySettingsExA`
+  when given the explicit `\\.\DISPLAY1` device name, AND the ANSI entry
+  points return success with all-zero pixel fields even for the default
+  device (verified with a standalone P/Invoke test: only the W entry points
+  with a NULL device return the real 156-mode list). When the THRASH driver
+  loads, the host walks its USER32 import table and redirects
+  `EnumDisplaySettingsA`/`ChangeDisplaySettingsExA` to host thunks that call
+  the W entry points with the default device and translate the DEVMODE both
+  ways (defensively: buffers whose dmSize is not a DEVMODE size or fail
+  IsBadReadPtr/IsBadWritePtr are handed to the real entry point unchanged).
+  Verified under cdb: the driver enumerates all 156 real modes and its
+  first mode change to 640x480x16 SUCCEEDS (EDS(-1) afterwards reports
+  640x480x16 as the current mode).
+- **Display request cells seeded** (`game/src/host_registry_hkcu.cpp`):
+  00657a48/00657a4c (requested width/height) are seeded from the HKCU
+  `Thrash Resolution` value ("WxH") in the host entry; the original writer
+  00413cf0 (420B, unrecovered; called from application_main_function
+  004b67b0 after the FE display pass) is the recovery replacement.
+- **Remaining blocker for the mode change**: the FE reconfigure's second
+  mode request still triggers the driver's `Change: Bad display mode` report
+  at Resolution.cpp LINE 0 (note: LINE 0 now, previously LINE 16 - the
+  seeding changed the path). Next trace: bp the host CDSEXA thunk
+  (porsche_run+0x14ff0 area; take the RVA from the current map) and dump
+  the composed DEVMODE - the run13 attempt saw one call with a non-DEVMODE
+  buffer (now handled defensively). The bps intermittently miss because the
+  modal report races the trace - use several attempts.
+- **Scene-pass slot bodies** (0053f4a0, 0044a000, 0053f490, 00449fd0,
+  0044a020/30/d0, 00403d80 ... families) and the 0053cb40 texture upload
+  cluster remain the next recovery targets after the mode request.
+
 ## 2026-12-28 (cont. 2) scene-pass vtable bridge
 
 - **Host vtable bridge** (`game/src/host_scene_pass_vtables.cpp`, generated

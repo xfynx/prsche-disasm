@@ -28,6 +28,10 @@ void host_bind_hkcu_registry();
 // game/src/host_render_surface_ops.cpp: fills the zeroed default render
 // service table slots until their bodies are recovered.
 void host_fill_render_surface_ops();
+// game/src/host_registry_hkcu.cpp: seeds the requested display cells
+// (00657a48/00657a4c) from "Thrash Resolution" until the original writer
+// 00413cf0 is recovered.
+void host_seed_display_request_cells();
 }
 
 int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,
@@ -45,6 +49,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,
     porsche::host_build_crt_environment();
     porsche::host_bind_hkcu_registry();
     porsche::host_fill_render_surface_ops();
+    porsche::host_seed_display_request_cells();
     porsche::host_relocate_network_transport_tables();
     return static_cast<int>(porsche::win_main_004b6710(
         instance,previous,command_line,show_command));
