@@ -1,5 +1,37 @@
 # Original C/C++ recovery handoff
 
+## 2026-12-29 (cont.) the game boots into its fullscreen mode, no dialog
+
+- **Root cause of the blocking dialog found**: the "Error: execution may
+  continue." modal was the GAME's `startup_diagnostic_sink_0059fc20`
+  (run 390, production provider) in its default diagnostic mode 2
+  (`startup_diagnostic_mode_005e50b4`): every THRASH driver report ends in
+  `MessageBoxA(nullptr, text, "Error: execution may continue.", 0x51030)`.
+  The driver emits a "Change: Bad display mode" report from a
+  window-message revalidation after its FIRST mode change already
+  SUCCEEDED (verified: 640x480x16 applied, EDS(-1) confirms it current).
+  Both mode requests come through the game WndProc
+  (window_procedure_0053aba0 handler dispatch -> driver); the second
+  composes w=0/h=0 from the still-zero request cells.
+- **Host fix**: the host entry sets the original diagnostic mode cell
+  005e50b4 to the ORIGINAL log-only mode 1 (OutputDebugString, no modal) —
+  an original-supported setting, not a body change. The game now boots
+  past the diagnostics into its fullscreen 640x480x16 mode and idles at
+  the message loop (window 0x0 exclusive shell, game clear color on
+  screen) with **zero AVs over a 160-second cdb run**.
+- **Trace facts recorded**: both ChangeDisplaySettingsExA calls originate
+  from WndProc dispatch (window_procedure_0053aba0+0xa4); the
+  render_display_reconfigure path (bp at +0xc620) never fires at startup;
+  00413cf0 (420B) is an arena snapshot/restore, NOT the display-cell
+  writer — the width=640/height=480/depth=16 values come from the FE
+  records (fe.txt carries them; fe_apply writes them in the FE pass) and
+  the second mode request happens BEFORE that pass.
+- **Next blocker**: the 0053cb40 texture upload cluster
+  (0053cd50/0053cdf0/0053cbc0) — fonts and all textured UI cannot draw
+  (screen shows only the clear color); then scene-pass slot bodies
+  (0053f4a0, 0044a000, ...), application_main_game_setup (004d3420), and
+  the OpenAL audio backend.
+
 ## 2026-12-29 display-mode unblock (opencode session)
 
 - **Scene-pass vtable bridge stabilized**: the one-argument thiscall slots

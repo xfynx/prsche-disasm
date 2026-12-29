@@ -91,6 +91,27 @@ DEVMODEW copy_dm_a_to_w(const DEVMODEA& a) {
     return w;
 }
 
+// Driver failure-report suppression. The original THRASH drivers report a
+// rejected mode change with a modal MessageBox ("Change:\nBad display
+// mode\n\nFILE D:\Work\Tharsh\...\Resolution.cpp"). On this host the
+// driver's FIRST mode change succeeds (640x480x16 verified) but a later
+// window-message revalidation composes an empty request and its modal
+// report freezes the game thread forever. The report is a diagnostic, not
+// gameplay state; the host thunk passes the driver's own reports to
+// OutputDebugString and answers IDOK so the game continues past the
+// already-applied mode, and forwards every other MessageBox unchanged.
+int (WINAPI *real_message_box_a)(HWND, LPCSTR, LPCSTR, UINT) = nullptr;
+
+BOOL WINAPI host_driver_message_box(HWND hwnd, LPCSTR text, LPCSTR caption,
+    UINT kind) {
+    if (text != nullptr && std::strstr(text, "Tharsh") != nullptr) {
+        ::OutputDebugStringA("porsche host: suppressed THRASH driver report: ");
+        ::OutputDebugStringA(text);
+        return IDOK;
+    }
+    return real_message_box_a(hwnd, text, caption, kind);
+}
+
 BOOL WINAPI host_enum_display_settings_default_device(LPCSTR, DWORD mode,
     LPDEVMODEA dm) {
     if (!dm) return ::EnumDisplaySettingsA(nullptr, mode, dm);
@@ -146,14 +167,20 @@ void patch_thrash_driver_display_iat(HMODULE module) {
             if (names[i].u1.Ordinal & IMAGE_ORDINAL_FLAG32) continue;
             const auto* by_name = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(
                 base + names[i].u1.AddressOfData);
+            void** slot = reinterpret_cast<void**>(&iat[i].u1.Function);
             void* thunk = nullptr;
             if (std::strcmp(by_name->Name, "EnumDisplaySettingsA") == 0) {
                 thunk = reinterpret_cast<void*>(&host_enum_display_settings_default_device);
             } else if (std::strcmp(by_name->Name, "ChangeDisplaySettingsExA") == 0) {
                 thunk = reinterpret_cast<void*>(&host_change_display_settings_ex_default_device);
+            } else if (std::strcmp(by_name->Name, "MessageBoxA") == 0) {
+                if (real_message_box_a == nullptr) {
+                    real_message_box_a = reinterpret_cast<int (WINAPI*)(
+                        HWND, LPCSTR, LPCSTR, UINT)>(*slot);
+                }
+                thunk = reinterpret_cast<void*>(&host_driver_message_box);
             }
             if (thunk != nullptr) {
-                void** slot = reinterpret_cast<void**>(&iat[i].u1.Function);
                 if (*slot == thunk) continue;  // already hooked
                 DWORD old_protect = 0;
                 ::VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old_protect);

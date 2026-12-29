@@ -32,6 +32,14 @@ void host_fill_render_surface_ops();
 // (00657a48/00657a4c) from "Thrash Resolution" until the original writer
 // 00413cf0 is recovered.
 void host_seed_display_request_cells();
+// Original diagnostic mode cell 005e50b4 (run 390 owner, default 2 =
+// modal MessageBox per report). The host selects the original mode 1
+// (OutputDebugString only): the 1999 THRASH drivers emit a "Change: Bad
+// display mode" diagnostic on this host's later window-message
+// revalidation, and the modal report freezes the game thread although the
+// display mode was already applied. Mode 1 keeps every diagnostic visible
+// in the debug stream without blocking.
+extern std::int32_t startup_diagnostic_mode_005e50b4;
 }
 
 int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,
@@ -50,6 +58,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command_line,
     porsche::host_bind_hkcu_registry();
     porsche::host_fill_render_surface_ops();
     porsche::host_seed_display_request_cells();
+    porsche::startup_diagnostic_mode_005e50b4 = 1;  // original log-only mode
     porsche::host_relocate_network_transport_tables();
     return static_cast<int>(porsche::win_main_004b6710(
         instance,previous,command_line,show_command));
