@@ -62,6 +62,7 @@ pub enum CameraMode {
     Drive,
 }
 
+#[derive(Clone)]
 pub struct Camera {
     pub mode: CameraMode,
     pub yaw: f32,
@@ -479,6 +480,20 @@ const BOX_OVERLAY_MAX_CARS: usize = 16;
 /// Start camera: index 2 of the original cycle list = TailCam0. The original starts in
 /// `list[cycle index]` after the intro; the index the front end passes is not read (A12).
 const START_CYCLE_INDEX: i16 = 2;
+/// `[0x62893c]`: index of the last race-intro animation, static for the program's life.
+static INTRO_CAMERA_INDEX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// `CamAnimList_NewPlayer 0x471a50(0)`: advances the program-wide index (it outlives the
+/// renderer, which the page rebuilds on every track load) and returns the animation to play.
+fn advance_intro_index(counter: &std::sync::atomic::AtomicU32, count: usize) -> Option<usize> {
+    use std::sync::atomic::Ordering;
+    if count == 0 {
+        return None;
+    }
+    let index = nfs_assets::camera::anim::next_index(counter.load(Ordering::Relaxed), count);
+    counter.store(index as u32, Ordering::Relaxed);
+    Some(index)
+}
+
 /// Camera half extents of a car without a CRP collision box.
 const FALLBACK_HALF_EXTENTS: [f32; 3] = [0.9, 0.65, 2.1];
 const BOX_OVERLAY_MAX_VERTICES: usize = BOX_OVERLAY_MAX_CARS * 12 * 2;
@@ -620,6 +635,8 @@ struct CarRenderState {
     body_bounds: Option<[Vec3; 2]>,
     /// In-car parts drawn instead of the car in BumperCam2 (`docs/re/cockpit.md`).
     in_car: Vec<crate::in_car::InCarPartRender>,
+    /// The driver of the exterior pass (mask 0x80 without the in-car flag, 0x444e00).
+    driver: Vec<crate::in_car::InCarPartRender>,
 }
 
 #[derive(Clone)]
@@ -674,6 +691,14 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 "#;
 
 pub struct Renderer {
+    /// Colour format of the frame (the pipelines' target format).
+    color_format: wgpu::TextureFormat,
+    /// Rear-view mirror box in frame pixels [x, y, w, h] (`HRearview` S10), set by the HUD.
+    mirror_rect: Option<[u32; 4]>,
+    mirror_target: Option<crate::mirror::MirrorTarget>,
+    mirror_blit: Option<crate::mirror::MirrorBlit>,
+    /// True while the scene is drawn for the mirror (no player car, no sun).
+    mirror_pass: bool,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub camera: Camera,
@@ -774,10 +799,23 @@ pub struct Renderer {
     pub race_options: RaceOptions,
     /// Start line trigger of the loaded race direction (`Scene::start_trigger`).
     start_trigger: Option<[f32; 3]>,
+    /// The track's race-intro camera animations (`Scene::intro_cameras`).
+    intro_cameras: Vec<std::sync::Arc<nfs_assets::camera::anim::CameraAnimation>>,
+    /// Finish line trigger of the loaded race direction (`Scene::finish_trigger`).
+    finish_trigger: Option<[f32; 3]>,
+    /// Original race bookkeeping with the original model (`race::finish`): progress,
+    /// finish (`+0xb50`), race end and results.
+    pub race_table: Option<nfs_assets::race::finish::RaceTable>,
+    /// The player's input word of every even step since the race start (`Replay_RecordInput`
+    /// 0x4143f0), and the words a replay feeds back (`0x4144b0`); `None` while racing.
+    input_record: Vec<u32>,
+    replay_words: Option<Vec<u32>>,
     /// LINEAR_TRACK `[0x657494]` from the track record (`None`: from the course).
     linear_track: Option<bool>,
     pub barrier_config: nfs_assets::BarrierCollisionConfig,
     pub is_wrong_way: bool,
+    /// Track node of the player for the wrong-way test (`car+0x8`, located per frame).
+    pub wrong_way_node: i32,
     /// In-race pause (`DAT_00606a90`): `update_car` runs no step. `re/pause.md`.
     pub paused: bool,
     /// Track reset (R, `Car_ResetWatch 0x40f740`): its timers, the pending key event, the
@@ -835,6 +873,10 @@ pub struct Renderer {
     pub light_switch: bool,
     /// Tick clock for the light groups (headlight fade, indicator blink).
     light_clock_s: f64,
+    /// `light_clock_s` in ms as of the last light update (the lamp lid channel is read at draw).
+    light_now_ms: u32,
+    /// TPG `headlightextent` of the loaded car (`R3DCar+0x70`), 0 for fixed lamps.
+    headlight_extent: f32,
     /// Original car lighting of the loaded track, if it has `.map` and sky data.
     car_lighting: Option<CarLighting>,
     /// Player's spark emitter (`R3DCarParticle` slot 4, `CSPK`), if carpart.dat loaded.
@@ -1720,6 +1762,7 @@ impl Renderer {
                 wheels: Vec::new(),
                 body_bounds: None,
                 in_car: Vec::new(),
+                driver: Vec::new(),
                 anim_parts: Vec::new(),
                 roof_up: Vec::new(),
                 roof_down: Vec::new(),
@@ -1901,9 +1944,25 @@ impl Renderer {
             ai_speed_limit: None,
             race_options: RaceOptions::default(),
             start_trigger: scene.start_trigger,
+            intro_cameras: scene
+                .intro_cameras
+                .iter()
+                .cloned()
+                .map(std::sync::Arc::new)
+                .collect(),
+            finish_trigger: scene.finish_trigger,
+            race_table: None,
+            input_record: Vec::new(),
+            replay_words: None,
             linear_track: None,
             barrier_config: nfs_assets::BarrierCollisionConfig::default(),
             is_wrong_way: false,
+            wrong_way_node: 0,
+            color_format: format,
+            mirror_rect: None,
+            mirror_target: None,
+            mirror_blit: None,
+            mirror_pass: false,
             paused: false,
             reset_watch: Default::default(),
             reset_request: false,
@@ -1941,6 +2000,8 @@ impl Renderer {
             ai_lights: Vec::new(),
             light_switch: false,
             light_clock_s: 0.0,
+            light_now_ms: 0,
+            headlight_extent: 0.0,
             car_lighting: CarLighting::from_track(scene),
             spark_emitter: None,
             particle_emitters: scene.particle_emitters.clone(),
@@ -2010,6 +2071,48 @@ impl Renderer {
             model_matrix,
             mesh_indices,
         );
+    }
+
+    /// Lamp lid rotation of a car in turns (transform channel 0x11 x, `R3DCar_SetAnimChannels`
+    /// 0x438440, recorded); drawing it (0x43c830, 0x43d800) is read from the binary, so the
+    /// lids stay closed without the feature.
+    fn lid_turns(&self, lights: &nfs_assets::lights::LightGroups) -> f32 {
+        if cfg!(feature = "experimental-original-port") {
+            lights.headlight_channel(self.light_now_ms)
+        } else {
+            0.0
+        }
+    }
+
+    /// Body meshes of a car with the retractable headlight lid (channel 0x11) turned by
+    /// `turns` about its hinge: `R3DCarLOD_DrawParts` 0x43c830 pushes the part `tr` and then
+    /// `Rx(ch[0]·360°)`, so the lid turns about the `tr` origin and its local x (body x: the
+    /// lamp `tr` frames of 914/928/944 are unrotated).
+    fn draw_car_body(
+        &self,
+        target: &wgpu::TextureView,
+        label: &'static str,
+        car_render: &CarRenderState,
+        model_matrix: Mat4,
+        mesh_indices: &[usize],
+        turns: f32,
+    ) {
+        let lid = car_render
+            .anim_parts
+            .iter()
+            .find(|p| p.channel == nfs_assets::HEADLIGHT_CHANNEL && turns != 0.0);
+        let Some(lid) = lid else {
+            self.draw_car_meshes(target, label, car_render, model_matrix, mesh_indices);
+            return;
+        };
+        let (moving, fixed): (Vec<usize>, Vec<usize>) =
+            mesh_indices.iter().partition(|i| lid.base.contains(i));
+        self.draw_car_meshes(target, label, car_render, model_matrix, &fixed);
+        let angle = lid.open_sign * turns * std::f32::consts::TAU;
+        let hinge = Mat4::from_translation(lid.pivot)
+            * Mat4::from_rotation_x(angle)
+            * Mat4::from_translation(-lid.pivot);
+        self.draw_car_meshes(target, "headlight lid", car_render, model_matrix * hinge, &moving);
     }
 
     fn draw_gpu_meshes(
@@ -2180,6 +2283,37 @@ impl Renderer {
         }
     }
 
+    /// Exterior pass of the driver (`R3DObject_DrawPasses` 0x444e00: mask 0x80 first, then the
+    /// body): body, legs and arms at their animation frames, drawn before the body so the
+    /// windows blend over it. `channels` = `None` for cars without cockpit inputs (AI).
+    fn draw_exterior_driver(
+        &self,
+        target: &wgpu::TextureView,
+        car_render: &CarRenderState,
+        body: Mat4,
+        channels: Option<&nfs_assets::cockpit::CockpitChannels>,
+    ) {
+        // The frame buffers are shared by every car drawing this model: only the player's
+        // channels are uploaded; AI cars reuse them (approximation A285).
+        let rest = nfs_assets::cockpit::CockpitChannels::default();
+        let player = channels.is_some();
+        let channels = channels.unwrap_or(&rest);
+        for part in &car_render.driver {
+            if player {
+                part.update_frames(&self.queue, channels);
+            }
+            let indices: Vec<usize> = (0..part.meshes.len()).collect();
+            self.draw_gpu_meshes(
+                target,
+                "driver",
+                &part.meshes,
+                &car_render.materials,
+                body * part.matrix(channels),
+                &indices,
+            );
+        }
+    }
+
     /// Needle calibration (`nfs5.car` record `+0x2f0..+0x2fc`) of the player car.
     pub fn set_car_gauges(&mut self, values: [f32; 4]) {
         self.cockpit_gauges = nfs_assets::cockpit::Gauges::from_record(values);
@@ -2214,7 +2348,78 @@ impl Renderer {
             }
         }
     }
+    /// The frame: the main view, then the rear-view mirror when the HUD shows one.
     pub fn render(&mut self, target: &wgpu::TextureView) {
+        self.render_view(target);
+        self.render_mirror(target);
+    }
+
+    /// Rear-view mirror box in frame pixels (`None`: no mirror).
+    /// Read from the decompile, not recorded: only with `experimental-original-port`.
+    pub fn set_rear_view(&mut self, rect: Option<[u32; 4]>) {
+        self.mirror_rect = rect
+            .filter(|r| r[2] > 0 && r[3] > 0)
+            .filter(|_| cfg!(feature = "experimental-original-port"));
+    }
+
+    /// `HRearview` (S10): the scene from `PlayerCamera::mirror_view` (`0x468ca0` ->
+    /// `Camera_BuildView` mode 1) into an offscreen target of the box size, then copied into the
+    /// frame flipped left-right (the mirror view culls opposite to the main view, `0x468ba0` vs
+    /// `0x468ca0`). Only in drive mode on a track, not in front-end rooms. The original's view
+    /// distance (`+0x124` = max(50, view distance / 3)) is not applied (A92).
+    fn render_mirror(&mut self, target: &wgpu::TextureView) {
+        let Some(rect) = self.mirror_rect else {
+            return;
+        };
+        if self.fe_room.is_some() || self.camera.mode != CameraMode::Drive || self.width == 0 || self.height == 0 {
+            return;
+        }
+        let Some(car) = self.camera_car() else {
+            return;
+        };
+        // The drawn (interpolated) car, as the main view and the blended AI cars see it, not
+        // the last 64 Hz step.
+        let mut car = car;
+        if let Some(d) = self.drawn_states.as_ref().filter(|_| self.original_active()) {
+            let pose = d.car_pose();
+            car.pos_330 = pose.position;
+            car.axes_364 = pose.axes;
+        }
+        let view = self.player_camera.mirror_view(&car);
+        let (w, h) = (rect[2], rect[3]);
+        if self.mirror_blit.is_none() {
+            self.mirror_blit = Some(crate::mirror::MirrorBlit::new(&self.device, self.color_format));
+        }
+        if self.mirror_target.as_ref().is_none_or(|t| t.width != w || t.height != h) {
+            let blit = self.mirror_blit.as_ref().expect("blit");
+            self.mirror_target = Some(blit.target(&self.device, self.color_format, w, h));
+        }
+        let mut mirror = self.mirror_target.take().expect("mirror target");
+        // Swap in the mirror camera, size and depth buffer, draw, restore.
+        let saved_camera = self.camera.clone();
+        let (saved_w, saved_h) = (self.width, self.height);
+        apply_original_view(&mut self.camera, &view);
+        // The original projection: x by tan(fov / 2), y by tan(fov / 2) / aspect of the box.
+        self.camera.drive_hfov = None;
+        self.camera.drive_fov = vertical_fov(view.fov_deg, w as f32 / h as f32).to_degrees();
+        self.width = w;
+        self.height = h;
+        std::mem::swap(&mut self.depth, &mut mirror.depth);
+        self.mirror_pass = true;
+        self.render_view(&mirror.color);
+        self.mirror_pass = false;
+        std::mem::swap(&mut self.depth, &mut mirror.depth);
+        self.width = saved_w;
+        self.height = saved_h;
+        self.camera = saved_camera;
+        self.queue.write_buffer(&self.camera_buffer, 0, bytemuck::bytes_of(&self.scene_uniform()));
+        if let Some(blit) = &self.mirror_blit {
+            blit.draw(&self.device, &self.queue, target, &mirror, rect, (self.width, self.height));
+        }
+        self.mirror_target = Some(mirror);
+    }
+
+    fn render_view(&mut self, target: &wgpu::TextureView) {
         if self.width == 0 || self.height == 0 {
             return;
         }
@@ -2277,7 +2482,7 @@ impl Renderer {
                 .write_buffer(&sky.camera_buffer, 0, bytemuck::bytes_of(&sky_uniform));
         }
 
-        let sun_shown = self.prepare_sun();
+        let sun_shown = !self.mirror_pass && self.prepare_sun();
         let mut encoder = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2586,7 +2791,12 @@ impl Renderer {
         }
 
         // 3.5. Draw car on track (if present)
-        if let (Some(car), Some(car_render), None) = (&self.car, &self.car_render, &self.fe_room) {
+        // The mirror view looks out from the player car: its own body is not drawn there.
+        if let (Some(car), Some(car_render), None) = (
+            self.car.as_ref(),
+            &self.car_render,
+            &self.fe_room,
+        ) {
             if let Some(paint) = self.race_options.player_paint {
                 self.paint_car(car_render, paint);
             }
@@ -2598,7 +2808,9 @@ impl Renderer {
                 } else {
                     car.view_mode == crate::arcade::DriveViewMode::Bumper
                 };
-            if bumper_view && self.sim_mode {
+            if self.mirror_pass {
+                // Mirror view: the player's own car is skipped, the opponents below are drawn.
+            } else if bumper_view && self.sim_mode {
                 // BumperCam: the viewed car isn't drawn (`R3DCar_SelectLOD` 0x439f90 returns 0);
                 // BumperCam2: its in-car passes (0x444e00).
                 if self.player_camera.id() == 1 {
@@ -2611,12 +2823,18 @@ impl Renderer {
             {
                 let (center, _) = self.collision_box_or_fallback();
                 let body_matrix = self.drawn_body_matrix(&v.car) * Mat4::from_translation(-center);
-                self.draw_car_meshes(
+                let channels = nfs_assets::cockpit::cockpit_channels(
+                    &self.cockpit_inputs(),
+                    &self.cockpit_gauges,
+                );
+                self.draw_exterior_driver(target, car_render, body_matrix, Some(&channels));
+                self.draw_car_body(
                     target,
                     "original car chassis",
                     car_render,
                     body_matrix,
                     &car_render.chassis_mesh_indices,
+                    self.lid_turns(&self.player_lights),
                 );
                 for wheel in &car_render.wheels {
                     let matrix = body_matrix * original_wheel_matrix(v, wheel, center);
@@ -2631,12 +2849,18 @@ impl Renderer {
             } else if let (Some(sim), true) = (&self.sim_car, self.sim_mode) {
                 let body_matrix = sim.body.transform_matrix()
                     * Mat4::from_translation(car_chassis_adapter_body(sim, car_render));
-                self.draw_car_meshes(
+                let channels = nfs_assets::cockpit::cockpit_channels(
+                    &self.cockpit_inputs(),
+                    &self.cockpit_gauges,
+                );
+                self.draw_exterior_driver(target, car_render, body_matrix, Some(&channels));
+                self.draw_car_body(
                     target,
                     "sim car chassis",
                     car_render,
                     body_matrix,
                     &car_render.chassis_mesh_indices,
+                    self.lid_turns(&self.player_lights),
                 );
                 for wheel in &car_render.wheels {
                     let Some(wheel_matrix) = prototype_wheel_world_matrix(
@@ -2657,12 +2881,13 @@ impl Renderer {
                 }
             } else {
                 let all_meshes: Vec<usize> = car_render.visible();
-                self.draw_car_meshes(
+                self.draw_car_body(
                     target,
                     "arcade car",
                     car_render,
                     car.model_matrix(),
                     &all_meshes,
+                    self.lid_turns(&self.player_lights),
                 );
             }
 
@@ -2676,12 +2901,15 @@ impl Renderer {
                 // surface, not the original vehicle model.
                 let model_matrix = Mat4::from_translation(Vec3::from(ai.position))
                     * Mat4::from_mat3(ai.body_rotation());
-                self.draw_car_meshes(
+                self.draw_exterior_driver(target, car_render, model_matrix, None);
+                let turns = self.ai_lights.get(slot).map_or(0.0, |l| self.lid_turns(l));
+                self.draw_car_body(
                     target,
                     "ai car",
                     car_render,
                     model_matrix,
                     &car_render.chassis_mesh_indices,
+                    turns,
                 );
                 for wheel in &car_render.wheels {
                     let steer = if wheel.wheel_index < 2 {
@@ -2848,7 +3076,8 @@ impl Renderer {
                     .or_else(|| sample_road_elevation_from_edges(&self.road_edges, x, z))
             };
             push_car_shadow(&mut shadows, corners, n, height, car_y - half[1]);
-            push_car_glares(&mut glares, &self.car_glares, lights, model, &camera);
+            let turns = self.lid_turns(lights);
+            push_car_glares(&mut glares, &self.car_glares, lights, model, &camera, turns);
         }
         if let Some(emitter) = &self.spark_emitter {
             push_sparks(
@@ -3239,6 +3468,40 @@ impl Renderer {
         }
     }
 
+    /// The race session follows the original bookkeeping (`race::finish`): the player's laps
+    /// `+0xb20`, the finish (`+0xb50 = 2`: phase Finished, the race time `+0xb24`) and the
+    /// race end of `Race_EndCheck` 0x417010 (phase Results). Opponents' laps from the table.
+    fn sync_session_from_race(&mut self) {
+        use nfs_assets::race::finish::FINISHED;
+        let (Some(t), Some(s)) = (&self.race_table, self.race_session.as_mut()) else {
+            return;
+        };
+        let p = &t.cars[0];
+        while s.phase.is_racing() && (s.lap_tracker.completed_laps.len() as i32) < p.laps_b20 {
+            s.on_player_lap_completed();
+        }
+        let time = p.time_b24 as f32 / 64.0;
+        if p.state_b50 >= FINISHED
+            && matches!(
+                s.phase,
+                nfs_assets::RacePhase::Racing { .. } | nfs_assets::RacePhase::Finished { .. }
+            )
+            && !t.globals.leave_606a8c
+        {
+            // The race goes on (AI cars, camera) until `0x417010` ends it.
+            s.phase = nfs_assets::RacePhase::Finished {
+                total_time_secs: time,
+                cooldown_secs: f32::INFINITY,
+            };
+            if let Some(player) = s.participants.iter_mut().find(|q| q.is_player) {
+                player.total_time_secs = Some(time);
+            }
+        }
+        if t.globals.leave_606a8c && !matches!(s.phase, nfs_assets::RacePhase::Results) {
+            s.phase = nfs_assets::RacePhase::Results;
+        }
+    }
+
     /// Pauses or resumes the race: while paused no scheduler step runs (the original gates
     /// `Sched_Step` on `DAT_00606a90`, `re/pause.md` section 3). The session phase follows.
     pub fn set_paused(&mut self, paused: bool) {
@@ -3421,6 +3684,8 @@ impl Renderer {
             }
         }
 
+        self.sync_session_from_race();
+
         // Progress tracking along course
         if let (Some(course), Some(tracker), Some(session)) = (
             &self.track_course,
@@ -3429,8 +3694,36 @@ impl Renderer {
         ) {
             let lap_res = tracker.update(player_pos, player_fwd, course, dt);
             self.is_wrong_way = tracker.is_wrong_way;
+            // HWrongWay condition (`car+0xd30` counts while the car's forward axis `+0x37c`
+            // points against the forward `+0x1c` of its track node, negated on reverse tracks
+            // `0x657430`; reset when finished `+0xb50 == 2`) [VA 0x4a7660]; the HUD shows it
+            // while the count is non-zero [VA 0x425950]. Tracks without a node graph keep the
+            // course heading test.
+            // Read from the decompile, not recorded: only with `experimental-original-port`.
+            if let Some(t) = self
+                .original_ai_track
+                .as_ref()
+                .filter(|t| !t.nodes.nodes.is_empty())
+                .filter(|_| cfg!(feature = "experimental-original-port"))
+            {
+                let n = t.nodes.nodes.len() as i32;
+                let pos = nfs_assets::physics::original_adapter::to_original(Vec3::from(player_pos));
+                self.wrong_way_node = t.nodes.locate(pos, self.wrong_way_node.clamp(0, n - 1));
+                let node = &t.nodes.nodes[self.wrong_way_node.clamp(0, n - 1) as usize];
+                let fwd = nfs_assets::physics::original_adapter::to_original(Vec3::from(player_fwd));
+                let mut d = fwd[0] * node.forward_1c[0] + fwd[1] * node.forward_1c[1] + fwd[2] * node.forward_1c[2];
+                if t.reverse {
+                    d = -d;
+                }
+                let finished = session
+                    .participants
+                    .iter()
+                    .any(|p| p.is_player && p.total_time_secs.is_some());
+                self.is_wrong_way = d < 0.0 && !finished;
+            }
 
-            if let Some(true) = lap_res {
+            // With the original model the laps and the finish come from `race::finish`.
+            if lap_res == Some(true) && self.race_table.is_none() {
                 session.on_player_lap_completed();
             }
 
@@ -3629,6 +3922,7 @@ impl Renderer {
         use nfs_assets::lights::{blink_phase, LightInputs};
         self.light_clock_s += f64::from(dt.max(0.0));
         let now_ms = (self.light_clock_s * 1000.0) as u32;
+        self.light_now_ms = now_ms;
         let blink = blink_phase(self.light_clock_s);
         let mut player = player;
         if let Some(v) = self.original_vehicle.as_ref().filter(|_| self.original_active()) {
@@ -3638,7 +3932,10 @@ impl Renderer {
             player.reverse_gear = car.gear_d82 == 0;
         }
         self.player_lights.update(&player, now_ms, blink);
-        self.ai_lights.resize(self.ai_opponents.len(), Default::default());
+        self.ai_lights.resize(
+            self.ai_opponents.len(),
+            nfs_assets::lights::LightGroups::with_headlight_extent(self.headlight_extent),
+        );
         for (lights, ai) in self.ai_lights.iter_mut().zip(&self.ai_opponents) {
             // Approximation A19: AI cars drive with their lights off.
             let inputs = LightInputs {
@@ -3863,6 +4160,7 @@ impl Renderer {
 
     pub fn reset_car(&mut self) {
         self.player_camera.restart();
+        self.choose_intro_camera();
         self.proto_view = None;
         self.body_support_owner = Default::default();
         self.collision_clock = Default::default();
@@ -4230,6 +4528,91 @@ impl Renderer {
         true
     }
 
+    /// Debug (headless checks of the finish): put the original player car `nodes_before`
+    /// nodes before the finish trigger's node, facing the race direction, at `speed` m/s.
+    pub fn debug_place_before_finish(&mut self, nodes_before: i32, speed: f32) -> bool {
+        let Some(track) = self.original_ai_track.as_ref() else {
+            return false;
+        };
+        let Some(finish) = self.finish_trigger else {
+            return false;
+        };
+        let (reverse, from) = (track.reverse, self.original_vehicle.as_ref().map_or(0, |v| v.locator.track.node_00 as i32));
+        let goal = track.nodes.locate(finish, from);
+        let dir = if reverse { 1 } else { -1 };
+        let node = track.nodes.step(goal, dir * nodes_before, -1);
+        self.debug_place_on_node(node, speed)
+    }
+
+    pub fn debug_lap_nodes(&self) -> i32 {
+        self.original_ai_track.as_ref().map_or(0, |t| t.nodes.lap_nodes_04)
+    }
+
+    /// Debug: put the original player car on graph node `node` (0 .. nodes per lap), facing the
+    /// race direction, at `speed` m/s. Circuits: hop in steps under 0.4 lap, running between hops,
+    /// as a teleport across more reads as driving backwards to the lap counter.
+    pub fn debug_place_on_node(&mut self, node: i32, speed: f32) -> bool {
+        use nfs_assets::physics::original_vehicle::RoadGround;
+        use nfs_assets::physics::original_vehicle::locate::place_on_node;
+        if !self.original_active() {
+            return false;
+        }
+        let (Some(track), Some(surface)) = (
+            self.original_ai_track.as_ref(),
+            self.road_surface.as_ref(),
+        ) else {
+            return false;
+        };
+        let Some(support) = surface.original_arena() else {
+            return false;
+        };
+        let Some(v) = self.original_vehicle.as_mut() else {
+            return false;
+        };
+        let nodes = &track.nodes;
+        let racers = vec![v.car.position_330];
+        place_on_node(&mut v.car, &mut v.locator, nodes, Some(support), node, track.reverse, &racers);
+        let (pos, axes) = (v.car.position_330, v.car.axes_364);
+        let vel = axes[2].map(|f| f * speed);
+        let mut owners = v.owners.clone();
+        v.set_pose(pos, axes, vel, [0.0; 3], &mut RoadGround { surface, owners: &mut owners });
+        v.owners = owners;
+        self.body_support_owner = Default::default();
+        self.drawn_states = None;
+        self.sync_sim_from_original(false);
+        true
+    }
+
+    /// The race results of the original bookkeeping as JSON (`null` without it): per car in
+    /// grid order (0 = player) the state `+0xb50`, place (`+0xcd4` after the race end,
+    /// else the live place `+0xb48`), race time `+0xb24` and best lap in 1/64 s steps, laps.
+    pub fn race_results_json(&self) -> String {
+        let Some(t) = &self.race_table else {
+            return "null".into();
+        };
+        let cars: Vec<String> = t
+            .cars
+            .iter()
+            .map(|c| {
+                let place = if t.globals.leave_606a8c { c.place_cd4 } else { c.place_b48 };
+                format!(
+                    r#"{{"index":{},"state":{},"place":{},"time":{},"best":{},"laps":{},"finishStep":{},"progress":{},"finishAt":{},"node":{}}}"#,
+                    c.index_520, c.state_b50, place, c.time_b24,
+                    if t.globals.leave_606a8c { c.best_cfc } else { 0 }, c.laps_b20, c.step_b14,
+                    c.progress_af8, c.finish_b04, c.node_08
+                )
+            })
+            .collect();
+        format!(
+            r#"{{"ended":{},"laps":{},"linear":{},"step":{},"cars":[{}]}}"#,
+            t.globals.leave_606a8c,
+            t.globals.laps_6573f0,
+            t.globals.linear_657494,
+            t.globals.step_606ac4,
+            cars.join(",")
+        )
+    }
+
     fn reset_car_to_track(&mut self, course: &nfs_assets::TrackCourse) -> bool {
         use nfs_assets::race::reset::{reset_node, reset_pose};
         if self.reset_original_on_nodes() {
@@ -4328,6 +4711,14 @@ impl Renderer {
     }
 
     pub fn get_player_position(&self) -> usize {
+        // The original place: `+0xcd4` after the race end, else `+0xb48` (`0x415fc0`).
+        if let Some(t) = &self.race_table {
+            let c = &t.cars[0];
+            let place = if t.globals.leave_606a8c { c.place_cd4 } else { c.place_b48 };
+            if place > 0 {
+                return place as usize;
+            }
+        }
         self.race_session
             .as_ref()
             .map(|s| s.player_position())
@@ -4377,6 +4768,7 @@ impl Renderer {
     }
 
     pub fn restart_race(&mut self) {
+        self.replay_words = None;
         self.set_paused(false);
         self.reset_car();
         if self.is_mission_mode {
@@ -4387,6 +4779,65 @@ impl Renderer {
                 detector.reset(initial_yaw);
             }
         }
+    }
+
+    /// Race intro (`Camera_RaceInit 0x4640b0` starts in AnimCam): the next of the track's
+    /// `CmAn` animations (`CamAnimList_NewPlayer 0x471a50`: `(index + 1) % count`, the index
+    /// is static across races). Only for races with a start countdown; free driving and
+    /// factory missions start in the cycle camera (approximation A284).
+    fn choose_intro_camera(&mut self) {
+        let racing = self.race_session.is_some() && !self.is_mission_mode;
+        let anim = if racing {
+            advance_intro_index(&INTRO_CAMERA_INDEX, self.intro_cameras.len())
+                .map(|index| self.intro_cameras[index].clone())
+        } else {
+            None
+        };
+        self.player_camera.set_intro(anim);
+    }
+
+    /// Debug: the armed intro animation, its list index and the steps played
+    /// ("camera04 #1/5 12"), or "-" without one.
+    pub fn intro_camera_info(&self) -> String {
+        use std::sync::atomic::Ordering;
+        match self.player_camera.intro() {
+            Some(anim) => format!(
+                "{} #{}/{} {}",
+                anim.name,
+                INTRO_CAMERA_INDEX.load(Ordering::Relaxed),
+                self.intro_cameras.len(),
+                self.player_camera.intro_steps()
+            ),
+            None => format!("- (0/{})", self.intro_cameras.len()),
+        }
+    }
+
+    /// The replay after the race end (`0x4b6a50`: the race is set up again and re-run in
+    /// replay mode, the player's car driven by the recorded input words, every other car
+    /// simulated again). False without a recorded original race.
+    /// The replay re-run is read from the decompile, not recorded: only with
+    /// `experimental-original-port`.
+    pub fn start_replay(&mut self) -> bool {
+        if !cfg!(feature = "experimental-original-port")
+            || self.race_table.is_none()
+            || self.input_record.is_empty()
+        {
+            return false;
+        }
+        let words = std::mem::take(&mut self.input_record);
+        self.restart_race();
+        self.replay_words = Some(words);
+        true
+    }
+
+    /// Ends the replay (the race stays where it is).
+    pub fn stop_replay(&mut self) {
+        self.replay_words = None;
+    }
+
+    /// The replay runs (`[0x5e99f4] == 2`).
+    pub fn is_replay(&self) -> bool {
+        self.replay_words.is_some()
     }
 
     /// Start a standalone race on the loaded course with the selected grid size.
@@ -4848,8 +5299,8 @@ impl Renderer {
             vz = fwd.map(|f| f.z * ms).unwrap_or(0.0);
             gear_raw = (self.get_car_gear() + 1).max(0) as f32;
         }
-        let (a, b) = (vx.abs(), vz.abs());
-        let speed = a.max(b) + 0.25 * a.min(b);
+        // `car+0xec4` (0x40eec0, recorded: tests/original_hud_speed.rs).
+        let speed = nfs_assets::cockpit::speed_ec4([vx, 0.0, vz]);
         let mut out = vec![
             speed,
             self.get_car_engine_rpm(),
@@ -4861,8 +5312,9 @@ impl Renderer {
     }
 
     /// Race standings as a JSON array, one object per participant:
-    /// `{"name","player","rank","laps","progress","finished"}` (`finished` is the total
-    /// time in seconds or null). Empty array without a race.
+    /// `{"name","slot","player","rank","laps","progress","finished"}` (`slot` is the stable
+    /// grid slot, 0 = player, i + 1 = AI i, the index of the car markers and paints, whereas
+    /// the array itself is in rank order; `finished` is the total time in seconds or null). Empty array without a race.
     pub fn get_race_standings_json(&self) -> String {
         let Some(session) = &self.race_session else {
             return "[]".to_string();
@@ -4891,8 +5343,8 @@ impl Renderer {
                     0.0
                 };
                 format!(
-                    "{{\"name\":\"{}\",\"player\":{},\"rank\":{},\"laps\":{},\"progress\":{},\"finished\":{}}}",
-                    name, p.is_player, p.current_position, p.laps_completed, progress, fin
+                    "{{\"name\":\"{}\",\"slot\":{},\"player\":{},\"rank\":{},\"laps\":{},\"progress\":{},\"finished\":{}}}",
+                    name, p.id, p.is_player, p.current_position, p.laps_completed, progress, fin
                 )
             })
             .collect();
@@ -4985,6 +5437,34 @@ impl Renderer {
             ]);
         }
         out
+    }
+
+    /// Forward axis `+0x1c` of the player's track node (engine frame `x, z`), the up
+    /// direction of the radar map (MAP 3): `HTrackMap_SetupView` 0x433440 turns the radar by
+    /// `Atan2Turns` of the forward of node `car+8` (`TrackNodes_Locate` 0x481400 of the car
+    /// position). Empty without a node graph. Read from the decompile, not recorded: only
+    /// with `experimental-original-port`.
+    pub fn get_map_road_forward(&self) -> Vec<f32> {
+        if !cfg!(feature = "experimental-original-port") {
+            return Vec::new();
+        }
+        let Some(t) = self.original_ai_track.as_ref().filter(|t| !t.nodes.nodes.is_empty()) else {
+            return Vec::new();
+        };
+        let pos = if self.sim_mode {
+            self.sim_car.as_ref().map(|s| s.body.position)
+        } else {
+            self.car.as_ref().map(|c| c.pos)
+        };
+        let Some(p) = pos else {
+            return Vec::new();
+        };
+        let n = t.nodes.nodes.len() as i32;
+        let p = nfs_assets::physics::original_adapter::to_original(Vec3::from(p));
+        let node = t.nodes.locate(p, self.wrong_way_node.clamp(0, n - 1)).clamp(0, n - 1);
+        let f = t.nodes.nodes[node as usize].forward_1c;
+        // The engine world is the original's with z negated (`from_original`).
+        vec![f[0], -f[2]]
     }
 
     /// SIM redline RPM of the loaded car (7000 when the arcade car is driven).
@@ -5414,6 +5894,7 @@ impl Renderer {
         let body = self.original_body_points();
         if let Some(v) = &mut self.original_vehicle {
             v.set_body_points(&body);
+            v.car.flags_52c |= 4;
         }
         self.sync_original_from_sim(false);
     }
@@ -5585,8 +6066,12 @@ impl Renderer {
     /// Race (re)start of the original car at the 6 DOF body's spawn pose.
     fn restart_original_vehicle(&mut self) {
         self.drawn_states = None;
+        self.input_record.clear();
         if let Some(v) = &mut self.original_vehicle {
             v.restart();
+            // The human car: `0x40f160` sets `+0x52c` bits 0 and 2 (with 0x100) for res+8
+            // bit 0; bit 2 enables the finish cut of `Car_ApplyControls` 0x49dd20.
+            v.car.flags_52c |= 4;
             self.sync_original_from_sim(false);
         }
         self.rebuild_original_ai();
@@ -5677,8 +6162,23 @@ impl Renderer {
             world: Option<&'a mut nfs_assets::physics::original_track_pass::TrackObjectWorld>,
             smack: &'a mut nfs_assets::physics::original_smackable::SmackWorld,
             events: &'a mut Vec<nfs_assets::physics::original_track_pass::SmashEvent>,
+            /// The race bookkeeping (`race::finish`), the player alone.
+            race: Option<&'a mut nfs_assets::race::finish::RaceTable>,
         }
         impl StepQueue for Queue<'_> {
+            fn progress(&mut self, car: &mut OriginalCar) {
+                if let (Some(t), Some(nodes)) = (self.race.as_deref_mut(), self.nodes) {
+                    let me = (self.locator.track.node_00 as i32, car.vel_ground_d58[2]);
+                    t.even_step(car.globals.sched_step_606ac4, &[me], nodes);
+                    car.field_b50 = t.cars[0].state_b50;
+                }
+            }
+            fn odd_tail(&mut self, car: &mut OriginalCar) {
+                if let Some(t) = self.race.as_deref_mut() {
+                    // Speech queue taken as idle (approximation A290).
+                    t.odd_step(car.globals.sched_step_606ac4, true);
+                }
+            }
             fn track_locate(&mut self, car: &mut OriginalCar) {
                 if let Some(nodes) = self.nodes {
                     let me = car.position_330;
@@ -5778,6 +6278,7 @@ impl Renderer {
                 .filter(|_| cfg!(feature = "experimental-original-port")),
             smack: &mut self.smack_world,
             events: &mut self.smash_events,
+            race: self.race_table.as_mut(),
         };
         // Starts the camera (end of the race intro) on the first call; no steps.
         queue.camera.advance(
@@ -5793,6 +6294,12 @@ impl Renderer {
             nfs_assets::render_interp::DrawnStates::new(pose, view)
         });
         for _ in 0..clock.advance(dt) {
+            let word = replay_word(
+                &mut self.input_record,
+                self.replay_words.as_deref(),
+                car.globals.sched_step_606ac4,
+                word,
+            );
             scheduler_step(car, word, lcg, &mut queue);
             let (pose, view) = sample(car, queue.camera);
             states.push(pose, view);
@@ -6242,10 +6749,12 @@ impl Renderer {
             .filter(|i| !hidden.contains(i))
             .collect();
         // Race meshes map raw CRP (x, y, z) to body (-x, y, z), see CAR_SCALE above.
+        let intro = self.player_camera.intro_handle();
         self.player_camera = nfs_assets::camera::PlayerCamera::new(
             scene.car_driver_camera.unwrap_or_default(),
             self.player_camera.cycle_index,
         );
+        self.player_camera.set_intro(intro);
         self.car_body_points = scene
             .car_body_points
             .iter()
@@ -6276,6 +6785,7 @@ impl Renderer {
                 && (body_max - body_min).min_element() > 0.0)
                 .then_some([body_min, body_max]),
             in_car: crate::in_car::build(&self.device, &scene.car_in_car),
+            driver: crate::in_car::build(&self.device, &scene.car_driver_exterior),
             anim_parts,
             roof_up,
             roof_down,
@@ -6283,6 +6793,10 @@ impl Renderer {
         });
 
         self.car_glares = scene.car_glares.clone();
+        // `R3DCar+0x70` comes with the car (0x441cf5); the lamp state restarts with it.
+        self.headlight_extent = scene.car_headlight_extent;
+        self.player_lights = nfs_assets::lights::LightGroups::with_headlight_extent(self.headlight_extent);
+        self.ai_lights.clear();
         self.flare = scene.flare.clone();
         // Reflection texture slots SPC1..SPC3 of `Car_Load` 0x441a10, side by side.
         if let Some((width, height, rgba)) = specular_atlas(&scene.effect_textures) {
@@ -7274,6 +7788,17 @@ fn original_start_countdown(session: &mut nfs_assets::RaceSession) {
 mod sim_loading_tests {
     use super::*;
 
+    #[test]
+    fn intro_index_cycles_across_starts_and_tracks() {
+        // Same counter for every renderer: program start picks 1, then 2, 3, 4, 0, 1 ...
+        let counter = std::sync::atomic::AtomicU32::new(0);
+        let picks: Vec<_> = (0..6).map(|_| advance_intro_index(&counter, 5).unwrap()).collect();
+        assert_eq!(picks, [1, 2, 3, 4, 0, 1]);
+        // A track without CmAn entries arms no intro and keeps the index.
+        assert_eq!(advance_intro_index(&counter, 0), None);
+        assert_eq!(advance_intro_index(&counter, 5), Some(2));
+    }
+
     fn put_f32(data: &mut [u8], offset: usize, value: f32) {
         data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
     }
@@ -7592,4 +8117,25 @@ mod wheel_placement_tests {
             }
         }
     }
+}
+
+/// The input word of the even 64 Hz step `step` (index `step / 2` from the race start at step
+/// 0): recorded during the race (`Replay_RecordInput` 0x4143f0, the original packs 8 words per
+/// record, 0x414060), read back in the replay (`Replay_ReadInput` 0x4144b0; no input after
+/// the recorded end). Odd steps read no input.
+fn replay_word(record: &mut Vec<u32>, replay: Option<&[u32]>, step: i32, live: u32) -> u32 {
+    if step & 1 == 1 || step < 0 {
+        return live;
+    }
+    let k = (step / 2) as usize;
+    if let Some(words) = replay {
+        return words.get(k).copied().unwrap_or(0);
+    }
+    if record.len() > k {
+        record[k] = live;
+    } else {
+        record.resize(k, 0);
+        record.push(live);
+    }
+    live
 }

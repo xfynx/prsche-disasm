@@ -1,6 +1,9 @@
 import init, { create_viewer, EngineAudio, TyreAudio, MusicTrack, MusicDirector, RaceAnnouncer, engine_bank_for_sim, shell_profile_new, shell_profile_buy_356, shell_apply_event_result, shell_get_first_evolution_event, shell_get_first_factory_event, shell_get_dealership_catalog, parse_car_catalogue_json, shell_get_used_cars, shell_get_parts_catalog, shell_get_tournament_cups, shell_buy_car, shell_sell_car, shell_buy_part, shell_repair_car, shell_get_factory_missions, shell_complete_factory_mission, fe_parse_layout, fe_decode_fsh, fe_parse_font, fe_parse_strings, fe_track_catalog_json, fe_event_infos_json, fe_quick_race_cars_json, fe_pick_opponents_json } from "./package/viewer_impl.js";
 import { carClickZone, carPartMs, ZONE_CHANNEL } from "./fe-car-click.js";
 import { PauseMenu, drawPauseMenu, CODE as PAUSE_CODE } from "./pause-menu.js";
+import { HudOptions } from "./hud-options.js";
+import { parseHudFiles, selectConfig, hudPreviewDraws } from "./race-hud-core.js";
+import { RaceSummary, drawRaceSummary, summaryModel } from "./race-summary.js";
 
 // A lap finish or elapsed time alone cannot award a Factory mission.
 function factoryGoalSatisfied(driver, elapsed, timeLimit) {
@@ -120,6 +123,21 @@ try { debugPanelVisible = localStorage.getItem("nfs5.debugPanel") !== "0"; } cat
 let raceHud = null; // original 2D HUD (race-hud.js), created on first use
 let raceHudLoading = false;
 let raceHudCarIndex = null;
+// HUD display options (options screen "display.lay" + the race HUD share them, docs/re/hud.md).
+let hudStorage = null;
+try { hudStorage = window.localStorage; } catch {}
+const hudOptions = new HudOptions(hudStorage);
+// Test hook: ?hudlayout=1..4 selects a HUD config for this page only (not saved).
+{
+  const m = /[?&]hudlayout=(\d)/.exec(globalThis.location?.search ?? "");
+  const n = m ? Number(m[1]) : 0;
+  if (Number.isInteger(n) && n >= 1 && n <= 4) hudOptions.layout = n - 1; // used only with the feature
+}
+async function loadHudRecords() {
+  if (hudOptions.records) return;
+  const [h1, h2] = await Promise.all([readGamePath("FEData/Data/nfs5-1.hud"), readGamePath("FEData/Data/nfs5-2.hud")]);
+  if (h1 && h2) hudOptions.records = parseHudFiles(h1, h2);
+}
 let lightsOn = false;
 let lastPhase = 0;
 
@@ -159,6 +177,25 @@ class EngineVoices {
     this.active = false;
     this.bus = null;
     this.busCtx = null;
+    this.startLog = []; // debug: the last voice starts {slot, looped, volume, t}
+    this.trace = []; // debug: commands of the first 8 s after activation [t ms, kind, voice, slot, volume]
+    this.levels = []; // debug: output RMS (dBFS) every 100 ms for the first 8 s
+    this.activatedAt = 0;
+    this.analyser = null;
+    this.lastLevel = 0;
+  }
+
+  // Debug readout (`__nfs.state().audio.engine`): loaded bank, active, live voices, last starts.
+  readout() {
+    return {
+      loaded: this.loaded,
+      bank: this.files?.bank ?? null,
+      active: this.active,
+      voices: this.voices.size,
+      starts: this.startLog.slice(-8),
+      trace: this.trace,
+      levels: this.levels,
+    };
   }
 
   free() {
@@ -224,6 +261,10 @@ class EngineVoices {
     this.deactivate();
     this.audio.set_running(false);
     this.active = true;
+    this.activatedAt = performance.now();
+    this.trace = [];
+    this.levels = [];
+    this.lastLevel = 0;
   }
 
   deactivate() {
@@ -244,6 +285,20 @@ class EngineVoices {
       if (!this.active) this.activate();
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
       const out = this.audio.update(dt, rpm, redline, throttle, view, gear);
+      const since = performance.now() - this.activatedAt;
+      if (since < 8000) {
+        for (let i = 0; i + ENGINE_CMD_STRIDE <= out.length; i += ENGINE_CMD_STRIDE) {
+          if (out[i] !== 3 && out[i] !== 2) this.trace.push([Math.round(since), out[i], out[i + 1], out[i + 2], out[i + 3]]);
+        }
+        if (this.analyser && since - this.lastLevel >= 100) {
+          this.lastLevel = since;
+          const buf = new Float32Array(this.analyser.fftSize);
+          this.analyser.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (const x of buf) sum += x * x;
+          this.levels.push([Math.round(since), Math.round(10 * Math.log10(sum / buf.length + 1e-12)) ]);
+        }
+      }
       for (let i = 0; i + ENGINE_CMD_STRIDE <= out.length; i += ENGINE_CMD_STRIDE) {
         this.execute(ctx, out[i], out[i + 1], out[i + 2], out[i + 3], out[i + 4], out[i + 5], out[i + 6]);
       }
@@ -267,7 +322,12 @@ class EngineVoices {
           this.bus = ctx.createGain();
           this.bus.connect(ctx.destination);
           this.busCtx = ctx;
+          this.analyser = ctx.createAnalyser();
+          this.analyser.fftSize = 2048;
+          this.bus.connect(this.analyser);
         }
+        this.startLog.push({ slot, looped: Boolean(looped), volume, t: Math.round(performance.now()) });
+        if (this.startLog.length > 32) this.startLog.shift();
         const src = ctx.createBufferSource();
         src.buffer = buffer;
         if (looped) {
@@ -1994,6 +2054,58 @@ function pauseCode(code) {
   queueFrame();
 }
 
+// After the race end (phase 5) of an original race: the race is re-run as the replay with the
+// race summary window over it (0x4b6a50, 0x426c90, HRaceSummary 0x42bcd0; docs/re/race-finish.md).
+// Space closes the window, Esc (or the replay reaching the race end again) leaves to the menu.
+const summaryCanvas = document.querySelector("#summaryCanvas");
+const raceSummary = new RaceSummary();
+let raceSummaryInfo = null; // { names, car, colours } of the race being run
+let replayRunning = false;
+
+function summaryDraw() {
+  if (!summaryCanvas) return;
+  summaryCanvas.hidden = !raceSummary.isOpen;
+  if (!raceSummary.isOpen) return;
+  const rect = canvas.getBoundingClientRect();
+  const W = Math.max(1, Math.round(rect.width));
+  const H = Math.max(1, Math.round(rect.height));
+  const dpr = window.devicePixelRatio || 1;
+  if (summaryCanvas.width !== Math.round(W * dpr) || summaryCanvas.height !== Math.round(H * dpr)) {
+    summaryCanvas.width = Math.round(W * dpr);
+    summaryCanvas.height = Math.round(H * dpr);
+  }
+  const ctx = summaryCanvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  raceSummary.resize(W, H);
+  drawRaceSummary(ctx, raceSummary, { fe: raceHud?.fe, fonts: raceHud?.fonts ?? {}, ...(pauseText ?? {}) });
+}
+
+function startReplayWithSummary() {
+  let results = null;
+  try { results = JSON.parse(viewer?.race_results?.() ?? "null"); } catch { results = null; }
+  if (!results?.ended || !viewer.start_replay?.()) return false;
+  replayRunning = true;
+  raceSummary.open(summaryModel(results, raceSummaryInfo ?? {}, raceHud?.strings ?? {}));
+  ensureRaceHud().then(() => import("./frontend.js")).then(fe => {
+    pauseText = { drawText: fe.drawText, textWidth: fe.textWidth };
+    if (raceSummary.isOpen) raceSummary.model = summaryModel(results, raceSummaryInfo ?? {}, raceHud?.strings ?? {});
+    summaryDraw();
+  }).catch(() => {});
+  summaryDraw();
+  queueFrame();
+  return true;
+}
+
+function leaveReplay() {
+  viewer?.stop_replay?.();
+  replayRunning = false;
+  raceSummary.close();
+  summaryDraw();
+  activeCareerEvent = null;
+  setMenuVisible(true);
+  queueFrame();
+}
+
 if (pauseCanvas) {
   const local = e => { const r = pauseCanvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   pauseCanvas.addEventListener("pointermove", e => { pauseMenu.pointerMove(...local(e)); pauseDraw(); });
@@ -2033,6 +2145,9 @@ detailsButton.addEventListener("click", () => {
 });
 
 let viewer = null;
+// The HUD layouts and options, HUD keys, HWrongWay, mirror and the other read-only ports of the
+// race HUD run only with `experimental-original-port` (the evidence gate).
+const experimentalPort = () => Boolean(viewer?.experimental_original_port_enabled?.());
 // Car sphere-map reflection (approximation A71): off by default, Y or ?reflection=1 opts in.
 let carReflection = typeof location !== "undefined" && typeof URLSearchParams !== "undefined"
   && new URLSearchParams(location.search).get("reflection") === "1";
@@ -2662,9 +2777,24 @@ async function setRaceOptions({ difficulty, mirror, opponents, car = null, colou
   }
   // Colours: the chosen one for the player (null keeps the default paint), a random list entry
   // per opponent (OpponentCar apply 0x4f4fa0).
-  const own = colour === null ? null : playerPaint(car, colour);
+  // A race always has a colour entry for the player (index 0 by default), so list and map agree.
+  const own = colour === null && !experimentalPort() ? null : playerPaint(car, colour ?? 0);
   const paints = opponentPaints(car, opponents, () => Math.floor(Math.random() * 0x7fff)).flat();
   const rgb24 = c => (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255);
+  // Driver names: festrings.loc entries of the nfs5.per drivers (the front end's table, or read here).
+  let feStrings = frontEnd?.assets?.strings ?? null;
+  if (!feStrings && opponents > 0) {
+    try {
+      const loc = await readGamePath("FEData/Locale/festrings.loc");
+      feStrings = loc ? JSON.parse(fe_parse_strings(loc, 0)) : {};
+    } catch { feStrings = {}; }
+  }
+  feStrings ??= {};
+  raceSummaryInfo = {
+    names: [currentProfile?.name || "Player",
+      ...(opponents > 0 ? lastRaceDrivers : []).map(d => feStrings[String(d.name_string)] || "")],
+    car: car?.short_name || car?.display_name || car?.model_name || "",
+  };
   raceCarColours = [own ? rgb24(own) : 0xffffff, ...Array.from({ length: paints.length / 4 }, (_, i) => rgb24(paints.slice(i * 4, i * 4 + 4)))];
   viewer.set_race_options(difficulty, mirror, new Float32Array(skills), new Float32Array(own ?? []),
     new Float32Array(paints));
@@ -2687,6 +2817,7 @@ async function launchQuickRace({ car, track, laps, opponents, manualBox = false,
   clearNavigation();
   // Clear career identity before loading or restarting any race; no rewards are possible.
   activeCareerEvent = null;
+  if (replayRunning) { viewer?.stop_replay?.(); replayRunning = false; raceSummary.close(); summaryDraw(); }
   if (raceResultsModal) raceResultsModal.hidden = true;
   try {
     if (frontEnd) {
@@ -3051,6 +3182,14 @@ function isTyping(event) {
 }
 
 function onKeyDown(event) {
+  if (replayRunning && (event.code === "Escape" || event.code === "Space")) {
+    event.preventDefault();
+    if (event.repeat) return;
+    const r = raceSummary.isOpen ? raceSummary.key(event.code) : (event.code === "Escape" ? "exit" : null);
+    if (r === "exit") leaveReplay();
+    else summaryDraw();
+    return;
+  }
   if (event.code === "Escape" && !event.repeat) {
     event.preventDefault();
     if (!quickRaceModal.hidden) {
@@ -3073,7 +3212,14 @@ function onKeyDown(event) {
   if (!quickRaceModal.hidden) return;
   if (isTyping(event)) return;
   if (event.ctrlKey || event.altKey || event.metaKey) return;
-  if ((event.code === "KeyH" || event.code === "F5") && !event.repeat) {
+  // Original HUD keys (fe.txt: F5 HUD, F6 mirror, F7 map, F8 translucency, 2 map mode,
+  // numpad -/+ map zoom; key 1 I_CYCLEHUD does nothing in this build) [VA 0x4152e0].
+  const originalHudKeys = experimentalPort();
+  if (originalHudKeys && raceHud && hudVisible && !event.repeat && raceHud.key(event.code)) {
+    event.preventDefault?.();
+    return;
+  }
+  if ((event.code === "KeyH" || (event.code === "F5" && !originalHudKeys)) && !event.repeat) {
     if (event.code === "F5") event.preventDefault?.();
     toggleHud();
     return;
@@ -3234,7 +3380,7 @@ async function ensureRaceHud() {
   try {
     const { RaceHud } = await import("./race-hud.js");
     const hudView = new RaceHud({
-      canvas: hudCanvas, view: canvas, readFile: readGamePath,
+      canvas: hudCanvas, view: canvas, readFile: readGamePath, options: hudOptions,
       api: { fe_parse_layout, fe_decode_fsh, fe_parse_font, fe_parse_strings },
     });
     await hudView.init();
@@ -3258,7 +3404,10 @@ function drawRaceHud(dt) {
     raceHud.setCarRecord(raceHud.carRecords, raceHudCarIndex);
   }
   try {
-    raceHud.draw(viewer, { dt, lights: lightsOn, carColours: raceCarColours });
+    // HWrongWay (0x436ea0): shown after the start in races other than race type 9 (the
+    // factory missions stand for it here) and not in replays [VA 0x425950].
+    const wrongWay = !activeCareerEvent?.is_factory && viewer.get_race_phase?.() === 2 && viewer.is_wrong_way?.();
+    raceHud.draw(viewer, { dt, lights: lightsOn, carColours: raceCarColours, wrongWay: Boolean(wrongWay) });
   } catch (error) {
     console.error("race HUD draw failed", error);
   }
@@ -3316,7 +3465,8 @@ function updateNavigation(dt) {
     // Update Race HUD
     const phase = viewer.get_race_phase ? viewer.get_race_phase() : 0;
     const isRacingActive = phase > 0;
-    const isFinished = phase === 4 || phase === 5;
+    // Phase 5 (Results): the original race end, `Race_EndCheck` 0x417010 (5 s after the finish).
+    const isFinished = phase === 5;
     // Dismissal does not end the simulation's terminal phase. Re-arm only when
     // a new attempt actually begins, including keyboard and toolbar restarts.
     if (!isFinished) eventFinishedHandled = false;
@@ -3354,7 +3504,11 @@ function updateNavigation(dt) {
         }
       }
     }
-    drawRaceHud(dt);
+    // The replay shows its windows, not the race HUD.
+    if (!replayRunning) drawRaceHud(dt);
+    else hudCanvas?.getContext("2d")?.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+    if (raceSummaryInfo) raceSummaryInfo.colours = raceCarColours;
+    if (raceSummary.isOpen) summaryDraw();
 
     // Countdown Banner (fallback only: the original H321Go is drawn by race-hud.js once the HUD is ready)
     if (countdownBanner && raceHud?.ready && raceHud.gauges) countdownBanner.hidden = true;
@@ -3384,16 +3538,23 @@ function updateNavigation(dt) {
       }
     }
     lastPhase = phase;
-    gameAudio.frame(phase, phase === 1 ? viewer.get_countdown_remaining() : 0);
-
-    // Wrong Way Alert
+    // Wrong Way Alert (web banner); with the feature HWrongWay is drawn by the race HUD instead.
     if (wrongWayBanner) {
-      wrongWayBanner.hidden = !(!activeCareerEvent?.is_factory && phase === 2 && viewer.is_wrong_way());
+      wrongWayBanner.hidden = experimentalPort() || !(!activeCareerEvent?.is_factory && phase === 2 && viewer.is_wrong_way());
     }
+    // No race speech in the replay (0x657424 == 2, re/audio.md); the music goes on.
+    if (!replayRunning) gameAudio.frame(phase, phase === 1 ? viewer.get_countdown_remaining() : 0);
+
 
     // Race Finished / Results Modal
     if (raceResultsModal) {
-      if (isFinished && !eventFinishedHandled) {
+      if (isFinished && !eventFinishedHandled && replayRunning) {
+        // The replay reached the race end: back to the front end (0x4b6a50).
+        eventFinishedHandled = true;
+        leaveReplay();
+      } else if (isFinished && !eventFinishedHandled && !activeCareerEvent && startReplayWithSummary()) {
+        eventFinishedHandled = true;
+      } else if (isFinished && !eventFinishedHandled) {
         eventFinishedHandled = true;
         raceResultsModal.hidden = false;
         const pos = viewer.get_player_position();
@@ -3522,8 +3683,9 @@ function updateNavigation(dt) {
   if (activeKeys.has("KeyS") || activeKeys.has("ArrowDown")) inForward -= 1;
   if (activeKeys.has("KeyA") || activeKeys.has("ArrowLeft")) inRight -= 1;
   if (activeKeys.has("KeyD") || activeKeys.has("ArrowRight")) inRight += 1;
-  if (activeKeys.has("KeyQ") || activeKeys.has("Minus") || activeKeys.has("NumpadSubtract")) inZoom += 1;
-  if (activeKeys.has("KeyE") || activeKeys.has("Equal") || activeKeys.has("NumpadAdd")) inZoom -= 1;
+  const mapKeys = experimentalPort(); // numpad -/+ zoom the HUD map only with the feature
+  if (activeKeys.has("KeyQ") || activeKeys.has("Minus") || (!mapKeys && activeKeys.has("NumpadSubtract"))) inZoom += 1;
+  if (activeKeys.has("KeyE") || activeKeys.has("Equal") || (!mapKeys && activeKeys.has("NumpadAdd"))) inZoom -= 1;
 
   // Normalize diagonal movement
   const len = Math.hypot(inForward, inRight);
@@ -3667,6 +3829,8 @@ window.__nfs = {
   get viewer() { return viewer; },
   get hud() { return raceHud; },
   get frontEnd() { return frontEnd; },
+  // Front-end button actions as the layout buttons send them (e.g. "PLAYGAME" = RACE).
+  frontEndAction(name) { return frontEndAction(name); },
   state() {
     if (!viewer) return { ready: false, error: debugError };
     const pose = viewer.get_car_pose?.() ?? [];
@@ -3678,6 +3842,7 @@ window.__nfs = {
       rpm: viewer.get_car_rpm(),
       gear: viewer.get_car_gear(),
       camera: viewer.get_camera_name(),
+      intro: viewer.get_intro_camera?.() ?? null,
       model: viewer.is_original_vehicle?.() ? "original" : "prototype",
       phase: viewer.get_race_phase(),
       position: viewer.get_player_position(),
@@ -3693,6 +3858,7 @@ window.__nfs = {
         } : null,
         speech: gameAudio.speechReady,
         tyres: tyreSound.readout(),
+        engine: engineSound.readout(),
         context: soundManager.ctx?.state ?? "none",
         log: gameAudio.log.slice(-40),
       },
@@ -3781,7 +3947,7 @@ function updateDebugPanel() {
   const original = Boolean(viewer.is_original_vehicle?.());
   const items = [
     `L lights ${onOff(lightsOn)}`,
-    `C ${viewer.get_camera_name?.() ?? "-"}`,
+    `C ${viewer.get_camera_name?.() ?? "-"}${viewer.get_camera_name?.() === "AnimCam" ? ` (${viewer.get_intro_camera?.() ?? "-"})` : ""}`,
     `V free cam ${onOff(viewer.is_free_camera?.())}`,
     `Shift+V side ${side === 0 ? "off" : `${side > 0 ? "R" : "L"} ${Math.abs(Math.round(side))}\u00b0`}`,
     `B boxes ${onOff(viewer.is_collision_boxes?.())}`,
@@ -3997,6 +4163,14 @@ function frontEndAction(name) {
     case "TRACK1DEC": frontEndSetup?.stepTrack(-1); queueFrame(); return true;
     case "PLAYGAME": frontEndPlayGame(); return true;
     case "OPTIONS":
+      // The options screen (Options.lay: tabs + panels) is not restored; OPTIONS opens its
+      // display panel display.lay directly (A85) [data Options.lay, optiontabs.lay].
+      if (experimentalPort()) {
+        loadHudRecords().then(() => frontEnd.goto("display", 1)).then(syncFrontEndClasses);
+        return true;
+      }
+      // Without the feature the options screens stay unrestored: the web shell below.
+    // falls through
     case "QUIT":
       // Web shell (developer tools) until the options screens are restored.
       frontEnd.hide();
@@ -4024,7 +4198,17 @@ async function startFrontEnd() {
       readFile: readGamePath,
       onRoom: loadFrontEndRoom,
       onAction: frontEndAction,
-      accessor: name => frontEndSetup?.accessor(name) ?? eventInfoSetup?.accessor(name) ?? null,
+      experimental: experimentalPort,
+      accessor: name => frontEndSetup?.accessor(name) ?? eventInfoSetup?.accessor(name)
+        ?? (/^Display\./i.test(name || "") ? hudOptions.accessor(name, id => frontEnd.assets.string(id)) : null),
+      // NFS5.HUD preview of display.lay: the selected config at the window size [VA 0x4cb970].
+      hudPreview: sizes => {
+        if (!hudOptions.records) return [];
+        const W = Math.max(1, Math.round(canvas.getBoundingClientRect().width));
+        const H = Math.max(1, Math.round(canvas.getBoundingClientRect().height));
+        const cfg = selectConfig(hudOptions.records, hudOptions.layout, W, H, hudOptions.overrides());
+        return cfg ? hudPreviewDraws(cfg, W, H, sizes) : [];
+      },
       // Track pictures of TrackArt: the location screen's wall tile and the event panel's map.
       trackPicture: screen => {
         if (screen === "location") {
@@ -4059,6 +4243,7 @@ async function startFrontEnd() {
       requestFrame: queueFrame,
     });
     await frontEnd.init();
+    await loadHudRecords();
     await buildFrontEndSetup(frontEnd.assets.strings);
     resizeCanvas();
     frontEnd.resize(canvas.width, canvas.height);

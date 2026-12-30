@@ -317,6 +317,48 @@ impl BrowserViewer {
         }
     }
 
+    /// Starts the replay of the race just ended (true when there is one).
+    pub fn start_replay(&mut self) -> bool {
+        self.renderer.as_mut().is_some_and(|r| r.start_replay())
+    }
+
+    pub fn stop_replay(&mut self) {
+        if let Some(r) = self.renderer.as_mut() {
+            r.stop_replay();
+        }
+    }
+
+    pub fn is_replay(&self) -> bool {
+        self.renderer.as_ref().is_some_and(|r| r.is_replay())
+    }
+
+    /// The original race bookkeeping (`race::finish`) as JSON (`null` without it).
+    pub fn race_results(&self) -> String {
+        self.renderer
+            .as_ref()
+            .map(|r| r.race_results_json())
+            .unwrap_or_else(|| "null".into())
+    }
+
+    /// Debug: the player car `nodes_before` nodes before the finish line at `speed` m/s.
+    pub fn debug_place_before_finish(&mut self, nodes_before: i32, speed: f32) -> bool {
+        self.renderer
+            .as_mut()
+            .is_some_and(|r| r.debug_place_before_finish(nodes_before, speed))
+    }
+
+    /// Debug: the player car on graph node `node` at `speed` m/s (circuit laps in hops).
+    pub fn debug_place_on_node(&mut self, node: i32, speed: f32) -> bool {
+        self.renderer
+            .as_mut()
+            .is_some_and(|r| r.debug_place_on_node(node, speed))
+    }
+
+    /// Debug: nodes per lap of the original track graph (0 without it).
+    pub fn debug_lap_nodes(&self) -> i32 {
+        self.renderer.as_ref().map_or(0, |r| r.debug_lap_nodes())
+    }
+
     /// The original AI cars as JSON (`null` without them).
     pub fn original_ai_state(&self) -> String {
         self.renderer
@@ -609,6 +651,25 @@ impl BrowserViewer {
             .unwrap_or_default()
     }
 
+    /// Debug: armed race-intro animation, index, steps played.
+    pub fn get_intro_camera(&self) -> String {
+        self.renderer
+            .as_ref()
+            .map(|r| r.intro_camera_info())
+            .unwrap_or_default()
+    }
+
+    /// Target and up of the drive camera (scene axes), for view checks (race intro).
+    pub fn get_camera_target_up(&self) -> Vec<f32> {
+        self.renderer
+            .as_ref()
+            .map(|r| {
+                let c = &r.camera;
+                [c.drive_target.to_array(), c.drive_up.to_array()].concat()
+            })
+            .unwrap_or_default()
+    }
+
     /// Eye of the drawn camera (scene axes), for smoothness checks.
     pub fn get_camera_eye(&self) -> Vec<f32> {
         self.renderer
@@ -771,6 +832,16 @@ impl BrowserViewer {
         self.renderer
             .as_ref()
             .map(|r| r.get_car_markers())
+            .unwrap_or_default()
+    }
+
+    /// Radar map (MAP 3) up direction: forward `x, z` of the player's track node
+    /// (`HTrackMap_SetupView` 0x433440); empty without a node graph or without
+    /// `experimental-original-port`.
+    pub fn get_map_road_forward(&self) -> Vec<f32> {
+        self.renderer
+            .as_ref()
+            .map(|r| r.get_map_road_forward())
             .unwrap_or_default()
     }
 
@@ -963,6 +1034,14 @@ impl BrowserViewer {
             .as_ref()
             .map(|r| r.get_best_lap_time())
             .unwrap_or(0.0)
+    }
+
+    /// Rear-view mirror box (HUD slot S10) in canvas pixels; a width or height of 0 turns the
+    /// mirror off (`HRearview` 0x42c510, `docs/re/hud.md`).
+    pub fn set_rear_view(&mut self, x: u32, y: u32, width: u32, height: u32) {
+        if let Some(r) = self.renderer.as_mut() {
+            r.set_rear_view(Some([x, y, width, height]));
+        }
     }
 
     pub fn is_wrong_way(&self) -> bool {

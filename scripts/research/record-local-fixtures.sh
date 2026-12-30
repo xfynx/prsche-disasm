@@ -2,7 +2,7 @@
 # Regenerates the game-derived test fixtures from YOUR OWN copy of the game.
 #
 # The repository contains no data taken from the original game. Tests that compare this port
-# with the original (SIM-derived car specs, AI track graphs, engine audio, cameras) replay
+# with the original (SIM-derived car specs, AI track graphs, engine audio, cameras, the race-intro camera) replay
 # recordings made by executing the original nfs5.exe in Unicorn against game files. The
 # recordings are written to the gitignored local/fixtures/ and the tests skip when they are
 # absent.
@@ -30,12 +30,18 @@ run() { echo "== $1"; "$PYTHON" "$R/$1" --game-dir "$GAME_DIR" "${@:2}"; }
 run replay-vehicle-sim.py --out "$OUT/vehicle-sim.tsv"
 for s in tyre engine controls step ground keyboard; do run "replay-vehicle-$s.py" --out-dir "$OUT"; done
 run replay-camera.py --out-dir "$OUT"
+run replay-camera-anim.py --out-dir "$OUT"
 run replay-engine-audio.py --out-dir "$OUT"
 run replay-ai-track.py --out "$OUT/ai-track-graph.tsv"
 run replay-ai-query.py --out "$OUT/ai-track-query.tsv"
 run replay-ai-ais.py --out "$OUT/ai-ais.tsv"
 run replay-ai-planner.py --out "$OUT/ai-planner.tsv"
 run replay-ai-loop.py --out "$OUT/ai-loop.tsv"
+run replay-career-progress.py --table "$GAME_DIR/FEData/Data/nfs5.trn" --seeds 1,2,3 --out "$OUT/career-progress-trn.tsv"
+run replay-career-garage.py --data "$GAME_DIR" --out "$OUT/career-garage-car.tsv"
+run replay-career-parts.py --data "$GAME_DIR" --out "$OUT/career-parts-car.tsv"
+run replay-career-market.py --data "$GAME_DIR" --out "$OUT/career-market-car.tsv"   # ~12 min
+run replay-career-save.py --data "$GAME_DIR" --out "$OUT/career-save-car.tsv"
 
 # Road support: dump the type-1 support polygons with the Rust loader, then record the original.
 # Needs a Rust toolchain (cargo) on PATH.
