@@ -3216,7 +3216,8 @@ add_executable(porsche_original_game_link WIN32
   "${PORSCHE_ROOT}/game/src/scene_pass_slots_group_0059f070.cpp"
   "${PORSCHE_ROOT}/game/src/scene_pass_common_slots.cpp"
   "${PORSCHE_ROOT}/game/src/scene_pass_00574440.cpp"
-  "${PORSCHE_ROOT}/game/src/scene_pass_005749c0.cpp")
+  "${PORSCHE_ROOT}/game/src/scene_pass_005749c0.cpp"
+  "${PORSCHE_ROOT}/game/src/scene_pass_00574ad0.cpp")
 target_compile_features(porsche_original_game_link PRIVATE cxx_std_17)
 target_compile_definitions(porsche_original_game_link PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 target_compile_options(porsche_original_game_link PRIVATE /W4 /EHsc /permissive-)
