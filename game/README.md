@@ -75,7 +75,13 @@ host shims below, all called before `win_main_004b6710`:
 - `host_registry_hkcu.cpp` — binds the render settings registry API
   (`render_registry_bind_api`, the code's own seam) to an HKCU mirror of the
   original HKLM key path, so the game creates/reads its own settings
-  (`Thrash Driver`, `Thrash Resolution`, ...) without elevation.
+  (`Thrash Driver`, `Thrash Resolution`, ...) without elevation; currently
+  also seeds the requested dimensions from the same resolution value until
+  the original writer 00413cf0 is recovered.
+- `source/platform/formatter_error_links.cpp` — host IAT compatibility for
+  the legacy THRASH driver's display APIs. On this Win11 host, the ANSI APIs
+  return empty mode data; wrappers call the W variants and translate
+  `DEVMODE` so the driver sees the real display modes.
 - `host_transport_relocation.cpp` — rewrites the original-VA function pointer
   slots in the file-backed network transport descriptor tables
   (005df6b0/005df710) to host bindings; absent transports (IPX on any modern
@@ -84,11 +90,17 @@ host shims below, all called before `win_main_004b6710`:
   registered by 005759f0: the setstate(0x27) hook (original 00575a20) and the
   THRASH_window replacement (original 00575980), reproduced from the original
   bytes against recovered providers.
-- `host_render_surface_ops.cpp` — fills the zeroed slots of the render
-  service tables (005dec18/005dfb60): slot 0 is the exact translation of
-  original 0053cb10 (surface record allocation); slot 1 reports upload
-  failure (original status convention) until the 0053cb40 pixel-conversion
-  cluster (0053cd50/0053cdf0/0053cbc0) is recovered.
+- `host_render_surface_ops.cpp` — binds the recovered surface allocation
+  (0053cb10) and upload body (0053cb40) into the render service tables
+  (005dec18/005dfb60); the original upload/conversion cluster is implemented
+  in `game/src/render_surface_upload.cpp`.
+- `host_scene_pass_vtables.cpp` / `scene_pass_slots_005b3bf0.cpp` — host
+  vtable address bridge for scene-pass tables and recovered 005b3bf0 family
+  slots. Other pass-family slots still use host defaults; these are current
+  runtime blockers, not accepted recovered implementations.
+- The host entry selects original diagnostic mode 1 (OutputDebugString only)
+  to avoid the original modal diagnostic deadlocking this unattended host;
+  this does not treat the reported driver condition as fixed.
 - `audio_openal_3dnow.cpp`, `link_stub_00000000.cpp` — no-op stubs for the
   deferred audio bodies and the remaining linker frontier names
   (`/alternatename` aliases in `CMakeLists.txt`).
@@ -104,15 +116,15 @@ $env:THRASH_DRIVERNAME = "<sandbox>\Drivers\opengl1\opengl1z.dll"
 Start-Process "<sandbox>\porsche_original_game_link.exe" -WorkingDirectory "<sandbox>"
 ```
 
-Verified behavior (2026-12-28): boots through the recovered startup (CRT,
-heap, file system reading `install.txt`/`fe.txt`, network probe, silent
-audio path, OpenGL THRASH driver, 640x480 game window), runs the main loop
-without access violations (a 10-minute cdb session logged zero), and shows
-the original blue clear color. The opengl1z driver shows one non-fatal
-`Change: Bad display mode` notice (its own 1999 resolution switch) that can
-be dismissed; the game continues. Front-end menus do not draw yet:
-`application_main_front_end_display` and the texture upload cluster remain
-recovery work.
+Verified behavior (2026-12-31): recovered startup and FE body 004b4da0 execute;
+`install.txt`/`fe.txt` load through the original file system; the OpenGL
+THRASH driver reaches fullscreen 640x480x16; texture uploads execute through
+the recovered 0053cb40 cluster; and the process idles without modal
+diagnostics or AV in bounded cdb runs. The current screenshot is still only
+the blue clear color: the pass families beyond vtable 005b3bf0 retain host
+default slots, so visible menus, text, navigation, setup and gameplay are NOT
+accepted. See `docs/working-game-recovery-plan.md` and the active iteration
+PLAN for the exact blockers and gates.
 
 ## Working rule
 

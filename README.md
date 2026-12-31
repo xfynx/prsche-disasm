@@ -1,8 +1,12 @@
 # Need for Speed: Porsche Unleashed / Porsche 2000
 
-This project recovers the original PC game's Windows x86 code as C/C++. The target includes the original driving physics, damage, AI, Quick Race, Evolution and Factory Driver careers, used-car market, saves, menus, graphics and audio. The canonical Win32 game now links cleanly (`game/` flat project) and produces
-`local/builds/v2/game/bin/Release/porsche_original_game_link.exe`; the remaining
-work is runtime fidelity. [Current status](STATUS.md) | [Roadmap](PLAN.md)
+This project recovers the original PC game's Windows x86 code as C/C++. The
+target includes the original driving physics, damage, AI, Quick Race, Evolution
+and Factory Driver careers, used-car market, saves, menus, graphics and audio.
+The canonical Win32 game links and boots (`game/` flat project) and produces
+`local/builds/v2/game/bin/Release/porsche_original_game_link.exe`; full source
+recovery and playable runtime fidelity are both still in progress. [Current
+status](STATUS.md) | [Roadmap](PLAN.md) | [long-range recovery plan](docs/working-game-recovery-plan.md)
 
 ## Build and contribute
 
@@ -12,11 +16,14 @@ Supply your own game files in read-only `local/game/`. From the repository root 
 ./scripts/build-v2.ps1
 ```
 
-Build outputs go under `local/builds/v2/001-original-recovery/`. For toolchain setup, the shared game-link check and reference assets, see [building](docs/building.md) and [installation provenance](docs/game-build.md).
+The canonical game build goes under `local/builds/v2/game/` (commands in
+[game/README.md](game/README.md)). `scripts/build-v2.ps1` remains available for
+the recovery/analysis harnesses. For toolchain setup and installation
+provenance, see [building](docs/building.md) and [game-build](docs/game-build.md).
 
 ## Find code and evidence
 
-- [Active iteration](iterations/v2/001-original-recovery/README.md) and [handoff](iterations/v2/001-original-recovery/PLAN.md) for the next recovery tasks.
+- [Active iteration](iterations/v2/001-original-recovery/README.md) and [handoff](iterations/v2/001-original-recovery/PLAN.md) for the immediate recovery task; the [long-range plan](docs/working-game-recovery-plan.md) defines phases and completion gates for fresh coordinators.
 - [Binary index](research/binary-index/README.md), [source registry](iterations/v2/001-original-recovery/source/recovered/functions.json), [recovery runs](iterations/v2/001-original-recovery/runs/) and [proof manifests](research/v2/proof-manifests/README.md) for addresses, owners and original comparisons.
 - [Validation backlog](docs/recovery-validation-backlog.md) for open fidelity checks.
 - **Separate recompilation workstreams (not part of this recovery):**

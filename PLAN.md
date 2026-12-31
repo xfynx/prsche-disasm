@@ -1,6 +1,6 @@
 # Project roadmap
 
-Recover the original Windows x86 game in C/C++, compile it and verify the original behavior through both careers. The [active iteration plan](iterations/v2/001-original-recovery/PLAN.md) owns the next tasks and commands. [STATUS.md](STATUS.md) owns the measured baseline.
+Recover the original Windows x86 game in C/C++, compile it and verify the original behavior through both careers. The [active iteration plan](iterations/v2/001-original-recovery/PLAN.md) owns the next tasks and commands. The [long-range recovery/playability plan](docs/working-game-recovery-plan.md) defines phases and completion gates for fresh coordinators. [STATUS.md](STATUS.md) owns the measured baseline.
 
 ## Milestones
 

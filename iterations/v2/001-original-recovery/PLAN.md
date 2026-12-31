@@ -1,5 +1,22 @@
 # Original C/C++ recovery handoff
 
+## Handoff map for a fresh coordinator/LLM
+
+- Read the [long-range source-recovery and playable-game plan](../../../docs/working-game-recovery-plan.md)
+  for completion definitions, phases A–F, acceptance gates, the next scene-pass
+  packet, and the per-session handoff procedure. It is the strategy document;
+  this file remains the active evidence log and immediate task owner.
+- At every resume, re-read `AGENTS.md`, root `PLAN.md`/`STATUS.md`, this
+  active plan, the latest relevant run README, and `git status --short --branch`.
+  Use the current binary index, manifest and PE SHA; do not infer state from an
+  old chat transcript.
+- Immediate packet: build an original-VA → vtable slot → caller/ABI → source
+  provider → host bridge map for the scene-pass tables instantiated by Runs742
+  and 778. Recover the first actually reached missing virtual body, integrate
+  it with `/Od`/`/O2` differential proof and material mutations, replace that
+  exact bridge slot, then repeat against the menu screenshot. Do not start the
+  large 004d3420 setup body until visible FE rendering needs it.
+
 ## 2026-12-29 (batch 3) scene-pass base vtable slots recovered
 
 - **`game/src/scene_pass_slots_005b3bf0.cpp`**: exact translations of the
