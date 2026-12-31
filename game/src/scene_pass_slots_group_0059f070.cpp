@@ -88,6 +88,96 @@ void* __fastcall pass_005bbca8_slot0c(void*, void*, std::uint32_t* count) {
     return reinterpret_cast<void*>(0x005bbe58u);
 }
 
+// 0053f620..0053f73f (288B): pass slot 0 for vtable 005bbc60.
+void* __fastcall pass_005bbc60_slot00(void* self, void*, void*, void*) {
+    auto* self8 = static_cast<std::uint8_t*>(self);
+    auto** pass_table = *reinterpret_cast<void***>(self8 + 0x28);
+    auto* indices = reinterpret_cast<std::int16_t*>(
+        *reinterpret_cast<void**>(self8 + 0x24));
+
+    auto* rc = render_context();
+    void* pass3 = pass_table ? pass_table[3] : nullptr;
+    void* lookup3 = nullptr;
+    if (pass3 != nullptr) {
+        auto* group3 = *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(pass3) + 0x20);
+        auto group3_index =
+            *reinterpret_cast<std::uint32_t*>(
+                static_cast<std::uint8_t*>(pass3) + 0x1c);
+        auto* group3_table = *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(group3) + 0x08);
+        lookup3 = *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(group3_table) + group3_index * 8 + 4);
+
+        void* pass2 = pass_table[2];
+        auto* group2 = *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(pass2) + 0x20);
+        auto group2_index =
+            *reinterpret_cast<std::uint32_t*>(
+                static_cast<std::uint8_t*>(pass2) + 0x1c);
+        auto* group2_table = *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(group2) + 0x08);
+        void* lookup2 = *reinterpret_cast<void**>(
+            static_cast<std::uint8_t*>(group2_table) + group2_index * 8 + 4);
+
+        std::int16_t ebx_value = indices != nullptr ? indices[2] : 0;
+        rc[7] = reinterpret_cast<std::uint32_t>(lookup3);
+
+        void* pass0 = pass_table[0];
+        void* first_lookup = nullptr;
+        if (pass0 != nullptr) {
+            auto* group0 = *reinterpret_cast<void**>(
+                static_cast<std::uint8_t*>(pass0) + 0x20);
+            auto group0_index =
+                *reinterpret_cast<std::uint32_t*>(
+                    static_cast<std::uint8_t*>(pass0) + 0x1c);
+            auto* group0_table = *reinterpret_cast<void**>(
+                static_cast<std::uint8_t*>(group0) + 0x08);
+            first_lookup = *reinterpret_cast<void**>(
+                static_cast<std::uint8_t*>(group0_table) + group0_index * 8 + 4);
+        }
+
+        std::int16_t indices0 = indices != nullptr ? indices[0] : 0;
+        std::int16_t indices1 = indices != nullptr ? indices[1] : 0;
+
+        void* pass1 = pass_table[1];
+        void* second_lookup = nullptr;
+        if (pass1 != nullptr) {
+            auto* group1 = *reinterpret_cast<void**>(
+                static_cast<std::uint8_t*>(pass1) + 0x20);
+            auto group1_index =
+                *reinterpret_cast<std::uint32_t*>(
+                    static_cast<std::uint8_t*>(pass1) + 0x1c);
+            auto* group1_table = *reinterpret_cast<void**>(
+                static_cast<std::uint8_t*>(group1) + 0x08);
+            second_lookup = *reinterpret_cast<void**>(
+                static_cast<std::uint8_t*>(group1_table) + group1_index * 8 + 4);
+        }
+
+        rc = render_context();
+        std::int32_t mode = static_cast<std::int32_t>(rc[8]);
+        --mode;
+        if (mode >= 0 && mode <= 3) {
+            using ScenePassRenderFn =
+                void (__stdcall*)(void*, void*, void*, std::uint32_t,
+                                 std::uint32_t, std::uint32_t);
+            void* const fn_table[4] = {
+                reinterpret_cast<void*>(0x00540ce0u),
+                reinterpret_cast<void*>(0x005483c0u),
+                reinterpret_cast<void*>(0x00543ae0u),
+                reinterpret_cast<void*>(0x00545ad0u),
+            };
+            reinterpret_cast<ScenePassRenderFn>(fn_table[mode])(
+                self, second_lookup, lookup2,
+                static_cast<std::uint32_t>(indices0),
+                static_cast<std::uint32_t>(indices1),
+                static_cast<std::uint32_t>(ebx_value));
+        }
+    }
+
+    return load_ptr(self, 0x08);
+}
+
 extern std::uint32_t host_vtable_005b6a34[9];
 extern std::uint32_t host_vtable_005bbe10[9];
 extern std::uint32_t host_vtable_005bbdec[16];
@@ -107,6 +197,8 @@ void host_bind_scene_pass_slots_group_0059f070() {
         reinterpret_cast<std::uint32_t>(&pass_005bbc84_slot00);
     host_vtable_005b69bc[0] =
         reinterpret_cast<std::uint32_t>(&pass_005b69bc_slot00);
+    host_vtable_005bbc60[0] =
+        reinterpret_cast<std::uint32_t>(&pass_005bbc60_slot00);
     host_vtable_005bbc60[3] =
         reinterpret_cast<std::uint32_t>(&pass_005bbc60_slot0c);
     host_vtable_005bbca8[3] =

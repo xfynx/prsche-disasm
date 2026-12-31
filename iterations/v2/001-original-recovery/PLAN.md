@@ -17,8 +17,9 @@
   (005bbca8 +0x0c). Bound them into the host vtable bridge before WinMain.
   Canonical build succeeds and the process runs for a 6-second smoke without
   AV. Native `/Od`+`/O2` differential proof for this batch is still pending;
-  large 0053f620 (005bbc60 slot 0) and other pass families remain host
-  defaults. Do not start 004d3420 until visible FE rendering needs it.
+  large 0053f620 (005bbc60 slot 0) was added in this batch; 0053f7a0,
+  00574440, 005749c0, 00574ad0 and other pass families remain host defaults.
+  Do not start 004d3420 until visible FE rendering needs it.
 ## 2026-12-29 (batch 3) scene-pass base vtable slots recovered
 
 - **`game/src/scene_pass_slots_005b3bf0.cpp`**: exact translations of the
