@@ -10,13 +10,15 @@
   active plan, the latest relevant run README, and `git status --short --branch`.
   Use the current binary index, manifest and PE SHA; do not infer state from an
   old chat transcript.
-- Immediate packet: build an original-VA → vtable slot → caller/ABI → source
-  provider → host bridge map for the scene-pass tables instantiated by Runs742
-  and 778. Recover the first actually reached missing virtual body, integrate
-  it with `/Od`/`/O2` differential proof and material mutations, replace that
-  exact bridge slot, then repeat against the menu screenshot. Do not start the
-  large 004d3420 setup body until visible FE rendering needs it.
-
+- 2026-12-31 slot batch: added `game/src/scene_pass_slots_group_0059f070.cpp`
+  with exact translations of reached slot-0 bodies 0053f4b0 (005b6a34),
+  0053f4f0 (005bbe10/005bbdec), 0053f760 (005bbc84), and 0053f780
+  (005b69bc), plus query-slot bodies 0053fd40 (005bbc60 +0x0c) and 0053fdf0
+  (005bbca8 +0x0c). Bound them into the host vtable bridge before WinMain.
+  Canonical build succeeds and the process runs for a 6-second smoke without
+  AV. Native `/Od`+`/O2` differential proof for this batch is still pending;
+  large 0053f620 (005bbc60 slot 0) and other pass families remain host
+  defaults. Do not start 004d3420 until visible FE rendering needs it.
 ## 2026-12-29 (batch 3) scene-pass base vtable slots recovered
 
 - **`game/src/scene_pass_slots_005b3bf0.cpp`**: exact translations of the

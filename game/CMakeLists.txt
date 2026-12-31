@@ -3213,7 +3213,7 @@ add_executable(porsche_original_game_link WIN32
   "${PORSCHE_ROOT}/game/src/host_scene_pass_vtables.cpp"
   "${PORSCHE_ROOT}/game/src/render_surface_upload.cpp"
   "${PORSCHE_ROOT}/game/src/scene_pass_slots_005b3bf0.cpp"
-)
+  "${PORSCHE_ROOT}/game/src/scene_pass_slots_group_0059f070.cpp")
 target_compile_features(porsche_original_game_link PRIVATE cxx_std_17)
 target_compile_definitions(porsche_original_game_link PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 target_compile_options(porsche_original_game_link PRIVATE /W4 /EHsc /permissive-)
