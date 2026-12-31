@@ -3215,6 +3215,7 @@ add_executable(porsche_original_game_link WIN32
   "${PORSCHE_ROOT}/game/src/scene_pass_slots_005b3bf0.cpp"
   "${PORSCHE_ROOT}/game/src/scene_pass_slots_group_0059f070.cpp"
   "${PORSCHE_ROOT}/game/src/scene_pass_common_slots.cpp"
+  "${PORSCHE_ROOT}/game/src/application_main_game_setup_diagnostic.cpp"
   "${PORSCHE_ROOT}/game/src/scene_pass_00574440.cpp"
   "${PORSCHE_ROOT}/game/src/scene_pass_005749c0.cpp"
   "${PORSCHE_ROOT}/game/src/scene_pass_00574ad0.cpp")
